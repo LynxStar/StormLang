@@ -55,6 +55,7 @@ public static partial class ParserEmitter
         writer.WriteLine("[ThreadStatic] private static ImmutableArray<Token> _tokens;");
         writer.WriteLine("[ThreadStatic] private static ImmutableArray<Token> _allTokens;");
         writer.WriteLine("[ThreadStatic] private static int _pos;");
+        writer.WriteLine("[ThreadStatic] private static int _farthest;");
         writer.WriteLine("[ThreadStatic] private static bool _hasError;");
         writer.WriteLine("[ThreadStatic] private static DiagnosticBag? _diagnostics;");
         writer.WriteLine("[ThreadStatic] private static string? _sourcePath;");
@@ -66,6 +67,7 @@ public static partial class ParserEmitter
         }
 
         writer.WriteEmptyLine();
+        writer.WriteLine("public static int FarthestPosition => _farthest;");
         writer.WriteLine("public static int LastPosition => _pos;");
     }
 
@@ -76,6 +78,7 @@ public static partial class ParserEmitter
             writer.WriteLine("_tokens = ts.DefaultChannelTokens;");
             writer.WriteLine("_allTokens = ts.AllTokens;");
             writer.WriteLine("_pos = 0;");
+            writer.WriteLine("_farthest = 0;");
             writer.WriteLine("_hasError = false;");
             writer.WriteLine("_diagnostics = diag;");
             writer.WriteLine("_sourcePath = ts.Source.Path;");
@@ -111,6 +114,7 @@ public static partial class ParserEmitter
         {
             writer.WriteLine("var t = Cur();");
             writer.WriteLine("if (_pos < _tokens.Length) _pos++;");
+            writer.WriteLine("if (_pos > _farthest) _farthest = _pos;");
             writer.WriteLine("return t;");
         });
         writer.WriteEmptyLine();

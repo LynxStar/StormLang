@@ -95,6 +95,22 @@ public sealed class GeneratedParserFidelityTests
     }
 
     [Theory]
+    [InlineData("a<b>;", 5, 5)]
+    [InlineData("a<b>", 1, 4)]
+    [InlineData("a<b(", 1, 3)]
+    [InlineData("a)", 2, 2)]
+    public void TheFarthestPositionKeepsTheDeepestTokenAnAbandonedAlternativeConsumed(string input, int consumed, int farthest)
+    {
+        foreach(var (memoized, parser) in Parsers())
+        {
+            _ = Parse(parser, "Outer", input, out var position);
+            var reached = (int)parser.GetType("Test.Generated.TestParser")!.GetProperty("FarthestPosition")!.GetValue(null)!;
+
+            Assert.Equal((memoized, consumed, farthest), (memoized, position, reached));
+        }
+    }
+
+    [Theory]
     [InlineData("List", "a", "a")]
     [InlineData("List", "a,b", "a b")]
     [InlineData("List", "a,b,c", "a b c")]
