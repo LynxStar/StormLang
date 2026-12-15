@@ -1,6 +1,8 @@
 using FsCheck;
 using FsCheck.Fluent;
 using FsCheck.Xunit;
+using Storm.SourceGenerator.Diagnostics;
+using Storm.SourceGenerator.Frontend;
 using Storm.SourceGenerator.IR;
 using Storm.SourceGenerator.Resolve;
 
@@ -12,6 +14,36 @@ namespace Storm.SourceGenerator.Tests;
 /// </summary>
 public class InlineBlockIRLoweringTests
 {
+    [Theory]
+    [Trait("Tier", "2")]
+    [InlineData("Missing", "Arm", false, "Missing")]
+    [InlineData("F", "LiteralArm", false, "F")]
+    [InlineData("P", "Missing", false, "Missing")]
+    [InlineData("P", "F", false, "F")]
+    [InlineData("Missing", "Arm", true, "Missing")]
+    [InlineData("F", "LiteralArm", true, "F")]
+    [InlineData("Arm", "Missing", true, "Missing")]
+    [InlineData("Arm", "F", true, "F")]
+    public void UnresolvableInlineRulesProduceAnErrorWithoutLoweringTheGrammar(string prefix, string arm, bool nested, string name)
+    {
+        const int nestedColumn = 29;
+        var block = InlineBlockTestGrammar.Block(prefix, new StormReferenceExpr(arm), nested ? nestedColumn : InlineBlockTestGrammar.BlockColumn);
+        if(nested)
+        {
+            block = InlineBlockTestGrammar.Block("P", block);
+        }
+
+        var result = GrammarIRLowering.Lower(InlineBlockTestGrammar.Build(block));
+
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Grammar);
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, StormDiagnosticSeverity.Error,
+                InlineBlockTestGrammar.RuleLine, nested ? nestedColumn : InlineBlockTestGrammar.BlockColumn),
+            (diagnostic.Id, diagnostic.Severity, diagnostic.Line, diagnostic.Column));
+        Assert.Contains($"'{name}'", diagnostic.Message);
+    }
+
     // ═══════════════════════════════════════════════════════════════════
     //  Helpers
     // ═══════════════════════════════════════════════════════════════════

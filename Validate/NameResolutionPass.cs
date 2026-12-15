@@ -135,6 +135,15 @@ public static class NameResolutionPass
                 WalkExpression(namedAlt.Expression, grammar, isRuleContext, containingDecl, diagnostics);
                 break;
 
+            case StormInlineBlockExpr inlineBlock:
+                WalkExpression(inlineBlock.Prefix, grammar, isRuleContext, containingDecl, diagnostics);
+                foreach(var arm in inlineBlock.Arms)
+                {
+                    WalkExpression(arm.Expression, grammar, isRuleContext, containingDecl, diagnostics);
+                }
+
+                break;
+
             case StormStringLiteralExpr:
             case StormCharClassExpr:
                 // Leaf nodes — no references to resolve

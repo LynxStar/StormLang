@@ -107,14 +107,12 @@ public static class InlinePrefixVerification
 
         var prefixRuleName = prefixRef.Name;
 
-        // Resolve the prefix rule — must exist
-        var prefixDecl = grammar.LookupByName(prefixRuleName);
-        if(prefixDecl == null)
+        if(grammar.LookupByName(prefixRuleName) is not StormRuleDecl prefixDecl)
         {
             diagnostics.Add(new StormDiagnostic(
-                StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH,
+                StormDiagnosticIds.STORM_UNDEFINED_REFERENCE,
                 StormDiagnosticSeverity.Error,
-                $"Inline block references undefined prefix rule '{prefixRuleName}'",
+                $"Inline block prefix '{prefixRuleName}' does not resolve to a rule",
                 null,
                 inlineBlock.Line,
                 inlineBlock.Column));
@@ -164,14 +162,12 @@ public static class InlinePrefixVerification
 
         var armRuleName = armRef.Name;
 
-        // Resolve the arm's target rule — must exist
-        var armDecl = grammar.LookupByName(armRuleName);
-        if(armDecl == null)
+        if(grammar.LookupByName(armRuleName) is not StormRuleDecl armDecl)
         {
             diagnostics.Add(new StormDiagnostic(
-                StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH,
+                StormDiagnosticIds.STORM_UNDEFINED_REFERENCE,
                 StormDiagnosticSeverity.Error,
-                $"Arm '{arm.AlternativeName}' in inline block references undefined rule '{armRuleName}'",
+                $"Arm '{arm.AlternativeName}' in inline block references '{armRuleName}', which does not resolve to a rule",
                 null,
                 inlineBlock.Line,
                 inlineBlock.Column));
@@ -224,7 +220,7 @@ public static class InlinePrefixVerification
         List<StormDiagnostic> diagnostics)
     {
         if(nestedBlock.Prefix is not StormReferenceExpr nestedRef
-            || grammar.LookupByName(nestedRef.Name) is not { Body: not StormAlternationExpr } nestedDecl
+            || grammar.LookupByName(nestedRef.Name) is not StormRuleDecl { Body: not StormAlternationExpr } nestedDecl
             || grammar.LookupByName(prefixRuleName) is not { } prefixDecl)
         {
             return;

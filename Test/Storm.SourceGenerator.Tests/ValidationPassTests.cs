@@ -1,4 +1,5 @@
 using Storm.SourceGenerator.Diagnostics;
+using Storm.SourceGenerator.Frontend;
 using Storm.SourceGenerator.Resolve;
 using Storm.SourceGenerator.Validate;
 
@@ -58,6 +59,43 @@ internal static class ValidationTestHelpers
 
 public class NameResolutionPassTests
 {
+    [Theory]
+    [Trait("Tier", "2")]
+    [InlineData("Missing", "prefix")]
+    [InlineData("Missing", "arm")]
+    [InlineData("Missing", "nested prefix")]
+    [InlineData("Missing", "nested arm")]
+    [InlineData("F", "prefix")]
+    [InlineData("F", "arm")]
+    [InlineData("F", "nested prefix")]
+    [InlineData("F", "nested arm")]
+    public void InlineBlockReferencesUseTheSameDiagnosticAsStandaloneReferences(string name, string position)
+    {
+        var reference = new StormReferenceExpr(name);
+        var block = position switch
+        {
+            "prefix" => InlineBlockTestGrammar.Block(name, new StormReferenceExpr("Arm")),
+            "arm" => InlineBlockTestGrammar.Block("P", reference),
+            "nested prefix" => InlineBlockTestGrammar.Block("P", InlineBlockTestGrammar.Block(name, new StormReferenceExpr("Arm"), 29)),
+            "nested arm" => InlineBlockTestGrammar.Block("P", InlineBlockTestGrammar.Block("Arm", reference, 29)),
+            _ => throw new ArgumentOutOfRangeException(nameof(position)),
+        };
+        var precedingArm = new StormInlineArm(new StormReferenceExpr("Arm"), "First", null);
+        block = block with { Arms = [precedingArm, .. block.Arms] };
+
+        var standalone = Assert.Single(NameResolutionPass.Run(InlineBlockTestGrammar.Build(reference)));
+        var diagnostic = Assert.Single(NameResolutionPass.Run(InlineBlockTestGrammar.Build(block)));
+
+        Assert.Equal((StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, StormDiagnosticSeverity.Error,
+                InlineBlockTestGrammar.RuleLine, InlineBlockTestGrammar.RuleColumn),
+            (diagnostic.Id, diagnostic.Severity, diagnostic.Line, diagnostic.Column));
+        Assert.Equal(standalone, diagnostic);
+        if(name == "F")
+        {
+            Assert.Contains("fragments are lexer-only", diagnostic.Message);
+        }
+    }
+
     [Fact]
     public void UndefinedUnqualifiedReference_EmitsUndefinedReferenceDiagnostic()
     {

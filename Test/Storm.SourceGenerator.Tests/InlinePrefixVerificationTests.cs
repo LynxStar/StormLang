@@ -120,25 +120,19 @@ public class InlinePrefixVerificationTests
     // ═══════════════════════════════════════════════════════════════════
 
     [Fact]
+    [Trait("Tier", "2")]
     public void Verify_FailingCase_ArmStartsWithDifferentRule_EmitsSTORM0017()
     {
-        var source = """
-            token A = "a";
-            token B = "b";
-            token C = "c";
-            rule Prefix = A B;
-            rule OtherRule = A;
-            rule Arm1 = OtherRule C;
-            rule R = inline Prefix: { Arm1 as Alt1 };
-            """;
+        var block = InlineBlockTestGrammar.Block("P", new StormReferenceExpr("Different"));
+        var diagnostics = InlinePrefixVerification.Verify(InlineBlockTestGrammar.Build(block));
 
-        var diagnostics = Verify(source);
-
-        _ = Assert.Single(diagnostics);
-        Assert.Equal(StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH, diagnostics[0].Id);
-        Assert.Equal(StormDiagnosticSeverity.Error, diagnostics[0].Severity);
-        Assert.Contains("Arm1", diagnostics[0].Message);
-        Assert.Contains("Prefix", diagnostics[0].Message);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal((StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH, StormDiagnosticSeverity.Error,
+                InlineBlockTestGrammar.RuleLine, InlineBlockTestGrammar.BlockColumn),
+            (diagnostic.Id, diagnostic.Severity, diagnostic.Line, diagnostic.Column));
+        Assert.Contains("'Armed'", diagnostic.Message);
+        Assert.Contains("'Different'", diagnostic.Message);
+        Assert.Contains("'P'", diagnostic.Message);
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -162,27 +156,21 @@ public class InlinePrefixVerificationTests
         Assert.Empty(diagnostics);
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    //  Unit Tests: Unresolved prefix rule → error
-    // ═══════════════════════════════════════════════════════════════════
-
-    [Fact]
-    public void Verify_UnresolvedPrefixRule_EmitsError()
+    [Theory]
+    [Trait("Tier", "2")]
+    [InlineData("Missing", "Arm", "Missing")]
+    [InlineData("P", "Missing", "Missing")]
+    [InlineData("X", "LiteralArm", "X")]
+    [InlineData("LiteralPrefix", "X", "X")]
+    public void Verify_ReferencesThatDoNotResolveToRules_EmitUndefinedReference(string prefix, string arm, string name)
     {
-        var source = """
-            token A = "a";
-            token C = "c";
-            rule Arm1 = A C;
-            rule R = inline NonExistent: { Arm1 as Alt1 };
-            """;
+        var block = InlineBlockTestGrammar.Block(prefix, new StormReferenceExpr(arm));
+        var diagnostics = InlinePrefixVerification.Verify(InlineBlockTestGrammar.Build(block));
 
-        var diagnostics = Verify(source);
-
-        _ = Assert.Single(diagnostics);
-        Assert.Equal(StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH, diagnostics[0].Id);
-        Assert.Equal(StormDiagnosticSeverity.Error, diagnostics[0].Severity);
-        Assert.Contains("NonExistent", diagnostics[0].Message);
-        Assert.Contains("undefined", diagnostics[0].Message);
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal((StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, StormDiagnosticSeverity.Error),
+            (diagnostic.Id, diagnostic.Severity));
+        Assert.Contains($"'{name}'", diagnostic.Message);
     }
 
     // ═══════════════════════════════════════════════════════════════════
