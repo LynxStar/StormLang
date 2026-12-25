@@ -1,0 +1,99 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases18
+{
+    public static FrontendCase Case90()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TraitKeyword, "trait", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "a", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 13, 1, 14));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "b", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Y", 18, 1, 19));
+        tokens.Add(new StormToken(StormTokenKind.Question, "?", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "c", 21, 1, 22));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 22, 1, 23));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Z", 23, 1, 24));
+        tokens.Add(new StormToken(StormTokenKind.Star, "*", 24, 1, 25));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "d", 26, 1, 27));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 27, 1, 28));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "W", 28, 1, 29));
+        tokens.Add(new StormToken(StormTokenKind.Plus, "+", 29, 1, 30));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 30, 1, 31));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 31, 1, 32));
+        return new FrontendCase("trait Foo = a:X b:Y? c:Z* d:W+;", tokens, "File(voidTrait(3:Foo@0,1,1[]1:a1:XOne1:b1:YOptional1:c1:ZZeroOrMore1:d1:WOneOrMore))", "", "");
+    }
+
+    public static FrontendCase Case91()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TraitKeyword, "trait", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "T", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "alpha", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 15, 1, 16));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "beta", 18, 1, 19));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 22, 1, 23));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "B", 23, 1, 24));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "gamma", 25, 1, 26));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 30, 1, 31));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "C", 31, 1, 32));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 32, 1, 33));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 33, 1, 34));
+        return new FrontendCase("trait T = alpha:A beta:B gamma:C;", tokens, "File(voidTrait(1:T@0,1,1[]5:alpha1:AOne4:beta1:BOne5:gamma1:COne))", "", "");
+    }
+
+    public static FrontendCase Case92()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TraitKeyword, "trait", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "B", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "extra", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 20, 1, 21));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 23, 1, 24));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 24, 1, 25));
+        return new FrontendCase("trait B : A = extra:Foo;", tokens, "File(voidTrait(1:B@0,1,1[1:A]5:extra3:FooOne))", "", "");
+    }
+
+    public static FrontendCase Case93()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TraitKeyword, "trait", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "C", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.Comma, ",", 11, 1, 12));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "B", 13, 1, 14));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 15, 1, 16));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "extra", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 22, 1, 23));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 23, 1, 24));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 26, 1, 27));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 27, 1, 28));
+        return new FrontendCase("trait C : A, B = extra:Foo;", tokens, "File(voidTrait(1:C@0,1,1[1:A1:B]5:extra3:FooOne))", "", "");
+    }
+
+    public static FrontendCase Case94()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TraitKeyword, "trait", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "name", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Bar", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 20, 1, 21));
+        return new FrontendCase("trait Foo = name:Bar", tokens, "File(voidTrait(3:Foo@0,1,1[]4:name3:BarOne))", "", "9:STORM0001Error20:Expected ';', got ''10:test.storm@1,21");
+    }
+}

@@ -1,0 +1,50 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases2
+{
+    public static FrontendCase Case10()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 11, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 15, 2, 5));
+        return new FrontendCase("// comment\nrule", tokens, "File(voidRule(0:@11,2,1Reference(7:<error>)Falsevoid))", "", "9:STORM0001Error26:Expected rule name, got ''10:test.storm@2,59:STORM0001Error20:Expected '=', got ''10:test.storm@2,59:STORM0001Error19:Expected expression10:test.storm@2,59:STORM0001Error20:Expected ';', got ''10:test.storm@2,5");
+    }
+
+    public static FrontendCase Case11()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 15, 1, 16));
+        return new FrontendCase("rule // comment", tokens, "File(voidRule(0:@0,1,1Reference(7:<error>)Falsevoid))", "", "9:STORM0001Error26:Expected rule name, got ''10:test.storm@1,169:STORM0001Error20:Expected '=', got ''10:test.storm@1,169:STORM0001Error19:Expected expression10:test.storm@1,169:STORM0001Error20:Expected ';', got ''10:test.storm@1,16");
+    }
+
+    public static FrontendCase Case12()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 2, 1, 3));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 13, 1, 14));
+        return new FrontendCase("  rule  Foo  ", tokens, "File(voidRule(3:Foo@2,1,3Reference(7:<error>)Falsevoid))", "", "9:STORM0001Error20:Expected '=', got ''10:test.storm@1,149:STORM0001Error19:Expected expression10:test.storm@1,149:STORM0001Error20:Expected ';', got ''10:test.storm@1,14");
+    }
+
+    public static FrontendCase Case13()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 0, 1, 1));
+        return new FrontendCase("", tokens, "File(void)", "", "");
+    }
+
+    public static FrontendCase Case14()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 5, 1, 6));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Bar", 11, 1, 12));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 15, 1, 16));
+        return new FrontendCase("rule Foo = Bar;", tokens, "File(voidRule(3:Foo@0,1,1Reference(3:Bar)Falsevoid))", "", "");
+    }
+}

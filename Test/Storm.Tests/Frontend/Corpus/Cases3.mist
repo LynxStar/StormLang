@@ -1,0 +1,54 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases3
+{
+    public static FrontendCase Case15()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Annotation, "@memo", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 5, 1, 6));
+        return new FrontendCase("@memo", tokens, "File(void)", "", "9:STORM0001Error42:'@memo' is only valid on rule declarations10:test.storm@1,6");
+    }
+
+    public static FrontendCase Case16()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Annotation, "@unknown", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 8, 1, 9));
+        return new FrontendCase("@unknown", tokens, "File(void)", "", "9:STORM0001Error34:Unrecognized annotation '@unknown'10:test.storm@1,9");
+    }
+
+    public static FrontendCase Case17()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Error, "@", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 1, 1, 2));
+        return new FrontendCase("@", tokens, "File(void)", "9:STORM0001Error26:Unrecognized character '@'10:test.storm@1,1", "9:STORM0001Error64:Expected declaration (rule, token, fragment, or hidden), got '@'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case18()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Error, "@", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Error, "1", 1, 1, 2));
+        tokens.Add(new StormToken(StormTokenKind.Error, "2", 2, 1, 3));
+        tokens.Add(new StormToken(StormTokenKind.Error, "3", 3, 1, 4));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 4, 1, 5));
+        return new FrontendCase("@123", tokens, "File(void)", "9:STORM0001Error26:Unrecognized character '@'10:test.storm@1,19:STORM0001Error26:Unrecognized character '1'10:test.storm@1,29:STORM0001Error26:Unrecognized character '2'10:test.storm@1,39:STORM0001Error26:Unrecognized character '3'10:test.storm@1,4", "9:STORM0001Error64:Expected declaration (rule, token, fragment, or hidden), got '@'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case19()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Annotation, "@memo", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 11, 1, 12));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 15, 1, 16));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Bar", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 20, 1, 21));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 21, 1, 22));
+        return new FrontendCase("@memo rule Foo = Bar;", tokens, "File(voidRule(3:Foo@6,1,7Reference(3:Bar)Truevoid))", "", "");
+    }
+}

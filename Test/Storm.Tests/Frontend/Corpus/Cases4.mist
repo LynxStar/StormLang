@@ -1,0 +1,47 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases4
+{
+    public static FrontendCase Case20()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Error, "#", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 1, 1, 2));
+        return new FrontendCase("#", tokens, "File(void)", "9:STORM0001Error26:Unrecognized character '#'10:test.storm@1,1", "9:STORM0001Error64:Expected declaration (rule, token, fragment, or hidden), got '#'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case21()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 5, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 8, 2, 4));
+        return new FrontendCase("rule\nFoo", tokens, "File(voidRule(3:Foo@0,1,1Reference(7:<error>)Falsevoid))", "", "9:STORM0001Error20:Expected '=', got ''10:test.storm@2,49:STORM0001Error19:Expected expression10:test.storm@2,49:STORM0001Error20:Expected ';', got ''10:test.storm@2,4");
+    }
+
+    public static FrontendCase Case22()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RegexLiteral, "`abc`", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 5, 1, 6));
+        return new FrontendCase("`abc`", tokens, "File(void)", "", "9:STORM0001Error68:Expected declaration (rule, token, fragment, or hidden), got '`abc`'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case23()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RegexLiteral, "`a\\`b`", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 6, 1, 7));
+        return new FrontendCase("`a\\`b`", tokens, "File(void)", "", "9:STORM0001Error69:Expected declaration (rule, token, fragment, or hidden), got '`a\\`b`'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case24()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RegexLiteral, "`abc", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 4, 1, 5));
+        return new FrontendCase("`abc", tokens, "File(void)", "9:STORM0001Error26:Unterminated regex literal10:test.storm@1,1", "9:STORM0001Error67:Expected declaration (rule, token, fragment, or hidden), got '`abc'10:test.storm@1,1");
+    }
+}

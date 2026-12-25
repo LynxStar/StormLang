@@ -1,0 +1,64 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases21
+{
+    public static FrontendCase Case105()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"unterminated", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 13, 1, 14));
+        return new FrontendCase("\"unterminated", tokens, "File(void)", "9:STORM0001Error27:Unterminated string literal10:test.storm@1,1", "9:STORM0001Error76:Expected declaration (rule, token, fragment, or hidden), got '\"unterminated'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case106()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"hello", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 16, 1, 17));
+        return new FrontendCase("token X = \"hello", tokens, "File(voidToken(1:X@0,1,1String(4:hell)void))", "9:STORM0001Error27:Unterminated string literal10:test.storm@1,11", "9:STORM0001Error20:Expected ';', got ''10:test.storm@1,17");
+    }
+
+    public static FrontendCase Case107()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Test", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 14, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Y", 20, 2, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 22, 2, 9));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"oops", 24, 2, 11));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 29, 2, 16));
+        return new FrontendCase("grammar Test;\ntoken Y = \"oops", tokens, "File(4:Test@0,1,1Token(1:Y@14,2,1String(3:oop)void))", "9:STORM0001Error27:Unterminated string literal10:test.storm@2,11", "9:STORM0001Error20:Expected ';', got ''10:test.storm@2,16");
+    }
+
+    public static FrontendCase Case108()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.CharClass, "[a-z", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 14, 1, 15));
+        return new FrontendCase("token X = [a-z", tokens, "File(voidToken(1:X@0,1,1Class(4:[a-z)void))", "9:STORM0001Error28:Unterminated character class10:test.storm@1,11", "9:STORM0001Error20:Expected ';', got ''10:test.storm@1,15");
+    }
+
+    public static FrontendCase Case109()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Test", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 14, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Y", 20, 2, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 22, 2, 9));
+        tokens.Add(new StormToken(StormTokenKind.CharClass, "[^0-9", 24, 2, 11));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 29, 2, 16));
+        return new FrontendCase("grammar Test;\ntoken Y = [^0-9", tokens, "File(4:Test@0,1,1Token(1:Y@14,2,1Class(5:[^0-9)void))", "9:STORM0001Error28:Unterminated character class10:test.storm@2,11", "9:STORM0001Error20:Expected ';', got ''10:test.storm@2,16");
+    }
+}

@@ -1,0 +1,21 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public class FrontendCase
+{
+    public string Source { get; }
+    public List<StormToken> Tokens { get; }
+    public string Ast { get; }
+    public string LexerDiagnostics { get; }
+    public string ParserDiagnostics { get; }
+
+    public FrontendCase(string source, List<StormToken> tokens, string ast, string lexerDiagnostics, string parserDiagnostics)
+    {
+        Source = source;
+        Tokens = tokens;
+        Ast = ast;
+        LexerDiagnostics = lexerDiagnostics;
+        ParserDiagnostics = parserDiagnostics;
+    }
+}

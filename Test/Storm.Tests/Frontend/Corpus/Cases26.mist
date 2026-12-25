@@ -1,0 +1,118 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases26
+{
+    public static FrontendCase Case130()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "R", 5, 1, 6));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.InlineKeyword, "inline", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "P", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.LeftBrace, "{", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.RightBrace, "}", 20, 1, 21));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 21, 1, 22));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 23, 1, 24));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Next", 28, 1, 29));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 33, 1, 34));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 35, 1, 36));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 36, 1, 37));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 37, 1, 38));
+        return new FrontendCase("rule R = inline P: {}; rule Next = A;", tokens, "File(voidRule(1:R@0,1,1Inline(@9,1,10Reference(1:P))Falsevoid)Rule(4:Next@23,1,24Reference(1:A)Falsevoid))", "", "9:STORM0001Error42:Inline block must contain at least one arm10:test.storm@1,21");
+    }
+
+    public static FrontendCase Case131()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "R", 5, 1, 6));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.InlineKeyword, "inline", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "P", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.LeftBrace, "{", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 21, 1, 22));
+        tokens.Add(new StormToken(StormTokenKind.Comma, ",", 22, 1, 23));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "B", 24, 1, 25));
+        tokens.Add(new StormToken(StormTokenKind.AsKeyword, "as", 26, 1, 27));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Good", 29, 1, 30));
+        tokens.Add(new StormToken(StormTokenKind.RightBrace, "}", 34, 1, 35));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 35, 1, 36));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 37, 1, 38));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Next", 42, 1, 43));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 47, 1, 48));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 49, 1, 50));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 50, 1, 51));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 51, 1, 52));
+        return new FrontendCase("rule R = inline P: { A, B as Good }; rule Next = A;", tokens, "File(voidRule(1:R@0,1,1Inline(@9,1,10Reference(1:P)4:GoodvoidReference(1:B))Falsevoid)Rule(4:Next@37,1,38Reference(1:A)Falsevoid))", "", "9:STORM0001Error57:Expected 'as' after rule reference in inline arm, got ','10:test.storm@1,23");
+    }
+
+    public static FrontendCase Case132()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "R", 5, 1, 6));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.InlineKeyword, "inline", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "P", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.LeftBrace, "{", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "label", 21, 1, 22));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 26, 1, 27));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 27, 1, 28));
+        tokens.Add(new StormToken(StormTokenKind.AsKeyword, "as", 29, 1, 30));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Named", 32, 1, 33));
+        tokens.Add(new StormToken(StormTokenKind.Comma, ",", 37, 1, 38));
+        tokens.Add(new StormToken(StormTokenKind.RightBrace, "}", 39, 1, 40));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 40, 1, 41));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 41, 1, 42));
+        return new FrontendCase("rule R = inline P: { label:A as Named, };", tokens, "File(voidRule(1:R@0,1,1Inline(@9,1,10Reference(1:P)5:Named5:labelReference(1:A))Falsevoid))", "", "");
+    }
+
+    public static FrontendCase Case133()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "R", 5, 1, 6));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.InlineKeyword, "inline", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "P", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.LeftBrace, "{", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.InlineKeyword, "inline", 21, 1, 22));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Q", 28, 1, 29));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 29, 1, 30));
+        tokens.Add(new StormToken(StormTokenKind.LeftBrace, "{", 31, 1, 32));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 33, 1, 34));
+        tokens.Add(new StormToken(StormTokenKind.AsKeyword, "as", 35, 1, 36));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Deep", 38, 1, 39));
+        tokens.Add(new StormToken(StormTokenKind.RightBrace, "}", 43, 1, 44));
+        tokens.Add(new StormToken(StormTokenKind.AsKeyword, "as", 45, 1, 46));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Outer", 48, 1, 49));
+        tokens.Add(new StormToken(StormTokenKind.RightBrace, "}", 54, 1, 55));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 55, 1, 56));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 56, 1, 57));
+        return new FrontendCase("rule R = inline P: { inline Q: { A as Deep } as Outer };", tokens, "File(voidRule(1:R@0,1,1Inline(@9,1,10Reference(1:P)5:OutervoidInline(@21,1,22Reference(1:Q)4:DeepvoidReference(1:A)))Falsevoid))", "", "");
+    }
+
+    public static FrontendCase Case134()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "R", 5, 1, 6));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.InlineKeyword, "inline", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 18, 1, 19));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Next", 23, 1, 24));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 28, 1, 29));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 30, 1, 31));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 31, 1, 32));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 32, 1, 33));
+        return new FrontendCase("rule R = inline ; rule Next = A;", tokens, "File(voidRule(1:R@0,1,1Reference(7:<error>)Falsevoid)Rule(4:Next@18,1,19Reference(1:A)Falsevoid))", "", "9:STORM0001Error49:Expected prefix rule name after 'inline', got ';'10:test.storm@1,179:STORM0001Error24:Expected ';', got 'rule'10:test.storm@1,19");
+    }
+}

@@ -1,0 +1,63 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases23
+{
+    public static FrontendCase Case115()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 5, 1, 6));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 10, 1, 11));
+        return new FrontendCase("rule Foo =", tokens, "File(voidRule(3:Foo@0,1,1Reference(7:<error>)Falsevoid))", "", "9:STORM0001Error19:Expected expression10:test.storm@1,119:STORM0001Error20:Expected ';', got ''10:test.storm@1,11");
+    }
+
+    public static FrontendCase Case116()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Bar", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 11, 1, 12));
+        return new FrontendCase("token Bar =", tokens, "File(voidToken(3:Bar@0,1,1Reference(7:<error>)void))", "", "9:STORM0001Error19:Expected expression10:test.storm@1,129:STORM0001Error20:Expected ';', got ''10:test.storm@1,12");
+    }
+
+    public static FrontendCase Case117()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Test", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 14, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 18, 2, 5));
+        return new FrontendCase("grammar Test;\nrule", tokens, "File(4:Test@0,1,1Rule(0:@14,2,1Reference(7:<error>)Falsevoid))", "", "9:STORM0001Error26:Expected rule name, got ''10:test.storm@2,59:STORM0001Error20:Expected '=', got ''10:test.storm@2,59:STORM0001Error19:Expected expression10:test.storm@2,59:STORM0001Error20:Expected ';', got ''10:test.storm@2,5");
+    }
+
+    public static FrontendCase Case118()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Test", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 14, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 20, 2, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 24, 2, 11));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 26, 2, 13));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 28, 3, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 32, 3, 5));
+        return new FrontendCase("grammar Test;\ntoken Foo = ;\nrule", tokens, "File(4:Test@0,1,1Token(3:Foo@14,2,1Reference(7:<error>)void)Rule(0:@28,3,1Reference(7:<error>)Falsevoid))", "", "9:STORM0001Error19:Expected expression10:test.storm@2,139:STORM0001Error26:Expected rule name, got ''10:test.storm@3,59:STORM0001Error20:Expected '=', got ''10:test.storm@3,59:STORM0001Error19:Expected expression10:test.storm@3,59:STORM0001Error20:Expected ';', got ''10:test.storm@3,5");
+    }
+
+    public static FrontendCase Case119()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Test", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.HiddenKeyword, "hidden", 14, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 20, 2, 7));
+        return new FrontendCase("grammar Test;\nhidden", tokens, "File(4:Test@0,1,1Hidden(0:@14,2,1Reference(7:<error>)void))", "", "9:STORM0001Error24:Expected 'token', got ''10:test.storm@2,79:STORM0001Error27:Expected token name, got ''10:test.storm@2,79:STORM0001Error20:Expected '=', got ''10:test.storm@2,79:STORM0001Error19:Expected expression10:test.storm@2,79:STORM0001Error20:Expected ';', got ''10:test.storm@2,7");
+    }
+}

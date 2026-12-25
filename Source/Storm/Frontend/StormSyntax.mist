@@ -1,0 +1,376 @@
+using System.Collections.Generic;
+
+namespace Storm.Frontend;
+
+public class StormFile
+{
+    public StormGrammarDecl? GrammarDeclaration { get; }
+    public IReadOnlyList<StormImport> Imports { get; }
+    public IReadOnlyList<StormDeclaration> Declarations { get; }
+
+    public StormFile(StormGrammarDecl? grammarDeclaration, IReadOnlyList<StormImport> imports, IReadOnlyList<StormDeclaration> declarations)
+    {
+        this.GrammarDeclaration = grammarDeclaration;
+        this.Imports = imports;
+        this.Declarations = declarations;
+    }
+}
+
+public class StormGrammarDecl
+{
+    public string Name { get; }
+    public int Offset { get; }
+    public int Line { get; }
+    public int Column { get; }
+
+    public StormGrammarDecl(string name, int offset, int line, int column)
+    {
+        this.Name = name;
+        this.Offset = offset;
+        this.Line = line;
+        this.Column = column;
+    }
+}
+
+public class StormImport
+{
+    public string Path { get; }
+    public string? Alias { get; }
+    public int Offset { get; }
+    public int Line { get; }
+    public int Column { get; }
+
+    public StormImport(string path, string? alias, int offset, int line, int column)
+    {
+        this.Path = path;
+        this.Alias = alias;
+        this.Offset = offset;
+        this.Line = line;
+        this.Column = column;
+    }
+}
+
+public class StormDeclaration
+{
+    public string Name { get; }
+    public StormExpression Body { get; }
+    public int Offset { get; }
+    public int Line { get; }
+    public int Column { get; }
+
+    public StormDeclaration(string name, StormExpression body, int offset, int line, int column)
+    {
+        this.Name = name;
+        this.Body = body;
+        this.Offset = offset;
+        this.Line = line;
+        this.Column = column;
+    }
+}
+
+public class StormRuleDecl : StormDeclaration
+{
+    public bool IsMemo { get; }
+    public IReadOnlyList<string>? TraitBindings { get; }
+
+    public StormRuleDecl(string name, StormExpression body, int offset, int line, int column, bool isMemo, IReadOnlyList<string>? traitBindings) : base(name, body, offset, line, column)
+    {
+        this.IsMemo = isMemo;
+        this.TraitBindings = traitBindings;
+    }
+}
+
+public class StormTokenDecl : StormDeclaration
+{
+    public StormModeAction? Action { get; }
+
+    public StormTokenDecl(string name, StormExpression body, int offset, int line, int column, StormModeAction? action) : base(name, body, offset, line, column)
+    {
+        this.Action = action;
+    }
+}
+
+public class StormFragmentDecl : StormDeclaration
+{
+    public StormFragmentDecl(string name, StormExpression body, int offset, int line, int column) : base(name, body, offset, line, column)
+    {
+    }
+}
+
+public class StormHiddenTokenDecl : StormDeclaration
+{
+    public StormModeAction? Action { get; }
+
+    public StormHiddenTokenDecl(string name, StormExpression body, int offset, int line, int column, StormModeAction? action) : base(name, body, offset, line, column)
+    {
+        this.Action = action;
+    }
+}
+
+public class StormModeAction
+{
+}
+
+public class StormPushAction : StormModeAction
+{
+    public string ModeName { get; }
+
+    public StormPushAction(string modeName)
+    {
+        this.ModeName = modeName;
+    }
+}
+
+public class StormPopAction : StormModeAction
+{
+    public StormPopAction()
+    {
+    }
+}
+
+public class StormModeDecl : StormDeclaration
+{
+    public IReadOnlyList<StormDeclaration> Declarations { get; }
+
+    public StormModeDecl(string name, IReadOnlyList<StormDeclaration> declarations, int offset, int line, int column) : base(name, new StormReferenceExpr(name), offset, line, column)
+    {
+        this.Declarations = declarations;
+    }
+}
+
+public enum StormFieldCardinality
+{
+    One,
+
+    Optional,
+
+    ZeroOrMore,
+
+    OneOrMore,
+}
+
+public class StormTraitField
+{
+    public string FieldName { get; }
+    public string TypeName { get; }
+    public StormFieldCardinality Cardinality { get; }
+
+    public StormTraitField(string fieldName, string typeName, StormFieldCardinality cardinality)
+    {
+        this.FieldName = fieldName;
+        this.TypeName = typeName;
+        this.Cardinality = cardinality;
+    }
+}
+
+public class StormTraitDecl : StormDeclaration
+{
+    public IReadOnlyList<StormTraitField> Fields { get; }
+    public IReadOnlyList<string> ComposedTraits { get; }
+
+    public StormTraitDecl(string name, IReadOnlyList<StormTraitField> fields, IReadOnlyList<string> composedTraits, int offset, int line, int column) : base(name, new StormReferenceExpr(name), offset, line, column)
+    {
+        this.Fields = fields;
+        this.ComposedTraits = composedTraits;
+    }
+}
+
+public class StormExpression
+{
+}
+
+public class StormSequenceExpr : StormExpression
+{
+    public IReadOnlyList<StormExpression> Elements { get; }
+
+    public StormSequenceExpr(IReadOnlyList<StormExpression> elements)
+    {
+        this.Elements = elements;
+    }
+}
+
+public class StormAlternationExpr : StormExpression
+{
+    public IReadOnlyList<StormExpression> Alternatives { get; }
+
+    public StormAlternationExpr(IReadOnlyList<StormExpression> alternatives)
+    {
+        this.Alternatives = alternatives;
+    }
+}
+
+public class StormOptionalExpr : StormExpression
+{
+    public StormExpression Inner { get; }
+
+    public StormOptionalExpr(StormExpression inner)
+    {
+        this.Inner = inner;
+    }
+}
+
+public class StormZeroOrMoreExpr : StormExpression
+{
+    public StormExpression Inner { get; }
+
+    public StormZeroOrMoreExpr(StormExpression inner)
+    {
+        this.Inner = inner;
+    }
+}
+
+public class StormOneOrMoreExpr : StormExpression
+{
+    public StormExpression Inner { get; }
+
+    public StormOneOrMoreExpr(StormExpression inner)
+    {
+        this.Inner = inner;
+    }
+}
+
+public class StormGroupExpr : StormExpression
+{
+    public StormExpression Inner { get; }
+
+    public StormGroupExpr(StormExpression inner)
+    {
+        this.Inner = inner;
+    }
+}
+
+public class StormPredicateExpr : StormExpression
+{
+    public StormExpression Inner { get; }
+    public bool IsNegated { get; }
+
+    public StormPredicateExpr(StormExpression inner, bool isNegated)
+    {
+        this.Inner = inner;
+        this.IsNegated = isNegated;
+    }
+}
+
+public class StormStringLiteralExpr : StormExpression
+{
+    public string Value { get; }
+
+    public StormStringLiteralExpr(string value)
+    {
+        this.Value = value;
+    }
+}
+
+public class StormCharClassExpr : StormExpression
+{
+    public string Text { get; }
+
+    public StormCharClassExpr(string text)
+    {
+        this.Text = text;
+    }
+}
+
+public class StormRegexLiteralExpr : StormExpression
+{
+    public string Pattern { get; }
+
+    public StormRegexLiteralExpr(string pattern)
+    {
+        this.Pattern = pattern;
+    }
+}
+
+public class StormReferenceExpr : StormExpression
+{
+    public string Name { get; }
+
+    public StormReferenceExpr(string name)
+    {
+        this.Name = name;
+    }
+}
+
+public class StormQualifiedReferenceExpr : StormExpression
+{
+    public string Qualifier { get; }
+    public string Name { get; }
+
+    public StormQualifiedReferenceExpr(string qualifier, string name)
+    {
+        this.Qualifier = qualifier;
+        this.Name = name;
+    }
+}
+
+public class StormLabeledExpr : StormExpression
+{
+    public string Label { get; }
+    public StormExpression Element { get; }
+
+    public StormLabeledExpr(string label, StormExpression element)
+    {
+        this.Label = label;
+        this.Element = element;
+    }
+}
+
+public class StormNamedAlternative : StormExpression
+{
+    public StormExpression Expression { get; }
+    public string AlternativeName { get; }
+    public IReadOnlyList<string>? TraitBindings { get; }
+
+    public StormNamedAlternative(StormExpression expression, string alternativeName, IReadOnlyList<string>? traitBindings)
+    {
+        this.Expression = expression;
+        this.AlternativeName = alternativeName;
+        this.TraitBindings = traitBindings;
+    }
+}
+
+public class StormInlineBlockExpr : StormExpression
+{
+    public StormExpression Prefix { get; }
+    public IReadOnlyList<StormInlineArm> Arms { get; }
+    public int Offset { get; }
+    public int Line { get; }
+    public int Column { get; }
+
+    public StormInlineBlockExpr(StormExpression prefix, IReadOnlyList<StormInlineArm> arms, int offset, int line, int column)
+    {
+        this.Prefix = prefix;
+        this.Arms = arms;
+        this.Offset = offset;
+        this.Line = line;
+        this.Column = column;
+    }
+
+    public List<StormInlineArm> LeafArms()
+    {
+        var leaves = new List<StormInlineArm>();
+        foreach(var arm in Arms)
+        {
+            if(arm.Expression is StormInlineBlockExpr nested)
+            {
+                foreach(var leaf in nested.LeafArms()) { leaves.Add(leaf); }
+            }
+            else { leaves.Add(arm); }
+        }
+        return leaves;
+    }
+}
+
+public class StormInlineArm
+{
+    public StormExpression Expression { get; }
+    public string AlternativeName { get; }
+    public string? Label { get; }
+
+    public StormInlineArm(StormExpression expression, string alternativeName, string? label)
+    {
+        this.Expression = expression;
+        this.AlternativeName = alternativeName;
+        this.Label = label;
+    }
+}

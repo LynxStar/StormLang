@@ -1,0 +1,53 @@
+namespace Storm.Frontend;
+using System.Collections.Generic;
+
+public struct StormSourceLocation
+{
+    public int Line { get; }
+    public int Column { get; }
+    public StormSourceLocation(int line, int column)
+    {
+        Line = line;
+        Column = column;
+    }
+}
+
+public class StormSourceText
+{
+    private List<int> lineStarts;
+    public string? FilePath { get; }
+    public string Contents { get; }
+    public int Length => Contents.Length;
+
+    public StormSourceText(string? filePath, string contents)
+    {
+        FilePath = filePath;
+        Contents = contents;
+        lineStarts = new List<int>();
+        lineStarts.Add(0);
+        for(var i = 0; i < contents.Length; i = i + 1)
+        {
+            var c = contents[i];
+            if(c == '\r')
+            {
+                if(i + 1 < contents.Length && contents[i + 1] == '\n') { i = i + 1; }
+                lineStarts.Add(i + 1);
+            }
+            else if(c == '\n') { lineStarts.Add(i + 1); }
+        }
+    }
+
+    // Offsets are UTF-16 indices in the inclusive range 0..Length, as in the C# frontend.
+    public StormSourceLocation GetLineAndColumn(int offset)
+    {
+        var lo = 0;
+        var hi = lineStarts.Count - 1;
+        while(lo < hi)
+        {
+            var mid = lo + (hi - lo + 1) / 2;
+            if(lineStarts[mid] <= offset) { lo = mid; }
+            else { hi = mid - 1; }
+        }
+        return new StormSourceLocation(lo + 1, offset - lineStarts[lo] + 1);
+    }
+}

@@ -1,0 +1,699 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+
+[Trait("Tier", "2")]
+public class StormParserTests
+{
+    private static StormFile Parse(string input, List<StormDiagnostic> diagnostics)
+    {
+        foreach(var fixture in FrontendCorpus.All())
+        {
+            if(fixture.Source == input)
+            {
+                return StormParser.Parse(fixture.Tokens, new StormSourceText("test.storm", input), diagnostics);
+            }
+        }
+        Assert.Fail("Missing captured parser fixture: " + input);
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 0, 1, 1));
+        return StormParser.Parse(tokens, new StormSourceText("test.storm", input), diagnostics);
+    }
+
+    private static StormFile Parse(string input)
+    {
+        return Parse(input, new List<StormDiagnostic>());
+    }
+
+    [Fact]
+    public void Parse_GrammarDecl_Simple()
+    {
+        var file = Parse("grammar Example;");
+        Assert.Equal("Example", Assert.IsType<StormGrammarDecl>(file.GrammarDeclaration).Name);
+    }
+
+    [Fact]
+    public void Parse_GrammarDecl_BeforeImports()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("grammar Example;\nimport \"tokens.storm\";", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        Assert.Equal("Example", Assert.IsType<StormGrammarDecl>(file.GrammarDeclaration).Name);
+        _ = Assert.Single<StormImport>(file.Imports);
+    }
+
+    [Fact]
+    public void Parse_GrammarDecl_BeforeDeclarations()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("grammar Test;\ntoken Foo = \"foo\";", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        Assert.Equal("Test", Assert.IsType<StormGrammarDecl>(file.GrammarDeclaration).Name);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+    }
+
+    [Fact]
+    public void Parse_NoGrammarDecl_IsNull()
+    {
+        var file = Parse("token Foo = \"foo\";");
+        Assert.True(file.GrammarDeclaration is void);
+    }
+
+    [Fact]
+    public void Parse_GrammarDecl_Position()
+    {
+        var file = Parse("grammar Example;");
+        Assert.Equal(1, Assert.IsType<StormGrammarDecl>(file.GrammarDeclaration).Line);
+        Assert.Equal(1, Assert.IsType<StormGrammarDecl>(file.GrammarDeclaration).Column);
+    }
+
+    [Fact]
+    public void Parse_Import_Simple()
+    {
+        var file = Parse("import \"lexer.storm\";");
+        _ = Assert.Single<StormImport>(file.Imports);
+        Assert.Equal("lexer.storm", file.Imports[0].Path);
+        Assert.True(file.Imports[0].Alias is void);
+    }
+
+    [Fact]
+    public void Parse_Import_WithAlias()
+    {
+        var file = Parse("import \"common.storm\" as Common;");
+        _ = Assert.Single<StormImport>(file.Imports);
+        Assert.Equal("common.storm", file.Imports[0].Path);
+        Assert.Equal("Common", Assert.IsType<string>(file.Imports[0].Alias));
+    }
+
+    [Fact]
+    public void Parse_MultipleImports()
+    {
+        var file = Parse("import \"a.storm\";\nimport \"b.storm\" as B;");
+        Assert.Equal(2, file.Imports.Count);
+        Assert.Equal("a.storm", file.Imports[0].Path);
+        Assert.True(file.Imports[0].Alias is void);
+        Assert.Equal("b.storm", file.Imports[1].Path);
+        Assert.Equal("B", Assert.IsType<string>(file.Imports[1].Alias));
+    }
+
+    [Fact]
+    public void Parse_RuleDecl_SimpleReference()
+    {
+        var file = Parse("rule Expr = Term;");
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        Assert.Equal("Expr", decl.Name);
+        var body = Assert.IsType<StormReferenceExpr>(decl.Body);
+        Assert.Equal("Term", body.Name);
+    }
+
+    [Fact]
+    public void Parse_TokenDecl_StringLiteral()
+    {
+        var file = Parse("token Plus = \"+\";");
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTokenDecl>(file.Declarations[0]);
+        Assert.Equal("Plus", decl.Name);
+        var body = Assert.IsType<StormStringLiteralExpr>(decl.Body);
+        Assert.Equal("+", body.Value);
+    }
+
+    [Fact]
+    public void Parse_TokenDecl_CharClass()
+    {
+        var file = Parse("token Digit = [0-9];");
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTokenDecl>(file.Declarations[0]);
+        Assert.Equal("Digit", decl.Name);
+        var body = Assert.IsType<StormCharClassExpr>(decl.Body);
+        Assert.Equal("[0-9]", body.Text);
+    }
+
+    [Fact]
+    public void Parse_FragmentDecl()
+    {
+        var file = Parse("fragment Letter = [a-zA-Z];");
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormFragmentDecl>(file.Declarations[0]);
+        Assert.Equal("Letter", decl.Name);
+    }
+
+    [Fact]
+    public void Parse_HiddenTokenDecl()
+    {
+        var file = Parse("hidden token WS = \" \";");
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormHiddenTokenDecl>(file.Declarations[0]);
+        Assert.Equal("WS", decl.Name);
+    }
+
+    [Fact]
+    public void Parse_Sequence()
+    {
+        var file = Parse("rule Foo = A B C;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var seq = Assert.IsType<StormSequenceExpr>(decl.Body);
+        Assert.Equal(3, seq.Elements.Count);
+        Assert.All(seq.Elements, e => Assert.IsType<StormReferenceExpr>(e));
+    }
+
+    [Fact]
+    public void Parse_Alternation()
+    {
+        var file = Parse("rule Foo = A | B | C;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var alt = Assert.IsType<StormAlternationExpr>(decl.Body);
+        Assert.Equal(3, alt.Alternatives.Count);
+    }
+
+    [Fact]
+    public void Parse_Optional()
+    {
+        var file = Parse("rule Foo = A?;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var opt = Assert.IsType<StormOptionalExpr>(decl.Body);
+        var inner = Assert.IsType<StormReferenceExpr>(opt.Inner);
+        Assert.Equal("A", inner.Name);
+    }
+
+    [Fact]
+    public void Parse_ZeroOrMore()
+    {
+        var file = Parse("rule Foo = A*;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var star = Assert.IsType<StormZeroOrMoreExpr>(decl.Body);
+        var inner = Assert.IsType<StormReferenceExpr>(star.Inner);
+        Assert.Equal("A", inner.Name);
+    }
+
+    [Fact]
+    public void Parse_OneOrMore()
+    {
+        var file = Parse("rule Foo = A+;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var plus = Assert.IsType<StormOneOrMoreExpr>(decl.Body);
+        var inner = Assert.IsType<StormReferenceExpr>(plus.Inner);
+        Assert.Equal("A", inner.Name);
+    }
+
+    [Fact]
+    public void Parse_Group()
+    {
+        var file = Parse("rule Foo = (A B);");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var group = Assert.IsType<StormGroupExpr>(decl.Body);
+        var seq = Assert.IsType<StormSequenceExpr>(group.Inner);
+        Assert.Equal(2, seq.Elements.Count);
+    }
+
+    [Fact]
+    public void Parse_GroupedAlternation()
+    {
+        var file = Parse("rule Foo = (A | B);");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var group = Assert.IsType<StormGroupExpr>(decl.Body);
+        var alt = Assert.IsType<StormAlternationExpr>(group.Inner);
+        Assert.Equal(2, alt.Alternatives.Count);
+    }
+
+    [Fact]
+    public void Parse_PostfixChaining()
+    {
+
+        var file = Parse("rule Foo = A?+;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var plus = Assert.IsType<StormOneOrMoreExpr>(decl.Body);
+        var opt = Assert.IsType<StormOptionalExpr>(plus.Inner);
+        _ = Assert.IsType<StormReferenceExpr>(opt.Inner);
+    }
+
+    [Fact]
+    public void Parse_FieldLabel()
+    {
+        var file = Parse("rule Foo = lhs:A op:B rhs:C;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var seq = Assert.IsType<StormSequenceExpr>(decl.Body);
+        Assert.Equal(3, seq.Elements.Count);
+
+        var lhs = Assert.IsType<StormLabeledExpr>(seq.Elements[0]);
+        Assert.Equal("lhs", lhs.Label);
+        _ = Assert.IsType<StormReferenceExpr>(lhs.Element);
+
+        var op = Assert.IsType<StormLabeledExpr>(seq.Elements[1]);
+        Assert.Equal("op", op.Label);
+
+        var rhs = Assert.IsType<StormLabeledExpr>(seq.Elements[2]);
+        Assert.Equal("rhs", rhs.Label);
+    }
+
+    [Fact]
+    public void Parse_FieldLabel_WithPostfix()
+    {
+        var file = Parse("rule Foo = items:A*;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var labeled = Assert.IsType<StormLabeledExpr>(decl.Body);
+        Assert.Equal("items", labeled.Label);
+        _ = Assert.IsType<StormZeroOrMoreExpr>(labeled.Element);
+    }
+
+    [Fact]
+    public void Parse_NamedAlternative()
+    {
+        var file = Parse("rule Expr = A as Literal | B as Binary;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var alt = Assert.IsType<StormAlternationExpr>(decl.Body);
+        Assert.Equal(2, alt.Alternatives.Count);
+
+        var first = Assert.IsType<StormNamedAlternative>(alt.Alternatives[0]);
+        Assert.Equal("Literal", first.AlternativeName);
+        _ = Assert.IsType<StormReferenceExpr>(first.Expression);
+
+        var second = Assert.IsType<StormNamedAlternative>(alt.Alternatives[1]);
+        Assert.Equal("Binary", second.AlternativeName);
+        _ = Assert.IsType<StormReferenceExpr>(second.Expression);
+    }
+
+    [Fact]
+    public void Parse_NamedAlternative_WithSequence()
+    {
+        var file = Parse("rule Expr = lhs:Expr op:Op rhs:Expr as Binary | value:NUMBER as Literal;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var alt = Assert.IsType<StormAlternationExpr>(decl.Body);
+        Assert.Equal(2, alt.Alternatives.Count);
+
+        var binary = Assert.IsType<StormNamedAlternative>(alt.Alternatives[0]);
+        Assert.Equal("Binary", binary.AlternativeName);
+        var seq = Assert.IsType<StormSequenceExpr>(binary.Expression);
+        Assert.Equal(3, seq.Elements.Count);
+
+        var literal = Assert.IsType<StormNamedAlternative>(alt.Alternatives[1]);
+        Assert.Equal("Literal", literal.AlternativeName);
+        _ = Assert.IsType<StormLabeledExpr>(literal.Expression);
+    }
+
+    [Fact]
+    public void Parse_QualifiedReference()
+    {
+        var file = Parse("rule Foo = Common.Ident;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var qref = Assert.IsType<StormQualifiedReferenceExpr>(decl.Body);
+        Assert.Equal("Common", qref.Qualifier);
+        Assert.Equal("Ident", qref.Name);
+    }
+
+    [Fact]
+    public void Parse_StringLiteralInExpression()
+    {
+        var file = Parse("rule Foo = \"fn\" Ident;");
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        var seq = Assert.IsType<StormSequenceExpr>(decl.Body);
+        Assert.Equal(2, seq.Elements.Count);
+        var str = Assert.IsType<StormStringLiteralExpr>(seq.Elements[0]);
+        Assert.Equal("fn", str.Value);
+    }
+
+    [Fact]
+    public void Parse_CharClassInExpression()
+    {
+        var file = Parse("token Ident = [a-zA-Z_] [a-zA-Z0-9_]*;");
+        var decl = Assert.IsType<StormTokenDecl>(file.Declarations[0]);
+        var seq = Assert.IsType<StormSequenceExpr>(decl.Body);
+        Assert.Equal(2, seq.Elements.Count);
+        _ = Assert.IsType<StormCharClassExpr>(seq.Elements[0]);
+        var star = Assert.IsType<StormZeroOrMoreExpr>(seq.Elements[1]);
+        _ = Assert.IsType<StormCharClassExpr>(star.Inner);
+    }
+
+    [Fact]
+    public void Parse_MissingSemicolon_ReportsError()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("rule Foo = A", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+
+    [Fact]
+    public void Parse_MissingEquals_ReportsError()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("rule Foo A;", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+
+    [Fact]
+    public void Parse_UnexpectedToken_ReportsError()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("rule Foo = ;", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+
+    [Fact]
+    public void Parse_BadImport_ReportsError()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("import 42;", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+
+    [Fact]
+    public void Parse_RecoveryAfterError_ContinuesParsing()
+    {
+
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("rule Foo = ;\nrule Bar = A;", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+
+        Assert.Contains(file.Declarations, d => d.Name == "Bar");
+    }
+
+    [Fact]
+    public void Parse_CompleteGrammarFile()
+    {
+        var input = "\nimport \"tokens.storm\";\nimport \"common.storm\" as Common;\n\nhidden token WS = \" \";\ntoken Ident = [a-zA-Z_] [a-zA-Z0-9_]*;\nfragment Digit = [0-9];\ntoken Number = Digit+;\n\nrule Expr = lhs:Expr op:(\"+\" | \"-\") rhs:Expr as Binary\n          | value:Number as Literal\n          ;\n";
+        var diags = new List<StormDiagnostic>();
+        var file = Parse(input, diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        Assert.Equal(2, file.Imports.Count);
+        Assert.Equal(5, file.Declarations.Count);
+        _ = Assert.IsType<StormHiddenTokenDecl>(file.Declarations[0]);
+        _ = Assert.IsType<StormTokenDecl>(file.Declarations[1]);
+        _ = Assert.IsType<StormFragmentDecl>(file.Declarations[2]);
+        _ = Assert.IsType<StormTokenDecl>(file.Declarations[3]);
+        _ = Assert.IsType<StormRuleDecl>(file.Declarations[4]);
+    }
+
+    [Fact]
+    public void Parse_EmptyFile()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        Assert.True(file.Imports.Count == 0);
+        Assert.True(file.Declarations.Count == 0);
+    }
+
+    [Fact]
+    public void Parse_CommentsOnly()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("// just a comment\n// another comment", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        Assert.True(file.Imports.Count == 0);
+        Assert.True(file.Declarations.Count == 0);
+    }
+
+    [Fact]
+    public void Parse_MixedDeclarationKinds()
+    {
+        var input = "\nrule A = B;\ntoken C = \"c\";\nfragment D = [d];\nhidden token E = \" \";\nrule F = A | C;\n";
+        var diags = new List<StormDiagnostic>();
+        var file = Parse(input, diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        Assert.Equal(5, file.Declarations.Count);
+        _ = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        _ = Assert.IsType<StormTokenDecl>(file.Declarations[1]);
+        _ = Assert.IsType<StormFragmentDecl>(file.Declarations[2]);
+        _ = Assert.IsType<StormHiddenTokenDecl>(file.Declarations[3]);
+        _ = Assert.IsType<StormRuleDecl>(file.Declarations[4]);
+    }
+
+    [Fact]
+    public void Parse_EscapedStringLiteral()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("token Quote = \"\\\"\";", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        var decl = Assert.IsType<StormTokenDecl>(file.Declarations[0]);
+        var str = Assert.IsType<StormStringLiteralExpr>(decl.Body);
+        Assert.Equal("\"", str.Value);
+    }
+
+    [Fact]
+    public void Parse_MemoAnnotation_ProducesRuleDeclWithIsMemoTrue()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("@memo rule X = A;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        Assert.Equal("X", decl.Name);
+        Assert.True(decl.IsMemo);
+        var body = Assert.IsType<StormReferenceExpr>(decl.Body);
+        Assert.Equal("A", body.Name);
+    }
+
+    [Fact]
+    public void Parse_MemoAnnotation_OnToken_ProducesError()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("@memo token X = \"x\";", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+
+    [Fact]
+    public void Parse_UnrecognizedAnnotation_ProducesError()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("@unknown rule X = A;", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+
+    [Fact]
+    public void Parse_DuplicateMemoAnnotation_ProducesError()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("@memo @memo rule X = A;", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+
+    [Fact]
+    public void Parse_MemoAnnotation_ErrorRecovery_ParsesSubsequentDeclarations()
+    {
+
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("@memo token X = \"x\";\nrule Y = B;", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+        Assert.Contains(file.Declarations, d => d.Name == "Y");
+    }
+
+    [Fact]
+    public void Parse_TraitDecl_OneField()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("trait Foo = name:Bar;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTraitDecl>(file.Declarations[0]);
+        Assert.Equal("Foo", decl.Name);
+        _ = Assert.Single<StormTraitField>(decl.Fields);
+        Assert.Equal("name", decl.Fields[0].FieldName);
+        Assert.Equal("Bar", decl.Fields[0].TypeName);
+        Assert.Equal(StormFieldCardinality.One, decl.Fields[0].Cardinality);
+        Assert.True(decl.ComposedTraits.Count == 0);
+    }
+
+    [Fact]
+    public void Parse_TraitDecl_MultipleFields_AllCardinalities()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("trait Foo = a:X b:Y? c:Z* d:W+;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTraitDecl>(file.Declarations[0]);
+        Assert.Equal("Foo", decl.Name);
+        Assert.Equal(4, decl.Fields.Count);
+
+        Assert.Equal("a", decl.Fields[0].FieldName);
+        Assert.Equal("X", decl.Fields[0].TypeName);
+        Assert.Equal(StormFieldCardinality.One, decl.Fields[0].Cardinality);
+
+        Assert.Equal("b", decl.Fields[1].FieldName);
+        Assert.Equal("Y", decl.Fields[1].TypeName);
+        Assert.Equal(StormFieldCardinality.Optional, decl.Fields[1].Cardinality);
+
+        Assert.Equal("c", decl.Fields[2].FieldName);
+        Assert.Equal("Z", decl.Fields[2].TypeName);
+        Assert.Equal(StormFieldCardinality.ZeroOrMore, decl.Fields[2].Cardinality);
+
+        Assert.Equal("d", decl.Fields[3].FieldName);
+        Assert.Equal("W", decl.Fields[3].TypeName);
+        Assert.Equal(StormFieldCardinality.OneOrMore, decl.Fields[3].Cardinality);
+    }
+
+    [Fact]
+    public void Parse_TraitDecl_FieldOrderPreserved()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("trait T = alpha:A beta:B gamma:C;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        var decl = Assert.IsType<StormTraitDecl>(file.Declarations[0]);
+        Assert.Equal(3, decl.Fields.Count);
+        Assert.Equal("alpha", decl.Fields[0].FieldName);
+        Assert.Equal("beta", decl.Fields[1].FieldName);
+        Assert.Equal("gamma", decl.Fields[2].FieldName);
+    }
+
+    [Fact]
+    public void Parse_TraitDecl_Composition_Single()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("trait B : A = extra:Foo;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTraitDecl>(file.Declarations[0]);
+        Assert.Equal("B", decl.Name);
+        _ = Assert.Single<string>(decl.ComposedTraits);
+        Assert.Equal("A", decl.ComposedTraits[0]);
+        _ = Assert.Single<StormTraitField>(decl.Fields);
+        Assert.Equal("extra", decl.Fields[0].FieldName);
+        Assert.Equal("Foo", decl.Fields[0].TypeName);
+    }
+
+    [Fact]
+    public void Parse_TraitDecl_Composition_Multiple()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("trait C : A, B = extra:Foo;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTraitDecl>(file.Declarations[0]);
+        Assert.Equal("C", decl.Name);
+        Assert.Equal(2, decl.ComposedTraits.Count);
+        Assert.Equal("A", decl.ComposedTraits[0]);
+        Assert.Equal("B", decl.ComposedTraits[1]);
+    }
+
+    [Fact]
+    public void Parse_TraitDecl_MissingSemicolon_ReportsError()
+    {
+        var diags = new List<StormDiagnostic>();
+        _ = Parse("trait Foo = name:Bar", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+
+    [Fact]
+    public void Parse_TraitDecl_ZeroFields_IsValidMarkerTrait()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("trait Foo;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTraitDecl>(file.Declarations[0]);
+        Assert.Equal("Foo", decl.Name);
+        Assert.True(decl.Fields.Count == 0);
+        Assert.True(decl.ComposedTraits.Count == 0);
+    }
+
+    [Fact]
+    public void Parse_RegexLiteral_InTokenBody()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("token Ident = `[a-zA-Z_]+`;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTokenDecl>(file.Declarations[0]);
+        var body = Assert.IsType<StormRegexLiteralExpr>(decl.Body);
+        Assert.Equal("[a-zA-Z_]+", body.Pattern);
+    }
+
+    [Fact]
+    public void Parse_RegexLiteral_InFragmentBody()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("fragment HexDigit = `[0-9a-fA-F]`;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormFragmentDecl>(file.Declarations[0]);
+        var body = Assert.IsType<StormRegexLiteralExpr>(decl.Body);
+        Assert.Equal("[0-9a-fA-F]", body.Pattern);
+    }
+
+    [Fact]
+    public void Parse_RegexLiteral_AsFirstElementInSequence()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("token Ident = `[a-zA-Z_]` `[a-zA-Z0-9_]*`;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormTokenDecl>(file.Declarations[0]);
+        var seq = Assert.IsType<StormSequenceExpr>(decl.Body);
+        Assert.Equal(2, seq.Elements.Count);
+        var first = Assert.IsType<StormRegexLiteralExpr>(seq.Elements[0]);
+        Assert.Equal("[a-zA-Z_]", first.Pattern);
+        var second = Assert.IsType<StormRegexLiteralExpr>(seq.Elements[1]);
+        Assert.Equal("[a-zA-Z0-9_]*", second.Pattern);
+    }
+
+    [Fact]
+    public void Parse_RuleTraitBinding_SingleTrait()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("rule Foo : Bar = name:Name;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        Assert.Equal("Foo", decl.Name);
+        Assert.Equal<string>(["Bar"], Assert.IsType<List<string>>(decl.TraitBindings));
+    }
+
+    [Fact]
+    public void Parse_RuleTraitBinding_TwoTraits()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("rule Foo : Bar, Baz = name:Name;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        Assert.Equal("Foo", decl.Name);
+        Assert.Equal<string>(["Bar", "Baz"], Assert.IsType<List<string>>(decl.TraitBindings));
+    }
+
+    [Fact]
+    public void Parse_RuleTraitBinding_ThreeTraits()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("rule Foo : A, B, C = name:Name;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        Assert.Equal("Foo", decl.Name);
+        Assert.Equal<string>(["A", "B", "C"], Assert.IsType<List<string>>(decl.TraitBindings));
+    }
+
+    [Fact]
+    public void Parse_RuleTraitBinding_WithMemoAnnotation()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("@memo rule Foo : Bar = name:Name;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        Assert.Equal("Foo", decl.Name);
+        Assert.True(decl.IsMemo);
+        Assert.Equal<string>(["Bar"], Assert.IsType<List<string>>(decl.TraitBindings));
+    }
+
+    [Fact]
+    public void Parse_RuleTraitBinding_NoBindingBackwardCompat()
+    {
+        var diags = new List<StormDiagnostic>();
+        var file = Parse("rule Foo = name:Name;", diags);
+        Assert.Empty((System.Collections.IEnumerable)diags);
+        _ = Assert.Single<StormDeclaration>(file.Declarations);
+        var decl = Assert.IsType<StormRuleDecl>(file.Declarations[0]);
+        Assert.Equal("Foo", decl.Name);
+        Assert.True(decl.TraitBindings is void);
+    }
+
+    [Fact]
+    public void Parse_RuleTraitBinding_ColonButNoIdentifier_ReportsError()
+    {
+        var diags = new List<StormDiagnostic>();
+        _ = Parse("rule Foo : = name:Name;", diags);
+        Assert.Contains(diags, d => d.Id == StormDiagnosticIds.STORM_SYNTAX_ERROR);
+    }
+}

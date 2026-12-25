@@ -1,0 +1,342 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+
+[Trait("Tier", "1")]
+public class StormLexerTests
+{
+    private static List<StormToken> Tokenize(string input, List<StormDiagnostic> diagnostics)
+    {
+        return StormLexer.Tokenize(new StormSourceText("test.storm", input), diagnostics);
+    }
+
+    private static List<StormToken> Tokenize(string input)
+    {
+        return Tokenize(input, new List<StormDiagnostic>());
+    }
+
+    private static List<StormToken> ContentTokens(string input)
+    {
+        var tokens = Tokenize(input);
+        tokens.RemoveAt(tokens.Count - 1);
+        return tokens;
+    }
+
+    [Theory]
+    [InlineData("rule", 0)]
+    [InlineData("token", 1)]
+    [InlineData("fragment", 2)]
+    [InlineData("hidden", 3)]
+    [InlineData("import", 4)]
+    [InlineData("grammar", 5)]
+    [InlineData("as", 6)]
+    [InlineData("trait", 12)]
+    public void Tokenize_Keywords(string keyword, int expectedKind)
+    {
+        var tokens = ContentTokens(keyword);
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(expectedKind, (int)tokens[0].Kind);
+        Assert.Equal(keyword, tokens[0].Lexeme);
+    }
+
+    [Theory]
+    [InlineData("Foo")]
+    [InlineData("_bar")]
+    [InlineData("baz123")]
+    [InlineData("A")]
+    public void Tokenize_Identifiers(string ident)
+    {
+        var tokens = ContentTokens(ident);
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.Identifier, tokens[0].Kind);
+        Assert.Equal(ident, tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_IdentifierNotKeyword()
+    {
+
+        var tokens = ContentTokens("rules");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.Identifier, tokens[0].Kind);
+        Assert.Equal("rules", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_TraitKeyword_WithSuffix_IsIdentifier()
+    {
+
+        var tokens = ContentTokens("traits");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.Identifier, tokens[0].Kind);
+        Assert.Equal("traits", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_TraitKeyword_CaseMismatch_IsIdentifier()
+    {
+
+        var tokens = ContentTokens("Trait");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.Identifier, tokens[0].Kind);
+        Assert.Equal("Trait", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_StringLiteral_Simple()
+    {
+        var tokens = ContentTokens("\"hello\"");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.StringLiteral, tokens[0].Kind);
+        Assert.Equal("\"hello\"", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_StringLiteral_WithEscape()
+    {
+        var tokens = ContentTokens("\"he\\\"llo\"");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.StringLiteral, tokens[0].Kind);
+        Assert.Equal("\"he\\\"llo\"", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_StringLiteral_Unterminated()
+    {
+        var diags = new List<StormDiagnostic>();
+        var tokens = Tokenize("\"hello", diags);
+        Assert.Contains(tokens, t => t.Kind == StormTokenKind.StringLiteral);
+        _ = Assert.Single<StormDiagnostic>(diags);
+        Assert.Contains("Unterminated string literal", diags[0].Message);
+    }
+
+    [Fact]
+    public void Tokenize_CharClass_Simple()
+    {
+        var tokens = ContentTokens("[a-z]");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.CharClass, tokens[0].Kind);
+        Assert.Equal("[a-z]", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_CharClass_Negated()
+    {
+        var tokens = ContentTokens("[^\"\\\\]");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.CharClass, tokens[0].Kind);
+    }
+
+    [Fact]
+    public void Tokenize_CharClass_Unterminated()
+    {
+        var diags = new List<StormDiagnostic>();
+        var tokens = Tokenize("[abc", diags);
+        Assert.Contains(tokens, t => t.Kind == StormTokenKind.CharClass);
+        _ = Assert.Single<StormDiagnostic>(diags);
+        Assert.Contains("Unterminated character class", diags[0].Message);
+    }
+
+    [Theory]
+    [InlineData("=", 17)]
+    [InlineData("|", 18)]
+    [InlineData(";", 19)]
+    [InlineData("(", 20)]
+    [InlineData(")", 21)]
+    [InlineData("?", 22)]
+    [InlineData("*", 23)]
+    [InlineData("+", 24)]
+    [InlineData(":", 25)]
+    [InlineData(".", 26)]
+    public void Tokenize_Operators(string op, int expectedKind)
+    {
+        var tokens = ContentTokens(op);
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(expectedKind, (int)tokens[0].Kind);
+        Assert.Equal(op, tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_LineComment_Skipped()
+    {
+        var tokens = ContentTokens("// this is a comment");
+        Assert.Empty((System.Collections.IEnumerable)tokens);
+    }
+
+    [Fact]
+    public void Tokenize_LineComment_BeforeToken()
+    {
+        var tokens = ContentTokens("// comment\nrule");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.RuleKeyword, tokens[0].Kind);
+    }
+
+    [Fact]
+    public void Tokenize_LineComment_AfterToken()
+    {
+        var tokens = ContentTokens("rule // comment");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.RuleKeyword, tokens[0].Kind);
+    }
+
+    [Fact]
+    public void Tokenize_WhitespaceSkipped()
+    {
+        var tokens = ContentTokens("  rule  Foo  ");
+        Assert.Equal(2, tokens.Count);
+        Assert.Equal(StormTokenKind.RuleKeyword, tokens[0].Kind);
+        Assert.Equal(StormTokenKind.Identifier, tokens[1].Kind);
+    }
+
+    [Fact]
+    public void Tokenize_EmptyInput_ProducesEOF()
+    {
+        var tokens = Tokenize("");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.EndOfFile, tokens[0].Kind);
+    }
+
+    [Fact]
+    public void Tokenize_AlwaysEndsWithEOF()
+    {
+        var tokens = Tokenize("rule Foo = Bar;");
+        Assert.Equal(StormTokenKind.EndOfFile, tokens[tokens.Count - 1].Kind);
+    }
+
+    [Fact]
+    public void Tokenize_Annotation_Memo()
+    {
+        var tokens = ContentTokens("@memo");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.Annotation, tokens[0].Kind);
+        Assert.Equal("@memo", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_Annotation_Unknown()
+    {
+        var tokens = ContentTokens("@unknown");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.Annotation, tokens[0].Kind);
+        Assert.Equal("@unknown", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_Annotation_AtAlone_ProducesErrorToken()
+    {
+        var diags = new List<StormDiagnostic>();
+        var tokens = Tokenize("@", diags);
+        Assert.Contains(tokens, t => t.Kind == StormTokenKind.Error);
+        _ = Assert.Single<StormDiagnostic>(diags);
+        Assert.Contains("Unrecognized character", diags[0].Message);
+    }
+
+    [Fact]
+    public void Tokenize_Annotation_AtDigit_ProducesErrorToken()
+    {
+        var diags = new List<StormDiagnostic>();
+        var tokens = Tokenize("@123", diags);
+
+        Assert.Contains(tokens, t => t.Kind == StormTokenKind.Error && t.Lexeme == "@");
+
+        Assert.DoesNotContain(tokens, t => t.Kind == StormTokenKind.Annotation);
+
+        Assert.Contains(diags, d => d.Message.Contains("Unrecognized character '@'"));
+    }
+
+    [Fact]
+    public void Tokenize_Annotation_DoesNotInterfereWithExistingTokens()
+    {
+
+        var tokens = ContentTokens("@memo rule Foo = Bar;");
+        Assert.Equal(6, tokens.Count);
+        Assert.Equal(StormTokenKind.Annotation, tokens[0].Kind);
+        Assert.Equal("@memo", tokens[0].Lexeme);
+        Assert.Equal(StormTokenKind.RuleKeyword, tokens[1].Kind);
+        Assert.Equal(StormTokenKind.Identifier, tokens[2].Kind);
+        Assert.Equal(StormTokenKind.Equals, tokens[3].Kind);
+        Assert.Equal(StormTokenKind.Identifier, tokens[4].Kind);
+        Assert.Equal(StormTokenKind.Semicolon, tokens[5].Kind);
+    }
+
+    [Fact]
+    public void Tokenize_UnrecognizedCharacter_ProducesErrorToken()
+    {
+
+        var diags = new List<StormDiagnostic>();
+        var tokens = Tokenize("#", diags);
+        Assert.Contains(tokens, t => t.Kind == StormTokenKind.Error);
+        _ = Assert.Single<StormDiagnostic>(diags);
+        Assert.Contains("Unrecognized character", diags[0].Message);
+    }
+
+    [Fact]
+    public void Tokenize_LineAndColumn_Correct()
+    {
+        var tokens = ContentTokens("rule\nFoo");
+        Assert.Equal(2, tokens.Count);
+
+        Assert.Equal(1, tokens[0].Line);
+        Assert.Equal(1, tokens[0].Column);
+
+        Assert.Equal(2, tokens[1].Line);
+        Assert.Equal(1, tokens[1].Column);
+    }
+
+    [Fact]
+    public void Tokenize_RegexLiteral_Simple()
+    {
+        var tokens = ContentTokens("`abc`");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.RegexLiteral, tokens[0].Kind);
+        Assert.Equal("`abc`", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_RegexLiteral_EscapedBacktick()
+    {
+        var tokens = ContentTokens("`a\\`b`");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.RegexLiteral, tokens[0].Kind);
+        Assert.Equal("`a\\`b`", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_RegexLiteral_Unterminated()
+    {
+        var diags = new List<StormDiagnostic>();
+        var tokens = Tokenize("`abc", diags);
+        Assert.Contains(tokens, t => t.Kind == StormTokenKind.RegexLiteral);
+        _ = Assert.Single<StormDiagnostic>(diags);
+        Assert.Contains("Unterminated regex literal", diags[0].Message);
+    }
+
+    [Fact]
+    public void Tokenize_RegexLiteral_Empty()
+    {
+        var tokens = ContentTokens("``");
+        _ = Assert.Single<StormToken>(tokens);
+        Assert.Equal(StormTokenKind.RegexLiteral, tokens[0].Kind);
+        Assert.Equal("``", tokens[0].Lexeme);
+    }
+
+    [Fact]
+    public void Tokenize_FullDeclaration()
+    {
+        var tokens = ContentTokens("token Ident = [a-zA-Z_] [a-zA-Z0-9_]*;");
+        var kinds = tokens.Select(t => t.Kind).ToList();
+        Assert.Equal([
+
+            StormTokenKind.TokenKeyword,
+            StormTokenKind.Identifier,
+            StormTokenKind.Equals,
+            StormTokenKind.CharClass,
+            StormTokenKind.CharClass,
+            StormTokenKind.Star,
+            StormTokenKind.Semicolon,
+            ], kinds);
+    }
+}

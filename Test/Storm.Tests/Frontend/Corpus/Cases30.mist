@@ -1,0 +1,52 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases30
+{
+    public static FrontendCase Case150()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.RegexLiteral, "`a\\`b`", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 17, 1, 18));
+        return new FrontendCase("token X = `a\\`b`;", tokens, "File(voidToken(1:X@0,1,1Regex(4:a\\`b)void))", "", "");
+    }
+
+    public static FrontendCase Case151()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.ImportKeyword, "import", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"x\"", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.AsKeyword, "as", 11, 1, 12));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Next", 21, 1, 22));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 26, 1, 27));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 28, 1, 29));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 29, 1, 30));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 30, 1, 31));
+        return new FrontendCase("import \"x\" as ; rule Next = A;", tokens, "File(voidImport(7:x.stormvoid@0,1,1)Rule(4:Next@16,1,17Reference(1:A)Falsevoid))", "", "9:STORM0001Error40:Expected namespace identifier after 'as'10:test.storm@1,15");
+    }
+
+    public static FrontendCase Case152()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Test", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.ImportKeyword, "import", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "foo", 21, 1, 22));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 24, 1, 25));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 26, 1, 27));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Next", 31, 1, 32));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 36, 1, 37));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 38, 1, 39));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 39, 1, 40));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 40, 1, 41));
+        return new FrontendCase("grammar Test; import foo; rule Next = A;", tokens, "File(4:Test@0,1,1Rule(4:Next@26,1,27Reference(1:A)Falsevoid))", "", "9:STORM0001Error38:Expected string literal after 'import'10:test.storm@1,22");
+    }
+}

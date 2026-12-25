@@ -1,0 +1,824 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+
+namespace Storm.Frontend;
+
+public static class StormParser
+{
+    public static StormFile Parse(List<StormToken> tokens, StormSourceText source, List<StormDiagnostic> diagnostics)
+    {
+        var state = new ParserState(tokens, source, diagnostics);
+        return state.ParseFile();
+    }
+}
+
+internal class ParserState
+{
+    private List<StormToken> tokens;
+    private StormSourceText source;
+    private List<StormDiagnostic> diagnostics;
+    private int pos;
+
+    public ParserState(List<StormToken> tokens, StormSourceText source, List<StormDiagnostic> diagnostics)
+    {
+        this.tokens = tokens;
+        this.source = source;
+        this.diagnostics = diagnostics;
+        pos = 0;
+    }
+
+    private StormToken Current
+    {
+        get
+        {
+            if(pos < tokens.Count) { return tokens[pos]; }
+            return tokens[tokens.Count - 1];
+        }
+    }
+
+    private StormToken Peek(int offset)
+    {
+        var idx = pos + offset;
+        if(idx < tokens.Count) { return tokens[idx]; }
+        return tokens[tokens.Count - 1];
+    }
+
+    private StormToken Advance()
+    {
+        var tok = Current;
+        if(pos < tokens.Count - 1)
+        {
+            pos = pos + 1;
+        }
+
+        return tok;
+    }
+
+    private bool Check(StormTokenKind kind)
+    {
+        return Current.Kind == kind;
+    }
+
+    private bool Match(StormTokenKind kind)
+    {
+        if(Current.Kind == kind)
+        {
+            _ = Advance();
+            return true;
+        }
+
+        return false;
+    }
+
+    private StormToken Expect(StormTokenKind kind, string expected)
+    {
+        if(Current.Kind == kind)
+        {
+            return Advance();
+        }
+
+        Error($"Expected {expected}, got '{Current.Lexeme}'");
+
+        return new StormToken(kind, "", Current.Offset, Current.Line, Current.Column);
+    }
+
+    private void Error(string message)
+    {
+        var tok = Current;
+        diagnostics.Add(new StormDiagnostic(
+            StormDiagnosticIds.STORM_SYNTAX_ERROR,
+            StormDiagnosticSeverity.Error,
+            message,
+            source.FilePath,
+            tok.Line,
+            tok.Column));
+    }
+
+    private void SynchronizeToDeclaration()
+    {
+        while(Current.Kind != StormTokenKind.EndOfFile)
+        {
+            if(Current.Kind == StormTokenKind.Annotation || Current.Kind == StormTokenKind.RuleKeyword || Current.Kind == StormTokenKind.TokenKeyword || Current.Kind == StormTokenKind.FragmentKeyword || Current.Kind == StormTokenKind.HiddenKeyword || Current.Kind == StormTokenKind.TraitKeyword || Current.Kind == StormTokenKind.ImportKeyword || Current.Kind == StormTokenKind.GrammarKeyword || Current.Kind == StormTokenKind.ModeKeyword || Current.Kind == StormTokenKind.RightBrace)
+            {
+                return;
+            }
+            else
+            {
+                _ = Advance();
+            }
+
+        }
+    }
+
+    public StormFile ParseFile()
+    {
+        var imports = new List<StormImport>();
+        var declarations = new List<StormDeclaration>();
+
+        StormGrammarDecl? grammarDecl = void;
+        if(Current.Kind == StormTokenKind.GrammarKeyword)
+        {
+            grammarDecl = ParseGrammarDecl();
+        }
+
+        while(Current.Kind == StormTokenKind.ImportKeyword)
+        {
+            var imp = ParseImport();
+            if(imp is StormImport presentImport)
+            {
+                imports.Add(presentImport);
+            }
+        }
+
+        while(Current.Kind != StormTokenKind.EndOfFile)
+        {
+            var savedPos = pos;
+            var decl = ParseDeclaration();
+            if(decl is StormDeclaration presentDeclaration)
+            {
+                declarations.Add(presentDeclaration);
+            }
+
+            if(pos == savedPos)
+            {
+                _ = Advance();
+            }
+        }
+
+        return new StormFile(grammarDecl, imports, declarations);
+    }
+
+    private StormGrammarDecl ParseGrammarDecl()
+    {
+        var kw = Advance();
+        var nameTok = Expect(StormTokenKind.Identifier, "grammar name");
+        _ = Expect(StormTokenKind.Semicolon, "';'");
+        return new StormGrammarDecl(nameTok.Lexeme, kw.Offset, kw.Line, kw.Column);
+    }
+
+    private StormImport? ParseImport()
+    {
+        var importTok = Advance();
+        var offset = importTok.Offset;
+        var line = importTok.Line;
+        var column = importTok.Column;
+
+        if(Current.Kind != StormTokenKind.StringLiteral)
+        {
+            Error("Expected string literal after 'import'");
+            SynchronizeToDeclaration();
+            return void;
+        }
+
+        var pathTok = Advance();
+        var path = UnquoteString(pathTok.Lexeme);
+
+        if(!StormText.EndsWith(path, ".storm"))
+        {
+            path = $"{path}.storm";
+        }
+
+        string? alias = void;
+        if(Match(StormTokenKind.AsKeyword))
+        {
+            if(Current.Kind != StormTokenKind.Identifier)
+            {
+                Error("Expected namespace identifier after 'as'");
+                SynchronizeToDeclaration();
+                return new StormImport(path, void, offset, line, column);
+            }
+
+            alias = Advance().Lexeme;
+        }
+
+        _ = Expect(StormTokenKind.Semicolon, "';'");
+        return new StormImport(path, alias, offset, line, column);
+    }
+
+    private StormDeclaration? ParseDeclaration()
+    {
+        if(Current.Kind == StormTokenKind.Annotation)
+        {
+            return ParseAnnotatedDeclaration();
+        }
+        else if(Current.Kind == StormTokenKind.RuleKeyword)
+        {
+            return ParseRuleDecl(false);
+        }
+        else if(Current.Kind == StormTokenKind.TokenKeyword)
+        {
+            return ParseTokenDecl();
+        }
+        else if(Current.Kind == StormTokenKind.FragmentKeyword)
+        {
+            return ParseFragmentDecl();
+        }
+        else if(Current.Kind == StormTokenKind.HiddenKeyword)
+        {
+            return ParseHiddenTokenDecl();
+        }
+        else if(Current.Kind == StormTokenKind.TraitKeyword)
+        {
+            return ParseTraitDecl();
+        }
+        else if(Current.Kind == StormTokenKind.ModeKeyword)
+        {
+            return ParseModeDecl();
+        }
+        else
+        {
+            Error($"Expected declaration (rule, token, fragment, or hidden), got '{Current.Lexeme}'");
+            SynchronizeToDeclaration();
+            return void;
+        }
+
+    }
+
+    private StormDeclaration? ParseAnnotatedDeclaration()
+    {
+        var annotationTok = Advance();
+
+        if(annotationTok.Lexeme != "@memo")
+        {
+            Error($"Unrecognized annotation '{annotationTok.Lexeme}'");
+            SynchronizeToDeclaration();
+            return void;
+        }
+
+        if(Current.Kind == StormTokenKind.Annotation)
+        {
+            Error("Duplicate '@memo' annotation on rule declaration");
+            _ = Advance();
+        }
+
+        if(Current.Kind != StormTokenKind.RuleKeyword)
+        {
+            Error("'@memo' is only valid on rule declarations");
+            SynchronizeToDeclaration();
+            return void;
+        }
+
+        return ParseRuleDecl(true);
+    }
+
+    private StormRuleDecl ParseRuleDecl(bool isMemo)
+    {
+        var kw = Advance();
+        var nameTok = Expect(StormTokenKind.Identifier, "rule name");
+
+        List<string>? traitBindings = void;
+        if(Match(StormTokenKind.Colon))
+        {
+            var bindings = new List<string>();
+            bindings.Add(Expect(StormTokenKind.Identifier, "trait name").Lexeme);
+            while(Match(StormTokenKind.Comma))
+            {
+                bindings.Add(Expect(StormTokenKind.Identifier, "trait name").Lexeme);
+            }
+            traitBindings = bindings;
+        }
+
+        _ = Expect(StormTokenKind.Equals, "'='");
+        var body = ParseExpression();
+        _ = Expect(StormTokenKind.Semicolon, "';'");
+        return new StormRuleDecl(nameTok.Lexeme, body, kw.Offset, kw.Line, kw.Column,
+            isMemo, traitBindings);
+    }
+
+    private StormTokenDecl ParseTokenDecl()
+    {
+        var kw = Advance();
+        var nameTok = Expect(StormTokenKind.Identifier, "token name");
+        _ = Expect(StormTokenKind.Equals, "'='");
+        var body = ParseExpression();
+        var action = ParseActionClause();
+        _ = Expect(StormTokenKind.Semicolon, "';'");
+        return new StormTokenDecl(nameTok.Lexeme, body, kw.Offset, kw.Line, kw.Column, action);
+    }
+
+    private StormFragmentDecl ParseFragmentDecl()
+    {
+        var kw = Advance();
+        var nameTok = Expect(StormTokenKind.Identifier, "fragment name");
+        _ = Expect(StormTokenKind.Equals, "'='");
+        var body = ParseExpression();
+        _ = Expect(StormTokenKind.Semicolon, "';'");
+        return new StormFragmentDecl(nameTok.Lexeme, body, kw.Offset, kw.Line, kw.Column);
+    }
+
+    private StormHiddenTokenDecl ParseHiddenTokenDecl()
+    {
+        var kw = Advance();
+        _ = Expect(StormTokenKind.TokenKeyword, "'token'");
+        var nameTok = Expect(StormTokenKind.Identifier, "token name");
+        _ = Expect(StormTokenKind.Equals, "'='");
+        var body = ParseExpression();
+        var action = ParseActionClause();
+        _ = Expect(StormTokenKind.Semicolon, "';'");
+        return new StormHiddenTokenDecl(nameTok.Lexeme, body, kw.Offset, kw.Line, kw.Column, action);
+    }
+
+    private StormModeDecl ParseModeDecl()
+    {
+        var kw = Advance();
+
+        string modeName;
+        if((Current.Kind == StormTokenKind.Identifier || Current.Kind == StormTokenKind.DefaultKeyword))
+        {
+            modeName = Advance().Lexeme;
+        }
+        else
+        {
+            Error($"Expected mode name after 'mode', got '{Current.Lexeme}'");
+            modeName = "<error>";
+        }
+
+        if(Current.Kind != StormTokenKind.LeftBrace)
+        {
+            Error("Expected '{' after mode name");
+            SynchronizeToDeclaration();
+            return new StormModeDecl(modeName, new List<StormDeclaration>(), kw.Offset, kw.Line, kw.Column);
+        }
+
+        _ = Advance();
+
+        var declarations = new List<StormDeclaration>();
+        while(Current.Kind != StormTokenKind.RightBrace && Current.Kind != StormTokenKind.EndOfFile)
+        {
+            var savedPos = pos;
+            var decl = ParseDeclaration();
+            if(decl is StormDeclaration presentDeclaration)
+            {
+                declarations.Add(presentDeclaration);
+            }
+            if(pos == savedPos) { _ = Advance(); }
+        }
+
+        if(Current.Kind == StormTokenKind.RightBrace)
+        {
+            _ = Advance();
+        }
+        else
+        {
+            Error("Unterminated mode block");
+        }
+
+        return new StormModeDecl(modeName, declarations, kw.Offset, kw.Line, kw.Column);
+    }
+
+    private StormTraitDecl ParseTraitDecl()
+    {
+        var kw = Advance();
+        var nameTok = Expect(StormTokenKind.Identifier, "trait name");
+
+        var composedTraits = new List<string>();
+        if(Match(StormTokenKind.Colon))
+        {
+            composedTraits.Add(Expect(StormTokenKind.Identifier, "trait name").Lexeme);
+            while(Match(StormTokenKind.Comma))
+            {
+                composedTraits.Add(Expect(StormTokenKind.Identifier, "trait name").Lexeme);
+            }
+        }
+
+        var fields = new List<StormTraitField>();
+        if(Match(StormTokenKind.Equals))
+        {
+            while(Current.Kind == StormTokenKind.Identifier && Peek(1).Kind == StormTokenKind.Colon)
+            {
+                fields.Add(ParseTraitField());
+            }
+        }
+
+        _ = Expect(StormTokenKind.Semicolon, "';'");
+        return new StormTraitDecl(nameTok.Lexeme, fields, composedTraits,
+            kw.Offset, kw.Line, kw.Column);
+    }
+
+    private StormTraitField ParseTraitField()
+    {
+        var fieldNameTok = Advance();
+        _ = Advance();
+        var typeTok = Expect(StormTokenKind.Identifier, "type name");
+
+        var cardinality = StormFieldCardinality.One;
+        if(Match(StormTokenKind.Question))
+        {
+            cardinality = StormFieldCardinality.Optional;
+        }
+        else if(Match(StormTokenKind.Star))
+        {
+            cardinality = StormFieldCardinality.ZeroOrMore;
+        }
+        else if(Match(StormTokenKind.Plus))
+        {
+            cardinality = StormFieldCardinality.OneOrMore;
+        }
+
+        return new StormTraitField(fieldNameTok.Lexeme, typeTok.Lexeme, cardinality);
+    }
+
+    private StormModeAction? ParseActionClause()
+    {
+        if(Current.Kind != StormTokenKind.FatArrow)
+        {
+            return void;
+        }
+
+        _ = Advance();
+
+        if(Current.Kind == StormTokenKind.PushKeyword)
+        {
+            _ = Advance();
+
+            if((Current.Kind == StormTokenKind.Identifier || Current.Kind == StormTokenKind.DefaultKeyword))
+            {
+                var modeNameTok = Advance();
+                return new StormPushAction(modeNameTok.Lexeme);
+            }
+
+            Error("Expected mode name after 'push'");
+            return new StormPushAction("<error>");
+        }
+
+        if(Current.Kind == StormTokenKind.PopKeyword)
+        {
+            _ = Advance();
+            return new StormPopAction();
+        }
+
+        Error($"Expected 'push' or 'pop' after '=>', got '{Current.Lexeme}'");
+
+        SynchronizeToDeclaration();
+        return void;
+    }
+
+    private StormExpression ParseExpression()
+    {
+        return ParseAlternation();
+    }
+
+    private StormExpression ParseAlternation()
+    {
+        var first = ParseNamedAlternative();
+        if(!Check(StormTokenKind.Pipe))
+        {
+            return first;
+        }
+
+        var alternatives = new List<StormExpression>();
+        alternatives.Add(first);
+        while(Match(StormTokenKind.Pipe))
+        {
+            alternatives.Add(ParseNamedAlternative());
+        }
+
+        return new StormAlternationExpr(alternatives);
+    }
+
+    private StormExpression ParseNamedAlternative()
+    {
+        var expr = ParseSequence();
+
+        if(Check(StormTokenKind.AsKeyword))
+        {
+            _ = Advance();
+            var nameTok = Expect(StormTokenKind.Identifier, "alternative name");
+
+            List<string>? traitBindings = void;
+            if(Match(StormTokenKind.Colon))
+            {
+                var bindings = new List<string>();
+                bindings.Add(Expect(StormTokenKind.Identifier, "trait name").Lexeme);
+                while(Match(StormTokenKind.Comma))
+                {
+                    bindings.Add(Expect(StormTokenKind.Identifier, "trait name").Lexeme);
+                }
+                traitBindings = bindings;
+            }
+
+            return new StormNamedAlternative(expr, nameTok.Lexeme, traitBindings);
+        }
+
+        return expr;
+    }
+
+    private StormExpression ParseSequence()
+    {
+        var elements = new List<StormExpression>();
+        while(IsExpressionStart())
+        {
+            elements.Add(ParseLabeled());
+        }
+
+        if(elements.Count == 0)
+        {
+            Error("Expected expression");
+
+            return new StormReferenceExpr("<error>");
+        }
+
+        if(elements.Count == 1)
+        {
+            return elements[0];
+        }
+
+        return new StormSequenceExpr(elements);
+    }
+
+    private StormExpression ParseLabeled()
+    {
+        if(Current.Kind == StormTokenKind.Identifier && Peek(1).Kind == StormTokenKind.Colon)
+        {
+            var labelTok = Advance();
+            _ = Advance();
+            var element = ParsePostfix();
+            return new StormLabeledExpr(labelTok.Lexeme, element);
+        }
+
+        return ParsePredicate();
+    }
+
+    private StormExpression ParsePredicate()
+    {
+        if(Check(StormTokenKind.Ampersand) || Check(StormTokenKind.Bang))
+        {
+            var isNegated = Advance().Kind == StormTokenKind.Bang;
+            return new StormPredicateExpr(ParsePostfix(), isNegated);
+        }
+
+        return ParsePostfix();
+    }
+
+    private StormExpression ParsePostfix()
+    {
+        var expr = ParsePrimary();
+
+        while(true)
+        {
+            if(Match(StormTokenKind.Question))
+            {
+                expr = new StormOptionalExpr(expr);
+            }
+            else if(Match(StormTokenKind.Star))
+            {
+                expr = new StormZeroOrMoreExpr(expr);
+            }
+            else if(Match(StormTokenKind.Plus))
+            {
+                expr = new StormOneOrMoreExpr(expr);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        return expr;
+    }
+
+    private StormExpression ParsePrimary()
+    {
+        if(Current.Kind == StormTokenKind.StringLiteral)
+        {
+            return new StormStringLiteralExpr(UnquoteString(Advance().Lexeme));
+        }
+        if(Current.Kind == StormTokenKind.CharClass)
+        {
+            return new StormCharClassExpr(Advance().Lexeme);
+        }
+        if(Current.Kind == StormTokenKind.RegexLiteral)
+        {
+            var tok = Advance();
+            var pattern = "";
+            if(tok.Lexeme.Length >= 2)
+            {
+                pattern = StormText.Slice(tok.Lexeme, 1, tok.Lexeme.Length - 2);
+            }
+            return new StormRegexLiteralExpr(pattern);
+        }
+        if(Current.Kind == StormTokenKind.Identifier)
+        {
+            var nameTok = Advance();
+            if(Match(StormTokenKind.Dot))
+            {
+                var member = Expect(StormTokenKind.Identifier, "qualified name");
+                return new StormQualifiedReferenceExpr(nameTok.Lexeme, member.Lexeme);
+            }
+            return new StormReferenceExpr(nameTok.Lexeme);
+        }
+        if(Current.Kind == StormTokenKind.InlineKeyword)
+        {
+            return ParseInlineBlock();
+        }
+        if(Match(StormTokenKind.LeftParen))
+        {
+            var inner = ParseExpression();
+            _ = Expect(StormTokenKind.RightParen, "')'");
+            return new StormGroupExpr(inner);
+        }
+        Error($"Unexpected token '{Current.Lexeme}'");
+        _ = Advance();
+        return new StormReferenceExpr("<error>");
+    }
+
+    private StormExpression ParseInlineBlock()
+    {
+        var inlineTok = Advance();
+        var offset = inlineTok.Offset;
+        var line = inlineTok.Line;
+        var column = inlineTok.Column;
+
+        if(Current.Kind != StormTokenKind.Identifier)
+        {
+            Error($"Expected prefix rule name after 'inline', got '{Current.Lexeme}'");
+            SynchronizeToDeclaration();
+            return new StormReferenceExpr("<error>");
+        }
+
+        var prefixTok = Advance();
+        var prefix = new StormReferenceExpr(prefixTok.Lexeme);
+
+        if(Current.Kind != StormTokenKind.Colon)
+        {
+            Error($"Expected ':' after prefix rule name '{prefixTok.Lexeme}', got '{Current.Lexeme}'");
+            SynchronizeToDeclaration();
+            return new StormReferenceExpr("<error>");
+        }
+
+        _ = Advance();
+
+        if(Current.Kind != StormTokenKind.LeftBrace)
+        {
+            Error("Expected '{' after 'inline " + prefixTok.Lexeme + ":', got '" + Current.Lexeme + "'");
+            SynchronizeToDeclaration();
+            return new StormReferenceExpr("<error>");
+        }
+
+        _ = Advance();
+
+        var arms = new List<StormInlineArm>();
+
+        if(Current.Kind == StormTokenKind.RightBrace)
+        {
+            Error("Inline block must contain at least one arm");
+            _ = Advance();
+            return new StormInlineBlockExpr(prefix, arms, offset, line, column);
+        }
+
+        var firstArm = ParseInlineArm();
+        if(firstArm is StormInlineArm presentFirstArm)
+        {
+            arms.Add(presentFirstArm);
+        }
+
+        while(Match(StormTokenKind.Comma))
+        {
+            if(Current.Kind == StormTokenKind.RightBrace)
+            {
+                break;
+            }
+
+            var arm = ParseInlineArm();
+            if(arm is StormInlineArm presentArm)
+            {
+                arms.Add(presentArm);
+            }
+        }
+
+        if(Current.Kind == StormTokenKind.RightBrace)
+        {
+            _ = Advance();
+        }
+        else
+        {
+            Error("Expected '}' to close inline block");
+        }
+
+        return new StormInlineBlockExpr(prefix, arms, offset, line, column);
+    }
+
+    private StormInlineArm? ParseInlineArm()
+    {
+        string? label = void;
+        StormExpression expression;
+
+        if(Current.Kind == StormTokenKind.Identifier
+            && Peek(1).Kind == StormTokenKind.Colon
+            && (Peek(2).Kind == StormTokenKind.Identifier || Peek(2).Kind == StormTokenKind.InlineKeyword))
+        {
+            var labelTok = Advance();
+            _ = Advance();
+            label = labelTok.Lexeme;
+        }
+
+        if(Current.Kind == StormTokenKind.InlineKeyword)
+        {
+            expression = ParseInlineBlock();
+        }
+        else if(Current.Kind == StormTokenKind.Identifier)
+        {
+            var refTok = Advance();
+            expression = new StormReferenceExpr(refTok.Lexeme);
+        }
+        else
+        {
+            Error($"Expected rule reference or nested inline block in arm, got '{Current.Lexeme}'");
+
+            SynchronizeToArmBoundary();
+            return void;
+        }
+
+        if(Current.Kind != StormTokenKind.AsKeyword)
+        {
+            Error($"Expected 'as' after rule reference in inline arm, got '{Current.Lexeme}'");
+
+            SynchronizeToArmBoundary();
+            return void;
+        }
+
+        _ = Advance();
+
+        var altNameTok = Expect(StormTokenKind.Identifier, "alternative name");
+        return new StormInlineArm(expression, altNameTok.Lexeme, label);
+    }
+
+    private void SynchronizeToArmBoundary()
+    {
+        while(Current.Kind != StormTokenKind.EndOfFile)
+        {
+            if((Current.Kind == StormTokenKind.Comma || Current.Kind == StormTokenKind.RightBrace))
+            {
+                return;
+            }
+
+            _ = Advance();
+        }
+    }
+
+    private bool IsExpressionStart()
+    {
+        return Current.Kind switch
+        {
+            (StormTokenKind.StringLiteral or StormTokenKind.CharClass or StormTokenKind.RegexLiteral or StormTokenKind.Identifier or StormTokenKind.LeftParen or StormTokenKind.InlineKeyword or StormTokenKind.Ampersand or StormTokenKind.Bang) => true,
+            _ => false,
+        };
+    }
+
+    private static string UnquoteString(string lexeme)
+    {
+        if(lexeme.Length < 2 || lexeme[0] != '"')
+        {
+            return lexeme;
+        }
+
+        var inner = StormText.Slice(lexeme, 1, lexeme.Length - 2);
+
+        if(StormText.IndexOf(inner, '\\') < 0)
+        {
+            return inner;
+        }
+
+        var sb = new System.Text.StringBuilder(inner.Length);
+        for(var i = 0; i < inner.Length; i = i + 1)
+        {
+            if(inner[i] == '\\' && i + 1 < inner.Length)
+            {
+                var next = inner[i + 1];
+                if(next == 'n')
+                {
+                    _ = sb.Append('\n');
+                }
+                else if(next == 'r')
+                {
+                    _ = sb.Append('\r');
+                }
+                else if(next == 't')
+                {
+                    _ = sb.Append('\t');
+                }
+                else if(next == '\\')
+                {
+                    _ = sb.Append('\\');
+                }
+                else if(next == '"')
+                {
+                    _ = sb.Append('"');
+                }
+                else
+                {
+                    _ = sb.Append('\\');
+                    _ = sb.Append(next);
+                }
+
+                i = i + 1;
+            }
+            else
+            {
+                _ = sb.Append(inner[i]);
+            }
+        }
+
+        return sb.ToString() ?? "";
+    }
+}

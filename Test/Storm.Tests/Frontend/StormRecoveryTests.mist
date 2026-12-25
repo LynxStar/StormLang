@@ -1,0 +1,53 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using System.Collections.Generic;
+using Xunit;
+
+[Trait("Tier", "2")]
+public class StormRecoveryTests
+{
+    [Fact]
+    public void DeclarationRecoveryMakesProgressInsideModes()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.ModeKeyword, "mode", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "M", 5, 1, 6));
+        tokens.Add(new StormToken(StormTokenKind.LeftBrace, "{", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "G", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 18, 1, 19));
+        tokens.Add(new StormToken(StormTokenKind.RightBrace, "}", 20, 1, 21));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 22, 1, 23));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Next", 27, 1, 28));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 32, 1, 33));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 34, 1, 35));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 35, 1, 36));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 36, 1, 37));
+        var diagnostics = new List<StormDiagnostic>();
+        var file = StormParser.Parse(tokens, new StormSourceText("recovery.storm", ""), diagnostics);
+        Assert.Equal(2, file.Declarations.Count);
+        Assert.Equal("Next", Assert.IsType<StormRuleDecl>(file.Declarations[1]).Name);
+        Assert.True(diagnostics.Count > 0);
+        Assert.Equal("STORM0001", diagnostics[0].Id);
+        Assert.Equal(10, diagnostics[0].Column);
+    }
+
+    [Fact]
+    public void UnterminatedSingleBacktickDoesNotRequireANegativeSlice()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.RegexLiteral, "`", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 11, 1, 12));
+        var diagnostics = new List<StormDiagnostic>();
+        var file = StormParser.Parse(tokens, new StormSourceText("regex.storm", "token X = `"), diagnostics);
+        var declaration = Assert.IsType<StormTokenDecl>(file.Declarations[0]);
+        Assert.Equal("", Assert.IsType<StormRegexLiteralExpr>(declaration.Body).Pattern);
+        _ = Assert.Single<StormDiagnostic>(diagnostics);
+        Assert.Equal("STORM0001", diagnostics[0].Id);
+        Assert.Equal(12, diagnostics[0].Column);
+    }
+}

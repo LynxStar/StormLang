@@ -1,0 +1,22 @@
+namespace Storm.Tests.Frontend;
+
+public static class FrontendUnicode
+{
+    public static string NextLine()
+    {
+        byte[] bytes = [194, 133];
+        return System.Text.Encoding.UTF8.GetString(bytes);
+    }
+
+    public static string LineSeparator()
+    {
+        byte[] bytes = [226, 128, 168];
+        return System.Text.Encoding.UTF8.GetString(bytes);
+    }
+
+    public static string ParagraphSeparator()
+    {
+        byte[] bytes = [226, 128, 169];
+        return System.Text.Encoding.UTF8.GetString(bytes);
+    }
+}

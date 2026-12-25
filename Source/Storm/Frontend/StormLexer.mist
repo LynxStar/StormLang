@@ -1,0 +1,415 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+
+namespace Storm.Frontend;
+
+public enum StormTokenKind
+{
+    RuleKeyword,
+
+    TokenKeyword,
+
+    FragmentKeyword,
+
+    HiddenKeyword,
+
+    ImportKeyword,
+
+    GrammarKeyword,
+
+    AsKeyword,
+
+    ModeKeyword,
+
+    DefaultKeyword,
+
+    PushKeyword,
+
+    PopKeyword,
+
+    InlineKeyword,
+
+    TraitKeyword,
+
+    Identifier,
+
+    StringLiteral,
+
+    CharClass,
+
+    RegexLiteral,
+
+    Equals,
+
+    Pipe,
+
+    Semicolon,
+
+    LeftParen,
+
+    RightParen,
+
+    Question,
+
+    Star,
+
+    Plus,
+
+    Colon,
+
+    Dot,
+
+    FatArrow,
+
+    LeftBrace,
+
+    RightBrace,
+
+    Comma,
+    Ampersand,
+    Bang,
+
+    Annotation,
+
+    EndOfFile,
+
+    Error,
+}
+
+public struct StormToken
+{
+    public StormToken(StormTokenKind kind, string lexeme, int offset, int line, int column)
+    {
+        Kind = kind;
+        Lexeme = lexeme;
+        Offset = offset;
+        Line = line;
+        Column = column;
+    }
+
+    public StormTokenKind Kind { get; }
+
+    public string Lexeme { get; }
+
+    public int Offset { get; }
+
+    public int Line { get; }
+
+    public int Column { get; }
+
+    public string Describe()
+    {
+        return $"{Kind} '{Lexeme}' @{Line}:{Column}";
+    }
+}
+
+public static class StormLexer
+{
+    public static List<StormToken> Tokenize(StormSourceText source, List<StormDiagnostic> diagnostics)
+    {
+        return new LexerState(source, diagnostics).Lex();
+    }
+}
+
+internal class LexerState
+{
+    private StormSourceText source;
+    private List<StormDiagnostic> diagnostics;
+    private List<StormToken> tokens;
+    private string text;
+    private int pos;
+
+    public LexerState(StormSourceText source, List<StormDiagnostic> diagnostics)
+    {
+        this.source = source;
+        this.diagnostics = diagnostics;
+        text = source.Contents;
+        pos = 0;
+        tokens = new List<StormToken>();
+    }
+
+    public List<StormToken> Lex()
+    {
+        while(pos < text.Length) { Scan(); }
+        var location = source.GetLineAndColumn(pos);
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", pos, location.Line, location.Column));
+        return tokens;
+    }
+
+    private void Scan()
+    {
+        var c = text[pos];
+
+        if(IsWhiteSpace(c))
+        {
+            pos = pos + 1;
+            return;
+        }
+
+        if(c == '/' && pos + 1 < text.Length && text[pos + 1] == '/')
+        {
+            pos += 2;
+            while(pos < text.Length && text[pos] != '\n' && text[pos] != '\r')
+            {
+                pos = pos + 1;
+            }
+
+            return;
+        }
+
+        var location = source.GetLineAndColumn(pos);
+        var line = location.Line;
+        var column = location.Column;
+
+        if(c == '"')
+        {
+            var start = pos;
+            pos = pos + 1;
+            while(pos < text.Length && text[pos] != '"')
+            {
+                if(text[pos] == '\\' && pos + 1 < text.Length)
+                {
+                    pos += 2;
+                }
+                else
+                {
+                    pos = pos + 1;
+                }
+            }
+
+            if(pos < text.Length)
+            {
+                pos = pos + 1;
+            }
+            else
+            {
+                diagnostics.Add(new StormDiagnostic(
+                    StormDiagnosticIds.STORM_SYNTAX_ERROR,
+                    StormDiagnosticSeverity.Error,
+                    "Unterminated string literal",
+                    source.FilePath,
+                    line,
+                    column));
+            }
+
+            var lexeme = StormText.Slice(text, start, pos - start);
+            tokens.Add(new StormToken(StormTokenKind.StringLiteral, lexeme, start, line, column));
+            return;
+        }
+
+        if(c == '[')
+        {
+            var start = pos;
+            pos = pos + 1;
+
+            if(pos < text.Length && text[pos] == '^')
+            {
+                pos = pos + 1;
+            }
+
+            if(pos < text.Length && text[pos] == ']')
+            {
+                pos = pos + 1;
+            }
+
+            while(pos < text.Length && text[pos] != ']')
+            {
+                if(text[pos] == '\\' && pos + 1 < text.Length)
+                {
+                    pos += 2;
+                }
+                else
+                {
+                    pos = pos + 1;
+                }
+            }
+
+            if(pos < text.Length)
+            {
+                pos = pos + 1;
+            }
+            else
+            {
+                diagnostics.Add(new StormDiagnostic(
+                    StormDiagnosticIds.STORM_SYNTAX_ERROR,
+                    StormDiagnosticSeverity.Error,
+                    "Unterminated character class",
+                    source.FilePath,
+                    line,
+                    column));
+            }
+
+            var lexeme = StormText.Slice(text, start, pos - start);
+            tokens.Add(new StormToken(StormTokenKind.CharClass, lexeme, start, line, column));
+            return;
+        }
+
+        if(c == '`')
+        {
+            var start = pos;
+            pos = pos + 1;
+            while(pos < text.Length && text[pos] != '`')
+            {
+                if(text[pos] == '\\' && pos + 1 < text.Length)
+                {
+                    pos += 2;
+                }
+                else
+                {
+                    pos = pos + 1;
+                }
+            }
+
+            if(pos < text.Length)
+            {
+                pos = pos + 1;
+            }
+            else
+            {
+                diagnostics.Add(new StormDiagnostic(
+                    StormDiagnosticIds.STORM_SYNTAX_ERROR,
+                    StormDiagnosticSeverity.Error,
+                    "Unterminated regex literal",
+                    source.FilePath,
+                    line,
+                    column));
+            }
+
+            var regexLexeme = StormText.Slice(text, start, pos - start);
+            tokens.Add(new StormToken(StormTokenKind.RegexLiteral, regexLexeme, start, line, column));
+            return;
+        }
+
+        if(IsIdentStart(c))
+        {
+            var start = pos;
+            pos = pos + 1;
+            while(pos < text.Length && IsIdentPart(text[pos]))
+            {
+                pos = pos + 1;
+            }
+
+            var lexeme = StormText.Slice(text, start, pos - start);
+            var kind = ClassifyKeyword(lexeme);
+            tokens.Add(new StormToken(kind, lexeme, start, line, column));
+            return;
+        }
+
+        if(c == '@')
+        {
+            var start = pos;
+            pos = pos + 1;
+            if(pos < text.Length && IsIdentStart(text[pos]))
+            {
+                pos = pos + 1;
+                while(pos < text.Length && IsIdentPart(text[pos]))
+                {
+                    pos = pos + 1;
+                }
+
+                var lexeme = StormText.Slice(text, start, pos - start);
+                tokens.Add(new StormToken(StormTokenKind.Annotation, lexeme, start, line, column));
+            }
+            else
+            {
+                diagnostics.Add(new StormDiagnostic(
+                    StormDiagnosticIds.STORM_SYNTAX_ERROR,
+                    StormDiagnosticSeverity.Error,
+                    "Unrecognized character '@'",
+                    source.FilePath,
+                    line,
+                    column));
+                tokens.Add(new StormToken(StormTokenKind.Error, "@", start, line, column));
+            }
+
+            return;
+        }
+
+        if(c == '=' && pos + 1 < text.Length && text[pos + 1] == '>')
+        {
+            tokens.Add(new StormToken(StormTokenKind.FatArrow, "=>", pos, line, column));
+            pos += 2;
+            return;
+        }
+
+        var opKind = ClassifyOperator(c);
+        if(opKind != StormTokenKind.Error)
+        {
+            tokens.Add(new StormToken(opKind, $"{c}", pos, line, column));
+            pos = pos + 1;
+            return;
+        }
+
+        diagnostics.Add(new StormDiagnostic(
+            StormDiagnosticIds.STORM_SYNTAX_ERROR,
+            StormDiagnosticSeverity.Error,
+            $"Unrecognized character '{c}'",
+            source.FilePath,
+            line,
+            column));
+
+        tokens.Add(new StormToken(StormTokenKind.Error, $"{c}", pos, line, column));
+        pos = pos + 1;
+    }
+
+    private static bool IsWhiteSpace(char c)
+    {
+        var code = (int)c;
+        return (code >= 9 && code <= 13) || code == 32 || code == 133 || code == 160 || code == 5760
+        || (code >= 8192 && code <= 8202) || code == 8232 || code == 8233 || code == 8239 || code == 8287 || code == 12288;
+    }
+
+    private static bool IsIdentStart(char c)
+    {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+    }
+
+    private static bool IsIdentPart(char c)
+    {
+        return IsIdentStart(c) || (c >= '0' && c <= '9');
+    }
+
+    private static StormTokenKind ClassifyKeyword(string lexeme)
+    {
+        return lexeme switch
+        {
+            "rule" => StormTokenKind.RuleKeyword,
+            "token" => StormTokenKind.TokenKeyword,
+            "fragment" => StormTokenKind.FragmentKeyword,
+            "hidden" => StormTokenKind.HiddenKeyword,
+            "import" => StormTokenKind.ImportKeyword,
+            "grammar" => StormTokenKind.GrammarKeyword,
+            "as" => StormTokenKind.AsKeyword,
+            "mode" => StormTokenKind.ModeKeyword,
+            "default" => StormTokenKind.DefaultKeyword,
+            "push" => StormTokenKind.PushKeyword,
+            "pop" => StormTokenKind.PopKeyword,
+            "inline" => StormTokenKind.InlineKeyword,
+            "trait" => StormTokenKind.TraitKeyword,
+            _ => StormTokenKind.Identifier,
+        };
+    }
+
+    private static StormTokenKind ClassifyOperator(char c)
+    {
+        return c switch
+        {
+            '=' => StormTokenKind.Equals,
+            '|' => StormTokenKind.Pipe,
+            ';' => StormTokenKind.Semicolon,
+            '(' => StormTokenKind.LeftParen,
+            ')' => StormTokenKind.RightParen,
+            '?' => StormTokenKind.Question,
+            '*' => StormTokenKind.Star,
+            '+' => StormTokenKind.Plus,
+            ':' => StormTokenKind.Colon,
+            '.' => StormTokenKind.Dot,
+            '{' => StormTokenKind.LeftBrace,
+            '}' => StormTokenKind.RightBrace,
+            ',' => StormTokenKind.Comma,
+            '&' => StormTokenKind.Ampersand,
+            '!' => StormTokenKind.Bang,
+            _ => StormTokenKind.Error,
+        };
+    }
+}

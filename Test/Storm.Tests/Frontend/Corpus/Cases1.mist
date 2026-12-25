@@ -1,0 +1,45 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases1
+{
+    public static FrontendCase Case5()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"hello", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 6, 1, 7));
+        return new FrontendCase("\"hello", tokens, "File(void)", "9:STORM0001Error27:Unterminated string literal10:test.storm@1,1", "9:STORM0001Error69:Expected declaration (rule, token, fragment, or hidden), got '\"hello'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case6()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.CharClass, "[a-z]", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 5, 1, 6));
+        return new FrontendCase("[a-z]", tokens, "File(void)", "", "9:STORM0001Error68:Expected declaration (rule, token, fragment, or hidden), got '[a-z]'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case7()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.CharClass, "[^\"\\\\]", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 6, 1, 7));
+        return new FrontendCase("[^\"\\\\]", tokens, "File(void)", "", "9:STORM0001Error69:Expected declaration (rule, token, fragment, or hidden), got '[^\"\\\\]'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case8()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.CharClass, "[abc", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 4, 1, 5));
+        return new FrontendCase("[abc", tokens, "File(void)", "9:STORM0001Error28:Unterminated character class10:test.storm@1,1", "9:STORM0001Error67:Expected declaration (rule, token, fragment, or hidden), got '[abc'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case9()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 20, 1, 21));
+        return new FrontendCase("// this is a comment", tokens, "File(void)", "", "");
+    }
+}

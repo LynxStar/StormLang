@@ -1,0 +1,42 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using System.Collections.Generic;
+using Xunit;
+
+public class FrontendCorpusTests
+{
+    [Fact]
+    [Trait("Tier", "1")]
+    public void LexerMatchesReferenceTokensAndDiagnostics()
+    {
+        foreach(var fixture in FrontendCorpus.All())
+        {
+            var diagnostics = new List<StormDiagnostic>();
+            var tokens = StormLexer.Tokenize(new StormSourceText("test.storm", fixture.Source), diagnostics);
+            Assert.Equal(fixture.Tokens.Count, tokens.Count);
+            for(var i = 0; i < tokens.Count; i = i + 1)
+            {
+                Assert.Equal(fixture.Tokens[i].Kind, tokens[i].Kind);
+                Assert.Equal(fixture.Tokens[i].Lexeme, tokens[i].Lexeme);
+                Assert.Equal(fixture.Tokens[i].Offset, tokens[i].Offset);
+                Assert.Equal(fixture.Tokens[i].Line, tokens[i].Line);
+                Assert.Equal(fixture.Tokens[i].Column, tokens[i].Column);
+            }
+            Assert.Equal(fixture.LexerDiagnostics, FrontendSnapshot.Diagnostics(diagnostics));
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "2")]
+    public void ParserMatchesReferenceTreesAndDiagnosticsFromCapturedTokens()
+    {
+        foreach(var fixture in FrontendCorpus.All())
+        {
+            var diagnostics = new List<StormDiagnostic>();
+            var file = StormParser.Parse(fixture.Tokens, new StormSourceText("test.storm", fixture.Source), diagnostics);
+            Assert.Equal(fixture.Ast, FrontendSnapshot.File(file, true));
+            Assert.Equal(fixture.ParserDiagnostics, FrontendSnapshot.Diagnostics(diagnostics));
+        }
+    }
+}

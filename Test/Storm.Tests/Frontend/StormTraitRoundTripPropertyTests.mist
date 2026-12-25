@@ -1,0 +1,161 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using System.Collections.Generic;
+using Xunit;
+
+public class StormTraitRoundTripPropertyTests
+{
+    [Fact]
+    [Trait("Tier", "1")]
+    public void PrinterPreservesGeneratedTraitFieldsCardinalitiesAndComposition()
+    {
+        var random = new System.Random(1047);
+        for(var sample = 0; sample < 200; sample = sample + 1)
+        {
+            var fields = new List<StormTraitField>();
+            var composed = new List<string>();
+            var name = $"Trait{sample}";
+            var expected = "trait " + name;
+            var composedCount = random.Next(4);
+            for(var i = 0; i < composedCount; i = i + 1)
+            {
+                var parent = $"Parent{sample}N{i}";
+                composed.Add(parent);
+                if(i == 0) { expected = expected + " : "; }
+                else { expected = expected + ", "; }
+                expected = expected + parent;
+            }
+            var count = random.Next(1, 6);
+            for(var i = 0; i < count; i = i + 1)
+            {
+                var fieldName = $"field{sample}N{i}";
+                var typeName = $"Type{sample}N{i}";
+                var kind = random.Next(4);
+                fields.Add(new StormTraitField(fieldName, typeName, Cardinality(kind)));
+                if(i == 0) { expected = expected + " = "; }
+                else { expected = expected + " "; }
+                expected = expected + fieldName + ":" + typeName + Suffix(kind);
+            }
+            var declarations = new List<StormDeclaration>();
+            declarations.Add(new StormTraitDecl(name, fields, composed, 0, 1, 1));
+            var file = new StormFile(void, new List<StormImport>(), declarations);
+            Assert.Equal(expected + ";\n", StormPrettyPrinter.Print(file));
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "2")]
+    public void ParserPreservesGeneratedTraitFieldsFromDirectTokens()
+    {
+        var random = new System.Random(4701);
+        for(var sample = 0; sample < 200; sample = sample + 1)
+        {
+            var builder = new TraitTokens();
+            var name = $"Trait{sample}";
+            builder.Add(StormTokenKind.TraitKeyword, "trait");
+            builder.Add(StormTokenKind.Identifier, name);
+            var parentCount = random.Next(4);
+            var parents = new List<string>();
+            if(parentCount > 0) { builder.Add(StormTokenKind.Colon, ":"); }
+            for(var i = 0; i < parentCount; i = i + 1)
+            {
+                var parent = $"Parent{sample}N{i}";
+                parents.Add(parent);
+                if(i > 0) { builder.Add(StormTokenKind.Comma, ","); }
+                builder.Add(StormTokenKind.Identifier, parent);
+            }
+            builder.Add(StormTokenKind.Equals, "=");
+            var count = random.Next(1, 6);
+            var fields = new List<StormTraitField>();
+            for(var i = 0; i < count; i = i + 1)
+            {
+                var fieldName = $"field{sample}N{i}";
+                var typeName = $"Type{sample}N{i}";
+                var kind = random.Next(4);
+                fields.Add(new StormTraitField(fieldName, typeName, Cardinality(kind)));
+                builder.Add(StormTokenKind.Identifier, fieldName);
+                builder.Add(StormTokenKind.Colon, ":");
+                builder.Add(StormTokenKind.Identifier, typeName);
+                if(kind == 1) { builder.Add(StormTokenKind.Question, "?"); }
+                if(kind == 2) { builder.Add(StormTokenKind.Star, "*"); }
+                if(kind == 3) { builder.Add(StormTokenKind.Plus, "+"); }
+            }
+            builder.Add(StormTokenKind.Semicolon, ";");
+            builder.Add(StormTokenKind.EndOfFile, "");
+            var diagnostics = new List<StormDiagnostic>();
+            var file = StormParser.Parse(builder.Tokens, new StormSourceText("traits.storm", ""), diagnostics);
+            Assert.Empty((System.Collections.IEnumerable)diagnostics);
+            var parsed = Assert.IsType<StormTraitDecl>(file.Declarations[0]);
+            Assert.Equal(name, parsed.Name);
+            Assert.Equal(parents.Count, parsed.ComposedTraits.Count);
+            for(var i = 0; i < parents.Count; i = i + 1) { Assert.Equal(parents[i], parsed.ComposedTraits[i]); }
+            Assert.Equal(fields.Count, parsed.Fields.Count);
+            for(var i = 0; i < fields.Count; i = i + 1)
+            {
+                Assert.Equal(fields[i].FieldName, parsed.Fields[i].FieldName);
+                Assert.Equal(fields[i].TypeName, parsed.Fields[i].TypeName);
+                Assert.Equal(fields[i].Cardinality, parsed.Fields[i].Cardinality);
+            }
+        }
+    }
+
+    [Theory]
+    [Trait("Tier", "3")]
+    [InlineData("trait Empty;")]
+    [InlineData("trait Composed : A, B;")]
+    [InlineData("trait Fields = a:A b:B? c:C* d:D+;")]
+    [InlineData("trait ComposedFields : A, B = value:C?;")]
+    [InlineData("@memo rule R : A, B = value:L.Name? as Named : C | other:R as Other : D;")]
+    [InlineData("rule R = inline P: { label:A as One, inline Q: { B as Two, } as Outer, };")]
+    [InlineData("rule R = &A? !B+ (C D)* | label:E as Named;")]
+    [InlineData("grammar G; import \"dir\\\\file\" as L; rule R = L.Name;")]
+    [InlineData("token Q = \"\\\"\\\\\\n\\r\\t\\q\";")]
+    [InlineData("fragment F = []a] [^]b] [\\]]; token R = `a\\`b`;")]
+    [InlineData("token O = \"{\" => push Inner; mode Inner { hidden token WS = [ ]+; token C = \"}\" => pop; }")]
+    [InlineData("rule R = A?+ | (A | B) C*;")]
+    public void FullFrontendRoundTripPreservesSemanticSyntax(string text)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        var source = new StormSourceText("roundtrip.storm", text);
+        var file = StormParser.Parse(StormLexer.Tokenize(source, diagnostics), source, diagnostics);
+        Assert.Empty((System.Collections.IEnumerable)diagnostics);
+        var printed = StormPrettyPrinter.Print(file);
+        var secondSource = new StormSourceText("roundtrip.storm", printed);
+        var second = StormParser.Parse(StormLexer.Tokenize(secondSource, diagnostics), secondSource, diagnostics);
+        Assert.Empty((System.Collections.IEnumerable)diagnostics);
+        Assert.Equal(FrontendSnapshot.File(file, false), FrontendSnapshot.File(second, false));
+        Assert.Equal(printed, StormPrettyPrinter.Print(second));
+    }
+
+    private static StormFieldCardinality Cardinality(int kind)
+    {
+        return kind switch
+        {
+            1 => StormFieldCardinality.Optional,
+            2 => StormFieldCardinality.ZeroOrMore,
+            3 => StormFieldCardinality.OneOrMore,
+            _ => StormFieldCardinality.One,
+        };
+    }
+
+    private static string Suffix(int kind)
+    {
+        return kind switch { 1 => "?", 2 => "*", 3 => "+", _ => "" };
+    }
+}
+
+internal class TraitTokens
+{
+    public List<StormToken> Tokens { get; }
+    public TraitTokens()
+    {
+        Tokens = new List<StormToken>();
+    }
+    private int offset = 0;
+    public void Add(StormTokenKind kind, string lexeme)
+    {
+        Tokens.Add(new StormToken(kind, lexeme, offset, 1, offset + 1));
+        offset = offset + lexeme.Length + 1;
+    }
+}

@@ -1,0 +1,52 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases5
+{
+    public static FrontendCase Case25()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RegexLiteral, "``", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 2, 1, 3));
+        return new FrontendCase("``", tokens, "File(void)", "", "9:STORM0001Error65:Expected declaration (rule, token, fragment, or hidden), got '``'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case26()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Ident", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.CharClass, "[a-zA-Z_]", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.CharClass, "[a-zA-Z0-9_]", 24, 1, 25));
+        tokens.Add(new StormToken(StormTokenKind.Star, "*", 36, 1, 37));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 37, 1, 38));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 38, 1, 39));
+        return new FrontendCase("token Ident = [a-zA-Z_] [a-zA-Z0-9_]*;", tokens, "File(voidToken(5:Ident@0,1,1Sequence(Class(9:[a-zA-Z_])Zero(Class(12:[a-zA-Z0-9_])))void))", "", "");
+    }
+
+    public static FrontendCase Case27()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 4, 1, 5));
+        return new FrontendCase("rule", tokens, "File(voidRule(0:@0,1,1Reference(7:<error>)Falsevoid))", "", "9:STORM0001Error26:Expected rule name, got ''10:test.storm@1,59:STORM0001Error20:Expected '=', got ''10:test.storm@1,59:STORM0001Error19:Expected expression10:test.storm@1,59:STORM0001Error20:Expected ';', got ''10:test.storm@1,5");
+    }
+
+    public static FrontendCase Case28()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 5, 1, 6));
+        return new FrontendCase("token", tokens, "File(voidToken(0:@0,1,1Reference(7:<error>)void))", "", "9:STORM0001Error27:Expected token name, got ''10:test.storm@1,69:STORM0001Error20:Expected '=', got ''10:test.storm@1,69:STORM0001Error19:Expected expression10:test.storm@1,69:STORM0001Error20:Expected ';', got ''10:test.storm@1,6");
+    }
+
+    public static FrontendCase Case29()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.FragmentKeyword, "fragment", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 8, 1, 9));
+        return new FrontendCase("fragment", tokens, "File(voidFragment(0:@0,1,1Reference(7:<error>)))", "", "9:STORM0001Error30:Expected fragment name, got ''10:test.storm@1,99:STORM0001Error20:Expected '=', got ''10:test.storm@1,99:STORM0001Error19:Expected expression10:test.storm@1,99:STORM0001Error20:Expected ';', got ''10:test.storm@1,9");
+    }
+}

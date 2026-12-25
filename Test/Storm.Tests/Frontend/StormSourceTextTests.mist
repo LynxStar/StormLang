@@ -1,0 +1,34 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using Xunit;
+
+[Trait("Tier", "1")]
+public class StormSourceTextTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData("a\nb\r\nc\rd\tend\n")]
+    [InlineData("\r\n\r\n\n\r")]
+    [InlineData("é😀\r\n尾")]
+    public void EveryUtf16OffsetMapsToTheReferenceNewlineConvention(string text)
+    {
+        var source = new StormSourceText(void, text);
+        var line = 1;
+        var start = 0;
+        for(var offset = 0; offset <= text.Length; offset = offset + 1)
+        {
+            if(offset > 0)
+            {
+                var previous = text[offset - 1];
+                if(previous == '\n' || (previous == '\r' && (offset == text.Length || text[offset] != '\n')))
+                {
+                    line = line + 1;
+                    start = offset;
+                }
+            }
+            var actual = source.GetLineAndColumn(offset);
+            Assert.Equal(line, actual.Line);
+            Assert.Equal(offset - start + 1, actual.Column);
+        }
+    }
+}

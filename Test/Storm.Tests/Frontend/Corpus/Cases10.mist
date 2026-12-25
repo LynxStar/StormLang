@@ -1,0 +1,68 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases10
+{
+    public static FrontendCase Case50()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Example", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 15, 1, 16));
+        tokens.Add(new StormToken(StormTokenKind.ImportKeyword, "import", 17, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"tokens.storm\"", 24, 2, 8));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 38, 2, 22));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 39, 2, 23));
+        return new FrontendCase("grammar Example;\nimport \"tokens.storm\";", tokens, "File(7:Example@0,1,1Import(12:tokens.stormvoid@17,2,1))", "", "");
+    }
+
+    public static FrontendCase Case51()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.GrammarKeyword, "grammar", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Test", 8, 1, 9));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 14, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 20, 2, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 24, 2, 11));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"foo\"", 26, 2, 13));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 31, 2, 18));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 32, 2, 19));
+        return new FrontendCase("grammar Test;\ntoken Foo = \"foo\";", tokens, "File(4:Test@0,1,1Token(3:Foo@14,2,1String(3:foo)void))", "", "");
+    }
+
+    public static FrontendCase Case52()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"foo\"", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 18, 1, 19));
+        return new FrontendCase("token Foo = \"foo\";", tokens, "File(voidToken(3:Foo@0,1,1String(3:foo)void))", "", "");
+    }
+
+    public static FrontendCase Case53()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.ImportKeyword, "import", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"lexer.storm\"", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 20, 1, 21));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 21, 1, 22));
+        return new FrontendCase("import \"lexer.storm\";", tokens, "File(voidImport(11:lexer.stormvoid@0,1,1))", "", "");
+    }
+
+    public static FrontendCase Case54()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.ImportKeyword, "import", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"common.storm\"", 7, 1, 8));
+        tokens.Add(new StormToken(StormTokenKind.AsKeyword, "as", 22, 1, 23));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Common", 25, 1, 26));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 31, 1, 32));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 32, 1, 33));
+        return new FrontendCase("import \"common.storm\" as Common;", tokens, "File(voidImport(12:common.storm6:Common@0,1,1))", "", "");
+    }
+}

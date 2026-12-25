@@ -1,0 +1,46 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases8
+{
+    public static FrontendCase Case40()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Pipe, "|", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 1, 1, 2));
+        return new FrontendCase("|", tokens, "File(void)", "", "9:STORM0001Error64:Expected declaration (rule, token, fragment, or hidden), got '|'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case41()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 1, 1, 2));
+        return new FrontendCase(";", tokens, "File(void)", "", "9:STORM0001Error64:Expected declaration (rule, token, fragment, or hidden), got ';'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case42()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.LeftParen, "(", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 1, 1, 2));
+        return new FrontendCase("(", tokens, "File(void)", "", "9:STORM0001Error64:Expected declaration (rule, token, fragment, or hidden), got '('10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case43()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.RightParen, ")", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 1, 1, 2));
+        return new FrontendCase(")", tokens, "File(void)", "", "9:STORM0001Error64:Expected declaration (rule, token, fragment, or hidden), got ')'10:test.storm@1,1");
+    }
+
+    public static FrontendCase Case44()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Question, "?", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 1, 1, 2));
+        return new FrontendCase("?", tokens, "File(void)", "", "9:STORM0001Error64:Expected declaration (rule, token, fragment, or hidden), got '?'10:test.storm@1,1");
+    }
+}

@@ -1,0 +1,67 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using System.Collections.Generic;
+using Xunit;
+
+public class StormFrontendDiagnosticLocationPropertyTests
+{
+    [Fact]
+    [Trait("Tier", "1")]
+    public void LexerDiagnosticsKeepFileAndPositiveLocationsForGeneratedMalformedText()
+    {
+        var random = new System.Random(1064);
+        var alphabet = "abc012@#$%^&!~\"[`\n\r \t;=|\\";
+        for(var sample = 0; sample < 1000; sample = sample + 1)
+        {
+            var text = "";
+            var length = random.Next(1, 31);
+            for(var i = 0; i < length; i = i + 1) { text = text + $"{alphabet[random.Next(alphabet.Length)]}"; }
+            var path = $"src/file{sample}.storm";
+            var diagnostics = new List<StormDiagnostic>();
+            _ = StormLexer.Tokenize(new StormSourceText(path, text), diagnostics);
+            Check(diagnostics, path);
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "2")]
+    public void ParserDiagnosticsKeepCapturedLocationsAndRecoverFromGeneratedMalformedTokens()
+    {
+        var random = new System.Random(6104);
+        StormTokenKind[] kinds = [StormTokenKind.RuleKeyword, StormTokenKind.TokenKeyword, StormTokenKind.HiddenKeyword,
+        StormTokenKind.Identifier, StormTokenKind.Annotation, StormTokenKind.Error, StormTokenKind.Equals,
+        StormTokenKind.Semicolon, StormTokenKind.LeftBrace, StormTokenKind.RightBrace, StormTokenKind.ModeKeyword,
+        StormTokenKind.Colon, StormTokenKind.InlineKeyword, StormTokenKind.Comma, StormTokenKind.AsKeyword];
+        for(var sample = 0; sample < 1000; sample = sample + 1)
+        {
+            var tokens = new List<StormToken>();
+            var length = random.Next(1, 31);
+            for(var i = 0; i < length; i = i + 1)
+            {
+                var choice = random.Next(kinds.Length);
+                if(choice >= 0 && choice < kinds.Length)
+                {
+                    tokens.Add(new StormToken(kinds[choice], "X", i, sample + 1, i + 1));
+                }
+            }
+            tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", length, sample + 1, length + 1));
+            var path = $"grammar/generated{sample}.storm";
+            var diagnostics = new List<StormDiagnostic>();
+            _ = StormParser.Parse(tokens, new StormSourceText(path, ""), diagnostics);
+            Check(diagnostics, path);
+        }
+    }
+
+    private static void Check(List<StormDiagnostic> diagnostics, string path)
+    {
+        foreach(var diagnostic in diagnostics)
+        {
+            Assert.True(diagnostic.FilePath is string actual && actual == path);
+            Assert.Equal("STORM0001", diagnostic.Id);
+            Assert.Equal(StormDiagnosticSeverity.Error, diagnostic.Severity);
+            Assert.True(diagnostic.Line > 0);
+            Assert.True(diagnostic.Column > 0);
+        }
+    }
+}

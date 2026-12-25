@@ -1,0 +1,38 @@
+namespace Storm.Frontend;
+using System.Collections.Generic;
+using System.Text;
+
+internal static class StormText
+{
+    public static string Slice(string text, int start, int length)
+    {
+        var sb = new StringBuilder();
+        for(var i = start; i < start + length; i = i + 1) { _ = sb.Append(text[i]); }
+        return sb.ToString() ?? "";
+    }
+
+    public static bool EndsWith(string text, string suffix)
+    {
+        return text.Length >= suffix.Length && Slice(text, text.Length - suffix.Length, suffix.Length) == suffix;
+    }
+
+    public static int IndexOf(string text, char value)
+    {
+        for(var i = 0; i < text.Length; i = i + 1)
+        {
+            if(text[i] == value) { return i; }
+        }
+        return -1;
+    }
+
+    public static string Join(string separator, IReadOnlyList<string> values)
+    {
+        var sb = new StringBuilder();
+        for(var i = 0; i < values.Count; i = i + 1)
+        {
+            if(i > 0) { _ = sb.Append(separator); }
+            _ = sb.Append(values[i]);
+        }
+        return sb.ToString() ?? "";
+    }
+}

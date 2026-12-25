@@ -1,0 +1,78 @@
+namespace Storm.Tests.Frontend;
+using Storm.Frontend;
+using System.Collections.Generic;
+
+public static class Cases17
+{
+    public static FrontendCase Case85()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Annotation, "@memo", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"x\"", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 20, 1, 21));
+        return new FrontendCase("@memo token X = \"x\";", tokens, "File(voidToken(1:X@6,1,7String(1:x)void))", "", "9:STORM0001Error42:'@memo' is only valid on rule declarations10:test.storm@1,7");
+    }
+
+    public static FrontendCase Case86()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Annotation, "@unknown", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 9, 1, 10));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 18, 1, 19));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 20, 1, 21));
+        return new FrontendCase("@unknown rule X = A;", tokens, "File(voidRule(1:X@9,1,10Reference(1:A)Falsevoid))", "", "9:STORM0001Error34:Unrecognized annotation '@unknown'10:test.storm@1,10");
+    }
+
+    public static FrontendCase Case87()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Annotation, "@memo", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Annotation, "@memo", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "A", 21, 1, 22));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 22, 1, 23));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 23, 1, 24));
+        return new FrontendCase("@memo @memo rule X = A;", tokens, "File(voidRule(1:X@12,1,13Reference(1:A)Truevoid))", "", "9:STORM0001Error48:Duplicate '@memo' annotation on rule declaration10:test.storm@1,7");
+    }
+
+    public static FrontendCase Case88()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.Annotation, "@memo", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.TokenKeyword, "token", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "X", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 14, 1, 15));
+        tokens.Add(new StormToken(StormTokenKind.StringLiteral, "\"x\"", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 19, 1, 20));
+        tokens.Add(new StormToken(StormTokenKind.RuleKeyword, "rule", 21, 2, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Y", 26, 2, 6));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 28, 2, 8));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "B", 30, 2, 10));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 31, 2, 11));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 32, 2, 12));
+        return new FrontendCase("@memo token X = \"x\";\nrule Y = B;", tokens, "File(voidToken(1:X@6,1,7String(1:x)void)Rule(1:Y@21,2,1Reference(1:B)Falsevoid))", "", "9:STORM0001Error42:'@memo' is only valid on rule declarations10:test.storm@1,7");
+    }
+
+    public static FrontendCase Case89()
+    {
+        var tokens = new List<StormToken>();
+        tokens.Add(new StormToken(StormTokenKind.TraitKeyword, "trait", 0, 1, 1));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Foo", 6, 1, 7));
+        tokens.Add(new StormToken(StormTokenKind.Equals, "=", 10, 1, 11));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "name", 12, 1, 13));
+        tokens.Add(new StormToken(StormTokenKind.Colon, ":", 16, 1, 17));
+        tokens.Add(new StormToken(StormTokenKind.Identifier, "Bar", 17, 1, 18));
+        tokens.Add(new StormToken(StormTokenKind.Semicolon, ";", 20, 1, 21));
+        tokens.Add(new StormToken(StormTokenKind.EndOfFile, "", 21, 1, 22));
+        return new FrontendCase("trait Foo = name:Bar;", tokens, "File(voidTrait(3:Foo@0,1,1[]4:name3:BarOne))", "", "");
+    }
+}
