@@ -1,0 +1,110 @@
+namespace Storm.Output;
+
+public class Artifact
+{
+    public string Role;
+    public string Stem;
+    public string Scope;
+
+    public Artifact(string role, string stem, string scope)
+    {
+        Role = role;
+        Stem = stem;
+        Scope = scope;
+    }
+}
+
+public class LexicalSymbol
+{
+    public string Name;
+    public string Pattern;
+    public bool Hidden;
+
+    public LexicalSymbol(string name, string pattern, bool hidden)
+    {
+        Name = name;
+        Pattern = pattern;
+        Hidden = hidden;
+    }
+}
+
+public class Slot
+{
+    public string Name;
+    public string Element;
+    public bool Appends;
+
+    public Slot(string name, string element, bool appends)
+    {
+        Name = name;
+        Element = element;
+        Appends = appends;
+    }
+}
+
+public class ListPlan
+{
+    public string Scope;
+    public string Grammar;
+    public LexicalSymbol Keyword;
+    public LexicalSymbol Word;
+    public LexicalSymbol Separator;
+    public LexicalSymbol Spaces;
+    public string Leaf;
+    public Slot Capture;
+    public string Root;
+    public Slot Head;
+    public Slot Tail;
+    public System.Collections.Generic.List<RuleShape> Checks;
+
+    public ListPlan(string scope, string grammar, LexicalSymbol keyword, LexicalSymbol word,
+        LexicalSymbol separator, LexicalSymbol spaces, string leaf, Slot capture,
+        string root, Slot head, Slot tail)
+    {
+        Scope = scope;
+        Grammar = grammar;
+        Keyword = keyword;
+        Word = word;
+        Separator = separator;
+        Spaces = spaces;
+        Leaf = leaf;
+        Capture = capture;
+        Root = root;
+        Head = head;
+        Tail = tail;
+        Checks = new System.Collections.Generic.List<RuleShape>();
+    }
+
+    public System.Collections.Generic.List<Artifact> Manifest()
+    {
+        var files = new System.Collections.Generic.List<Artifact>();
+        files.Add(new Artifact("Runtime", "Storm.Runtime", "Storm.Runtime"));
+        files.Add(new Artifact("Ast", Grammar + ".Ast", Scope));
+        files.Add(new Artifact("Lexer", Grammar + ".Lexer", Scope));
+        files.Add(new Artifact("Parser", Grammar + ".Parser", Scope));
+        return files;
+    }
+
+    public bool Supported()
+    {
+        if (Keyword.Hidden || Word.Hidden || Separator.Hidden || !Spaces.Hidden)
+        {
+            return false;
+        }
+        if (Word.Pattern != "[a-z]+" || Spaces.Pattern != "[ ]+" || Keyword.Pattern.Length == 0)
+        {
+            return false;
+        }
+        foreach (char ch in Keyword.Pattern.ToCharArray())
+        {
+            if (ch < 'a' || ch > 'z')
+            {
+                return false;
+            }
+        }
+        return (Separator.Pattern == "," || Separator.Pattern == ";")
+            && Capture.Element == "Token" && !Capture.Appends
+            && Head.Element == Leaf + "Node" && !Head.Appends
+            && Tail.Element == Head.Element && Tail.Appends;
+    }
+}

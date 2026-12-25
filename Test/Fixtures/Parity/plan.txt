@@ -1,0 +1,25 @@
+Pair.Generated
+Small
+IF
+if
+default
+IDENT
+[a-z]+
+default
+COMMA
+,
+default
+WS
+[ ]+
+hidden
+Elem
+Name
+Token
+single
+List
+First
+ElemNode
+single
+Elems
+ElemNode
+append

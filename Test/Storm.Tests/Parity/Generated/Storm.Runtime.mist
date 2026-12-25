@@ -1,0 +1,56 @@
+namespace Storm.Runtime;
+
+public class Token
+{
+    public int Kind;
+    public string Channel;
+    public string Lexeme;
+    public int Start;
+
+    public Token(int kind, string channel, string lexeme, int start)
+    {
+        Kind = kind;
+        Channel = channel;
+        Lexeme = lexeme;
+        Start = start;
+    }
+}
+
+public class DiagnosticEntry
+{
+    public string Message;
+    public string FilePath;
+    public int Line;
+    public int Column;
+
+    public DiagnosticEntry(string message, string path, int line, int column)
+    {
+        Message = message;
+        FilePath = path;
+        Line = line;
+        Column = column;
+    }
+}
+
+public class TokenStream
+{
+    public System.Collections.Generic.List<Token> AllTokens;
+    public System.Collections.Generic.List<Token> DefaultChannelTokens;
+    public System.Collections.Generic.List<DiagnosticEntry> Diagnostics;
+
+    public TokenStream()
+    {
+        Diagnostics = new System.Collections.Generic.List<DiagnosticEntry>();
+        AllTokens = new System.Collections.Generic.List<Token>();
+        DefaultChannelTokens = new System.Collections.Generic.List<Token>();
+    }
+
+    public void Add(Token token)
+    {
+        AllTokens.Add(token);
+        if (token.Channel == "Default")
+        {
+            DefaultChannelTokens.Add(token);
+        }
+    }
+}

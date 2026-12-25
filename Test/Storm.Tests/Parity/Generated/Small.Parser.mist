@@ -1,0 +1,36 @@
+using Storm.Runtime;
+
+namespace Pair.Generated;
+
+public class SmallParser
+{
+    public int LastPosition;
+    public int FarthestPosition;
+
+    public ListNode? ParseList(TokenStream stream)
+    {
+        LastPosition = 0;
+        FarthestPosition = 0;
+        var tokens = stream.DefaultChannelTokens;
+        if (tokens[0].Kind != TokenKind.IDENT)
+        {
+            return void;
+        }
+        var root = new ListNode(new ElemNode(tokens[0]));
+        LastPosition = 1;
+        FarthestPosition = 1;
+        while (tokens[LastPosition].Kind == TokenKind.COMMA)
+        {
+            FarthestPosition = LastPosition + 1;
+            var next = tokens[FarthestPosition];
+            if (next.Kind != TokenKind.IDENT)
+            {
+                break;
+            }
+            root.Append(new ElemNode(next));
+            LastPosition += 2;
+            FarthestPosition = LastPosition;
+        }
+        return root;
+    }
+}

@@ -1,0 +1,6 @@
+token IF = "if";
+token IDENT = [a-z]+;
+token COMMA = ",";
+hidden token WS = [ ]+;
+rule Elem = name:IDENT;
+rule List = first:Elem (COMMA rest:Elem)*;

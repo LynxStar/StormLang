@@ -1,0 +1,86 @@
+using Storm.Runtime;
+
+namespace Pair.Generated;
+
+public class TokenKind
+{
+    public static int IF { get { return 0; } }
+    public static int IDENT { get { return 1; } }
+    public static int COMMA { get { return 2; } }
+    public static int WS { get { return 3; } }
+    public static int EndOfFile { get { return 4; } }
+    public static int Error { get { return 5; } }
+
+    public static string Name(int kind)
+    {
+        if (kind == IF) { return "IF"; }
+        if (kind == IDENT) { return "IDENT"; }
+        if (kind == COMMA) { return "COMMA"; }
+        if (kind == WS) { return "WS"; }
+        if (kind == EndOfFile) { return "EndOfFile"; }
+        return "Error";
+    }
+}
+
+public class SmallLexer
+{
+    public static TokenStream Lex(string path, string input)
+    {
+        var stream = new TokenStream();
+        var pos = 0;
+        var line = 1;
+        var column = 1;
+        while (pos < input.Length)
+        {
+            var start = pos;
+            var text = "";
+            var kind = TokenKind.Error;
+            var channel = "Default";
+            while (pos < input.Length && input[pos] >= 'a' && input[pos] <= 'z')
+            {
+                text += $"{input[pos]}";
+                pos += 1;
+            }
+            if (pos > start)
+            {
+                kind = TokenKind.IDENT;
+                if (text == "if")
+                {
+                    kind = TokenKind.IF;
+                }
+            }
+            else if (input[pos] == ' ')
+            {
+                while (pos < input.Length && input[pos] == ' ')
+                {
+                    text += " ";
+                    pos += 1;
+                }
+                kind = TokenKind.WS;
+                channel = "Hidden";
+            }
+            else
+            {
+                text = $"{input[pos]}";
+                if (text == ",")
+                {
+                    kind = TokenKind.COMMA;
+                }
+                else
+                {
+                    stream.Diagnostics.Add(new DiagnosticEntry("Unexpected character '" + text + "'", path, line, column));
+                }
+                pos += 1;
+            }
+            stream.Add(new Token(kind, channel, text, start));
+            column += pos - start;
+            if (text == "\n")
+            {
+                line += 1;
+                column = 1;
+            }
+        }
+        stream.Add(new Token(TokenKind.EndOfFile, "Default", "", pos));
+        return stream;
+    }
+}

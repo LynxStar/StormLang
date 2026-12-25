@@ -1,0 +1,130 @@
+using Xunit;
+using Storm.Output;
+
+public class ShapeTests
+{
+    private static Shape Part(ShapeKind kind)
+    {
+        return new Shape(kind, "", "", false);
+    }
+
+    private static Shape Token(string name)
+    {
+        return new Shape(ShapeKind.Token, name, "", false);
+    }
+
+    private static Shape Args(string label)
+    {
+        return new Shape(ShapeKind.Rule, "Args", label, false);
+    }
+
+    private static Shape Choice(string label)
+    {
+        return new Shape(ShapeKind.Choice, "", label, false).With(Token("SEMI")).With(Args(""));
+    }
+
+    private static Shape KeyGroup()
+    {
+        return Part(ShapeKind.Group).With(new Shape(ShapeKind.Token, "IDENT", "key", true));
+    }
+
+    private static Shape Body(string shape)
+    {
+        if (shape == "held:(SEMI | Args)") { return Choice("held"); }
+        if (shape == "(SEMI | Args)") { return Choice(""); }
+        if (shape == "(key:IDENT held:(SEMI | Args))*")
+        {
+            return Part(ShapeKind.Repeat).With(KeyGroup().With(Choice("held")));
+        }
+        if (shape == "held:(COMMA SEMI)")
+        {
+            return new Shape(ShapeKind.Sequence, "", "held", false).With(Token("COMMA")).With(Token("SEMI"));
+        }
+        if (shape == "(key:IDENT (COMMA Args)? value:IDENT)*")
+        {
+            var inner = Part(ShapeKind.Sequence).With(Token("COMMA")).With(Args(""));
+            return Part(ShapeKind.Repeat).With(KeyGroup().With(Part(ShapeKind.Optional).With(inner))
+                .With(new Shape(ShapeKind.Token, "IDENT", "value", true)));
+        }
+        if (shape == "SP") { return new Shape(ShapeKind.HiddenToken, "SP", "", false); }
+        if (shape == "held:(COMMA (SEMI | LP) RP)?")
+        {
+            var choice = Part(ShapeKind.Choice).With(Token("SEMI")).With(Token("LP"));
+            return new Shape(ShapeKind.Optional, "", "held", false)
+                .With(Part(ShapeKind.Sequence).With(Token("COMMA")).With(choice).With(Token("RP")));
+        }
+        if (shape == "first:Args (LP (COMMA rest:Args)* RP)?")
+        {
+            var repeated = Part(ShapeKind.Repeat).With(Part(ShapeKind.Sequence).With(Token("COMMA")).With(Args("rest")));
+            var group = Part(ShapeKind.Sequence).With(Token("LP")).With(repeated).With(Token("RP"));
+            return Part(ShapeKind.Sequence).With(Args("first")).With(Part(ShapeKind.Optional).With(group));
+        }
+        if (shape == "(key:IDENT COMMA? value:IDENT)*")
+        {
+            return Part(ShapeKind.Repeat).With(KeyGroup().With(Part(ShapeKind.Optional).With(Token("COMMA")))
+                .With(new Shape(ShapeKind.Token, "IDENT", "value", true)));
+        }
+        if (shape == "first:Args (COMMA (LP Args RP))*")
+        {
+            var flat = Part(ShapeKind.Sequence).With(Token("COMMA")).With(Token("LP")).With(Args("")).With(Token("RP"));
+            return Part(ShapeKind.Sequence).With(Args("first")).With(Part(ShapeKind.Repeat).With(flat));
+        }
+        Assert.Equal("Args?", shape);
+        return Part(ShapeKind.Optional).With(Args(""));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void LoweredShapesHaveTheSameDecisionAndRuleDiagnostic()
+    {
+        var rows = OutputTests.Rows("decisions.txt");
+        while (rows.Count > 0)
+        {
+            var body = Part(ShapeKind.Sequence).With(new Shape(ShapeKind.Token, "IDENT", "name", true)).With(Body(rows.Dequeue()));
+            var rule = new RuleShape("Item", 9, 1, body);
+            var expected = rows.Dequeue();
+            if (expected == "ok")
+            {
+                Assert.Empty(rule.Diagnostics());
+            }
+            else
+            {
+                var plan = OutputTests.Fixture();
+                plan.Checks.Add(rule);
+                var result = MistRenderer.Render(plan);
+                Assert.Empty(result.Files);
+                Assert.Equal(expected, Assert.Single<string>(result.Diagnostics));
+            }
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void AStoredRepresentativeKeepsItsNode()
+    {
+        var group = KeyGroup().With(new Shape(ShapeKind.Rule, "Args", "", true));
+        Assert.Empty(new RuleShape("Item", 1, 1, group).Diagnostics());
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void RepeatedFailuresAreDistinctInEncounterOrder()
+    {
+        var body = Part(ShapeKind.Sequence).With(Part(ShapeKind.CharacterClass)).With(Part(ShapeKind.Regex))
+            .With(Part(ShapeKind.Inline)).With(Part(ShapeKind.Fragment)).With(Part(ShapeKind.Regex));
+        var messages = new RuleShape("Bad", 3, 2, body).Diagnostics();
+        Assert.Equal(4, messages.Count);
+        Assert.Equal("STORM0008 Error 3:2 Rule 'Bad' uses a character class where the parser cannot match it", messages[0]);
+        Assert.Equal("STORM0008 Error 3:2 Rule 'Bad' uses a regular expression where the parser cannot match it", messages[1]);
+        Assert.Equal("STORM0008 Error 3:2 Rule 'Bad' uses an inline block where the parser cannot match it", messages[2]);
+        Assert.Equal("STORM0008 Error 3:2 Rule 'Bad' uses a fragment where the parser cannot match it", messages[3]);
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void ALookaheadDoesNotOwnFields()
+    {
+        var predicate = Part(ShapeKind.Predicate).With(Choice("held"));
+        Assert.Empty(new RuleShape("Item", 1, 1, predicate).Diagnostics());
+    }
+}

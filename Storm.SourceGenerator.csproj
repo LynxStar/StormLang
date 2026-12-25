@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Remove="Test/**/*.cs" />
+    <Compile Remove="Source/Storm/out/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>

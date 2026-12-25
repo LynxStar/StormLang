@@ -1,0 +1,22 @@
+a
+IDENT=1:a@0/1:Default|EndOfFile=4:@1/0:Default|1/1 ListNode@0/1 ElemNode:a@0/1
+a,b
+IDENT=1:a@0/1:Default|COMMA=2:,@1/1:Default|IDENT=1:b@2/1:Default|EndOfFile=4:@3/0:Default|3/3 ListNode@0/3 ElemNode:a@0/1 ElemNode:b@2/1
+a,b,c
+IDENT=1:a@0/1:Default|COMMA=2:,@1/1:Default|IDENT=1:b@2/1:Default|COMMA=2:,@3/1:Default|IDENT=1:c@4/1:Default|EndOfFile=4:@5/0:Default|5/5 ListNode@0/5 ElemNode:a@0/1 ElemNode:b@2/1 ElemNode:c@4/1
+abc,  def
+IDENT=1:abc@0/3:Default|COMMA=2:,@3/1:Default|WS=3:  @4/2:Hidden|IDENT=1:def@6/3:Default|EndOfFile=4:@9/0:Default|3/3 ListNode@0/9 ElemNode:abc@0/3 ElemNode:def@6/3
+a,
+IDENT=1:a@0/1:Default|COMMA=2:,@1/1:Default|EndOfFile=4:@2/0:Default|1/2 ListNode@0/1 ElemNode:a@0/1
+a,b,,
+IDENT=1:a@0/1:Default|COMMA=2:,@1/1:Default|IDENT=1:b@2/1:Default|COMMA=2:,@3/1:Default|COMMA=2:,@4/1:Default|EndOfFile=4:@5/0:Default|3/4 ListNode@0/3 ElemNode:a@0/1 ElemNode:b@2/1
+if
+IF=0:if@0/2:Default|EndOfFile=4:@2/0:Default|0/0
+iff
+IDENT=1:iff@0/3:Default|EndOfFile=4:@3/0:Default|1/1 ListNode@0/3 ElemNode:iff@0/3
+a,!
+IDENT=1:a@0/1:Default|COMMA=2:,@1/1:Default|Error=5:!@2/1:Default|EndOfFile=4:@3/0:Default|input:1:3 Unexpected character '!'|1/2 ListNode@0/1 ElemNode:a@0/1
+!
+Error=5:!@0/1:Default|EndOfFile=4:@1/0:Default|input:1:1 Unexpected character '!'|0/0
+,
+COMMA=2:,@0/1:Default|EndOfFile=4:@1/0:Default|0/0

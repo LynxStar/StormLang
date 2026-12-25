@@ -1,0 +1,79 @@
+using Xunit;
+using Pair.Generated;
+using Storm.Runtime;
+
+public class ParityTests
+{
+    public static string Observe(string input)
+    {
+        var stream = SmallLexer.Lex("input", input);
+        var parser = new SmallParser();
+        var node = parser.ParseList(stream);
+        var trace = "";
+        foreach (Token token in stream.AllTokens)
+        {
+            var name = TokenKind.Name(token.Kind);
+            trace += $"{name}={token.Kind}:{token.Lexeme}@{token.Start}/{token.Lexeme.Length}:{token.Channel}|";
+        }
+        foreach (DiagnosticEntry entry in stream.Diagnostics)
+        {
+            trace += $"{entry.FilePath}:{entry.Line}:{entry.Column} {entry.Message}|";
+        }
+        trace += $"{parser.LastPosition}/{parser.FarthestPosition}";
+        if (node is ListNode root)
+        {
+            trace += $" ListNode@{root.Start}/{root.Length}";
+            var children = root.Children();
+            Assert.Equal(root.Elems.Count + 1, children.Count);
+            Assert.Same(root.First, children[0]);
+            var index = 1;
+            foreach (ElemNode elem in root.Elems)
+            {
+                Assert.Same(elem, children[index]);
+                index += 1;
+            }
+            foreach (ElemNode child in children)
+            {
+                trace += $" ElemNode:{child.Name.Lexeme}@{child.Name.Start}/{child.Name.Lexeme.Length}";
+            }
+        }
+        return trace;
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void CompiledOutputAgreesWithSharedObservations()
+    {
+        var rows = OutputTests.Rows("observations.txt");
+        while (rows.Count > 0)
+        {
+            var input = rows.Dequeue();
+            Assert.Equal(rows.Dequeue(), Observe(input));
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void AnAbandonedRoundNeverAddsAChild()
+    {
+        var input = "a";
+        var count = 1;
+        while (count <= 32)
+        {
+            var parser = new SmallParser();
+            var node = parser.ParseList(SmallLexer.Lex("input", input + ","));
+            if (node is ListNode root)
+            {
+                Assert.Equal(count, root.Children().Count);
+                Assert.Equal(input.Length, parser.LastPosition);
+                Assert.Equal(input.Length + 1, parser.FarthestPosition);
+            }
+            else
+            {
+                Assert.Fail("A nonempty list must parse");
+            }
+            input += ",b";
+            count += 1;
+        }
+    }
+}

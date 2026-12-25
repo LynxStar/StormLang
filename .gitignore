@@ -3,3 +3,6 @@
 **/TestResults/
 *.user
 .DS_Store
+
+/Source/Storm/out/
+/Test/Storm.Tests/out/

@@ -1,0 +1,22 @@
+held:(SEMI | Args)
+STORM0008 Error 9:1 The labelled alternation 'held' in rule 'Item' must be a choice between single tokens: give any other choice a rule of its own
+(key:IDENT held:(SEMI | Args))*
+STORM0008 Error 9:1 The labelled alternation 'held' in rule 'Item' must be a choice between single tokens: give any other choice a rule of its own
+held:(COMMA SEMI)
+STORM0008 Error 9:1 The label 'held' in rule 'Item' is on a group with no ?, * or +: label an element inside it instead
+(key:IDENT (COMMA Args)? value:IDENT)*
+STORM0008 Error 9:1 Rule 'Item' parses an unlabelled 'Args' inside a repeated or optional group, where no field of the group keeps its node: label it
+SP
+STORM0008 Error 9:1 Rule 'Item' names the hidden token 'SP', which the parser never sees
+held:(COMMA (SEMI | LP) RP)?
+ok
+first:Args (LP (COMMA rest:Args)* RP)?
+ok
+(key:IDENT COMMA? value:IDENT)*
+ok
+first:Args (COMMA (LP Args RP))*
+ok
+Args?
+ok
+(SEMI | Args)
+STORM0008 Error 9:1 An unlabelled alternation in rule 'Item' must be a choice between single tokens: give any other choice a rule of its own

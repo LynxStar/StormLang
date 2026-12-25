@@ -1,0 +1,90 @@
+using Xunit;
+using Storm.Output;
+using System.IO;
+
+public class OutputTests
+{
+    public static System.Collections.Generic.Queue<string> Rows(string file)
+    {
+        var rows = new System.Collections.Generic.Queue<string>();
+        foreach (string row in File.ReadAllLines("../../../../../Fixtures/Parity/" + file))
+        {
+            rows.Enqueue(row);
+        }
+        Assert.NotEmpty(rows);
+        return rows;
+    }
+
+    public static ListPlan Fixture()
+    {
+        var rows = Rows("plan.txt");
+        var plan = new ListPlan(rows.Dequeue(), rows.Dequeue(), Symbol(rows), Symbol(rows),
+            Symbol(rows), Symbol(rows), rows.Dequeue(), Field(rows), rows.Dequeue(), Field(rows), Field(rows));
+        Assert.Empty(rows);
+        return plan;
+    }
+
+    private static LexicalSymbol Symbol(System.Collections.Generic.Queue<string> rows)
+    {
+        return new LexicalSymbol(rows.Dequeue(), rows.Dequeue(), rows.Dequeue() == "hidden");
+    }
+
+    private static Slot Field(System.Collections.Generic.Queue<string> rows)
+    {
+        return new Slot(rows.Dequeue(), rows.Dequeue(), rows.Dequeue() == "append");
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void EveryArtifactMatchesItsCompiledSource()
+    {
+        var plan = Fixture();
+        var output = MistRenderer.Render(plan);
+        Assert.Equal(4, output.Files.Count);
+        foreach (Artifact artifact in plan.Manifest())
+        {
+            var file = artifact.Stem + ".mist";
+            Assert.Equal(File.ReadAllText("../../../../Parity/Generated/" + file), output.Files[file]);
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void RepeatedRenderingIsStableAcrossOtherPlans()
+    {
+        var plan = Fixture();
+        var before = MistRenderer.Render(plan);
+        var other = Fixture();
+        other.Grammar = "Other";
+        var alternate = MistRenderer.Render(other);
+        Assert.True(alternate.Files.ContainsKey("Other.Parser.mist"));
+        var after = MistRenderer.Render(plan);
+        foreach (Artifact artifact in plan.Manifest())
+        {
+            var file = artifact.Stem + ".mist";
+            Assert.Equal(before.Files[file], after.Files[file]);
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void RenamingTheLeafChangesBothTheAstAndParser()
+    {
+        var plan = Fixture();
+        plan.Leaf = "Entry";
+        plan.Head.Element = "EntryNode";
+        plan.Tail.Element = "EntryNode";
+        var result = MistRenderer.Render(plan);
+        Assert.Contains("class EntryNode", result.Files["Small.Ast.mist"]);
+        Assert.Contains("new EntryNode(next)", result.Files["Small.Parser.mist"]);
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void AnInconsistentRepeatedSlotCannotProduceFiles()
+    {
+        var plan = Fixture();
+        plan.Tail.Appends = false;
+        Assert.Empty(MistRenderer.Render(plan).Files);
+    }
+}

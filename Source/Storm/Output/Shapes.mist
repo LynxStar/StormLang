@@ -1,0 +1,127 @@
+namespace Storm.Output;
+
+public enum ShapeKind
+{
+    Sequence, Choice, Token, HiddenToken, Rule, Literal, Predicate, Optional, Repeat,
+    Group, Inline, CharacterClass, Regex, Fragment
+}
+
+public class Shape
+{
+    public ShapeKind Kind;
+    public string Name;
+    public string Label;
+    public bool HasField;
+    public System.Collections.Generic.List<Shape> Parts;
+
+    public Shape(ShapeKind kind, string name, string label, bool hasField)
+    {
+        Kind = kind;
+        Name = name;
+        Label = label;
+        HasField = hasField;
+        Parts = new System.Collections.Generic.List<Shape>();
+    }
+
+    public Shape With(Shape child)
+    {
+        Parts.Add(child);
+        return this;
+    }
+
+    private bool TokenChoice()
+    {
+        foreach (Shape part in Parts)
+        {
+            if (part.Kind != ShapeKind.Token && part.Kind != ShapeKind.HiddenToken && part.Kind != ShapeKind.Literal)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private string Refusal(string rule, bool grouped)
+    {
+        if (Kind == ShapeKind.Sequence && Label != "")
+        {
+            return $"The label '{Label}' in rule '{rule}' is on a group with no ?, * or +: label an element inside it instead";
+        }
+        if (Kind == ShapeKind.Choice && !TokenChoice())
+        {
+            var subject = "An unlabelled alternation";
+            if (Label != "")
+            {
+                subject = $"The labelled alternation '{Label}'";
+            }
+            return $"{subject} in rule '{rule}' must be a choice between single tokens: give any other choice a rule of its own";
+        }
+        if (Kind == ShapeKind.Rule && grouped && Label == "" && !HasField)
+        {
+            return $"Rule '{rule}' parses an unlabelled '{Name}' inside a repeated or optional group, where no field of the group keeps its node: label it";
+        }
+        if (Kind == ShapeKind.HiddenToken)
+        {
+            return $"Rule '{rule}' names the hidden token '{Name}', which the parser never sees";
+        }
+        var what = "";
+        if (Kind == ShapeKind.CharacterClass) { what = "a character class"; }
+        if (Kind == ShapeKind.Regex) { what = "a regular expression"; }
+        if (Kind == ShapeKind.Inline) { what = "an inline block"; }
+        if (Kind == ShapeKind.Fragment) { what = "a fragment"; }
+        if (what != "")
+        {
+            return $"Rule '{rule}' uses {what} where the parser cannot match it";
+        }
+        return "";
+    }
+
+    public void Walk(string rule, bool grouped, System.Collections.Generic.List<string> messages)
+    {
+        if (Kind == ShapeKind.Predicate)
+        {
+            return;
+        }
+        var message = Refusal(rule, grouped);
+        if (message != "")
+        {
+            if (!messages.Contains(message))
+            {
+                messages.Add(message);
+            }
+            return;
+        }
+        foreach (Shape part in Parts)
+        {
+            part.Walk(rule, grouped || Kind == ShapeKind.Group, messages);
+        }
+    }
+}
+
+public class RuleShape
+{
+    public string Name;
+    public int Line;
+    public int Column;
+    public Shape Body;
+
+    public RuleShape(string name, int line, int column, Shape body)
+    {
+        Name = name;
+        Line = line;
+        Column = column;
+        Body = body;
+    }
+
+    public System.Collections.Generic.List<string> Diagnostics()
+    {
+        var messages = new System.Collections.Generic.List<string>();
+        Body.Walk(Name, false, messages);
+        var errors = new System.Collections.Generic.List<string>();
+        foreach (string message in messages)
+        {
+            errors.Add($"STORM0008 Error {Line}:{Column} {message}");
+        }
+        return errors;
+    }
+}

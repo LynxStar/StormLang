@@ -1,0 +1,39 @@
+namespace Storm.Output;
+
+public class MistWriter
+{
+    private string text = "";
+    private int depth;
+
+    public void Line(string value)
+    {
+        if (value != "")
+        {
+            var level = 0;
+            while (level < depth)
+            {
+                text += "    ";
+                level += 1;
+            }
+        }
+        text += value + "\n";
+    }
+
+    public void Open(string header)
+    {
+        Line(header);
+        Line("{");
+        depth += 1;
+    }
+
+    public void Close()
+    {
+        depth -= 1;
+        Line("}");
+    }
+
+    public string Finish()
+    {
+        return text;
+    }
+}

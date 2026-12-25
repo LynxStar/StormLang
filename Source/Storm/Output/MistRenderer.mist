@@ -1,0 +1,246 @@
+namespace Storm.Output;
+
+public class MistOutput
+{
+    public System.Collections.Generic.Dictionary<string, string> Files;
+    public System.Collections.Generic.List<string> Diagnostics;
+
+    public MistOutput()
+    {
+        Files = new System.Collections.Generic.Dictionary<string, string>();
+        Diagnostics = new System.Collections.Generic.List<string>();
+    }
+}
+
+public class MistRenderer
+{
+    public static MistOutput Render(ListPlan plan)
+    {
+        var result = new MistOutput();
+        foreach (RuleShape rule in plan.Checks)
+        {
+            foreach (string diagnostic in rule.Diagnostics())
+            {
+                result.Diagnostics.Add(diagnostic);
+            }
+        }
+        if (result.Diagnostics.Count > 0)
+        {
+            return result;
+        }
+        if (!plan.Supported())
+        {
+            result.Diagnostics.Add("Outside the separated-list renderer subset");
+            return result;
+        }
+        foreach (Artifact artifact in plan.Manifest())
+        {
+            var w = new MistWriter();
+            if (artifact.Role != "Runtime")
+            {
+                w.Line("using Storm.Runtime;");
+                w.Line("");
+            }
+            w.Line("namespace " + artifact.Scope + ";");
+            w.Line("");
+            if (artifact.Role == "Runtime") { Runtime(w); }
+            if (artifact.Role == "Ast") { Ast(w, plan); }
+            if (artifact.Role == "Lexer") { Lexer(w, plan); }
+            if (artifact.Role == "Parser") { Parser(w, plan); }
+            result.Files.Add(artifact.Stem + ".mist", w.Finish());
+        }
+        return result;
+    }
+
+    private static void Runtime(MistWriter w)
+    {
+        w.Open("public class Token");
+        w.Line("public int Kind;");
+        w.Line("public string Channel;");
+        w.Line("public string Lexeme;");
+        w.Line("public int Start;");
+        w.Line("");
+        w.Open("public Token(int kind, string channel, string lexeme, int start)");
+        w.Line("Kind = kind;");
+        w.Line("Channel = channel;");
+        w.Line("Lexeme = lexeme;");
+        w.Line("Start = start;");
+        w.Close();
+        w.Close();
+        w.Line("");
+        w.Open("public class DiagnosticEntry");
+        w.Line("public string Message;");
+        w.Line("public string FilePath;");
+        w.Line("public int Line;");
+        w.Line("public int Column;");
+        w.Line("");
+        w.Open("public DiagnosticEntry(string message, string path, int line, int column)");
+        w.Line("Message = message;");
+        w.Line("FilePath = path;");
+        w.Line("Line = line;");
+        w.Line("Column = column;");
+        w.Close();
+        w.Close();
+        w.Line("");
+        w.Open("public class TokenStream");
+        w.Line("public System.Collections.Generic.List<Token> AllTokens;");
+        w.Line("public System.Collections.Generic.List<Token> DefaultChannelTokens;");
+        w.Line("public System.Collections.Generic.List<DiagnosticEntry> Diagnostics;");
+        w.Line("");
+        w.Open("public TokenStream()");
+        w.Line("Diagnostics = new System.Collections.Generic.List<DiagnosticEntry>();");
+        w.Line("AllTokens = new System.Collections.Generic.List<Token>();");
+        w.Line("DefaultChannelTokens = new System.Collections.Generic.List<Token>();");
+        w.Close();
+        w.Line("");
+        w.Open("public void Add(Token token)");
+        w.Line("AllTokens.Add(token);");
+        w.Open("if (token.Channel == \"Default\")");
+        w.Line("DefaultChannelTokens.Add(token);");
+        w.Close();
+        w.Close();
+        w.Close();
+    }
+
+    private static void Ast(MistWriter w, ListPlan p)
+    {
+        w.Open("public class " + p.Head.Element);
+        w.Line("public Token " + p.Capture.Name + ";");
+        w.Line("");
+        w.Open("public " + p.Head.Element + "(Token token)");
+        w.Line(p.Capture.Name + " = token;");
+        w.Close();
+        w.Close();
+        w.Line("");
+        w.Open("public class " + p.Root + "Node");
+        w.Line("public " + p.Head.Element + " " + p.Head.Name + ";");
+        w.Line("public System.Collections.Generic.List<" + p.Head.Element + "> " + p.Tail.Name + ";");
+        w.Line("public int Start;");
+        w.Line("public int Length;");
+        w.Line("");
+        w.Open("public " + p.Root + "Node(" + p.Head.Element + " first)");
+        w.Line(p.Tail.Name + " = new System.Collections.Generic.List<" + p.Head.Element + ">();");
+        w.Line(p.Head.Name + " = first;");
+        w.Line("Start = first." + p.Capture.Name + ".Start;");
+        w.Line("Length = first." + p.Capture.Name + ".Lexeme.Length;");
+        w.Close();
+        w.Line("");
+        w.Open("public void Append(" + p.Head.Element + " child)");
+        w.Line(p.Tail.Name + ".Add(child);");
+        w.Line("Length = child." + p.Capture.Name + ".Start + child." + p.Capture.Name + ".Lexeme.Length - Start;");
+        w.Close();
+        w.Line("");
+        w.Open("public System.Collections.Generic.List<" + p.Head.Element + "> Children()");
+        w.Line("var children = new System.Collections.Generic.List<" + p.Head.Element + ">();");
+        w.Line("children.Add(" + p.Head.Name + ");");
+        w.Open("foreach (" + p.Head.Element + " child in " + p.Tail.Name + ")");
+        w.Line("children.Add(child);");
+        w.Close();
+        w.Line("return children;");
+        w.Close();
+        w.Close();
+    }
+
+    private static void Lexer(MistWriter w, ListPlan p)
+    {
+        w.Open("public class TokenKind");
+        w.Line("public static int " + p.Keyword.Name + " { get { return 0; } }");
+        w.Line("public static int " + p.Word.Name + " { get { return 1; } }");
+        w.Line("public static int " + p.Separator.Name + " { get { return 2; } }");
+        w.Line("public static int " + p.Spaces.Name + " { get { return 3; } }");
+        w.Line("public static int EndOfFile { get { return 4; } }");
+        w.Line("public static int Error { get { return 5; } }");
+        w.Line("");
+        w.Open("public static string Name(int kind)");
+        w.Line("if (kind == " + p.Keyword.Name + ") { return \"" + p.Keyword.Name + "\"; }");
+        w.Line("if (kind == " + p.Word.Name + ") { return \"" + p.Word.Name + "\"; }");
+        w.Line("if (kind == " + p.Separator.Name + ") { return \"" + p.Separator.Name + "\"; }");
+        w.Line("if (kind == " + p.Spaces.Name + ") { return \"" + p.Spaces.Name + "\"; }");
+        w.Line("if (kind == EndOfFile) { return \"EndOfFile\"; }");
+        w.Line("return \"Error\";");
+        w.Close();
+        w.Close();
+        w.Line("");
+        w.Open("public class " + p.Grammar + "Lexer");
+        w.Open("public static TokenStream Lex(string path, string input)");
+        w.Line("var stream = new TokenStream();");
+        w.Line("var pos = 0;");
+        w.Line("var line = 1;");
+        w.Line("var column = 1;");
+        w.Open("while (pos < input.Length)");
+        w.Line("var start = pos;");
+        w.Line("var text = \"\";");
+        w.Line("var kind = TokenKind.Error;");
+        w.Line("var channel = \"Default\";");
+        w.Open("while (pos < input.Length && input[pos] >= 'a' && input[pos] <= 'z')");
+        w.Line("text += $\"{input[pos]}\";");
+        w.Line("pos += 1;");
+        w.Close();
+        w.Open("if (pos > start)");
+        w.Line("kind = TokenKind." + p.Word.Name + ";");
+        w.Open("if (text == \"" + p.Keyword.Pattern + "\")");
+        w.Line("kind = TokenKind." + p.Keyword.Name + ";");
+        w.Close();
+        w.Close();
+        w.Open("else if (input[pos] == ' ')");
+        w.Open("while (pos < input.Length && input[pos] == ' ')");
+        w.Line("text += \" \";");
+        w.Line("pos += 1;");
+        w.Close();
+        w.Line("kind = TokenKind." + p.Spaces.Name + ";");
+        w.Line("channel = \"Hidden\";");
+        w.Close();
+        w.Open("else");
+        w.Line("text = $\"{input[pos]}\";");
+        w.Open("if (text == \"" + p.Separator.Pattern + "\")");
+        w.Line("kind = TokenKind." + p.Separator.Name + ";");
+        w.Close();
+        w.Open("else");
+        w.Line("stream.Diagnostics.Add(new DiagnosticEntry(\"Unexpected character '\" + text + \"'\", path, line, column));");
+        w.Close();
+        w.Line("pos += 1;");
+        w.Close();
+        w.Line("stream.Add(new Token(kind, channel, text, start));");
+        w.Line("column += pos - start;");
+        w.Open("if (text == \"\\n\")");
+        w.Line("line += 1;");
+        w.Line("column = 1;");
+        w.Close();
+        w.Close();
+        w.Line("stream.Add(new Token(TokenKind.EndOfFile, \"Default\", \"\", pos));");
+        w.Line("return stream;");
+        w.Close();
+        w.Close();
+    }
+
+    private static void Parser(MistWriter w, ListPlan p)
+    {
+        w.Open("public class " + p.Grammar + "Parser");
+        w.Line("public int LastPosition;");
+        w.Line("public int FarthestPosition;");
+        w.Line("");
+        w.Open("public " + p.Root + "Node? Parse" + p.Root + "(TokenStream stream)");
+        w.Line("LastPosition = 0;");
+        w.Line("FarthestPosition = 0;");
+        w.Line("var tokens = stream.DefaultChannelTokens;");
+        w.Open("if (tokens[0].Kind != TokenKind." + p.Word.Name + ")");
+        w.Line("return void;");
+        w.Close();
+        w.Line("var root = new " + p.Root + "Node(new " + p.Head.Element + "(tokens[0]));");
+        w.Line("LastPosition = 1;");
+        w.Line("FarthestPosition = 1;");
+        w.Open("while (tokens[LastPosition].Kind == TokenKind." + p.Separator.Name + ")");
+        w.Line("FarthestPosition = LastPosition + 1;");
+        w.Line("var next = tokens[FarthestPosition];");
+        w.Open("if (next.Kind != TokenKind." + p.Word.Name + ")");
+        w.Line("break;");
+        w.Close();
+        w.Line("root.Append(new " + p.Head.Element + "(next));");
+        w.Line("LastPosition += 2;");
+        w.Line("FarthestPosition = LastPosition;");
+        w.Close();
+        w.Line("return root;");
+        w.Close();
+        w.Close();
+    }
+}

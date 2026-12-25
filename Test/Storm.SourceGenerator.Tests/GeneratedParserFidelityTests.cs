@@ -334,6 +334,11 @@ public sealed class GeneratedParserFidelityTests
         Assert.All(MemoizedRules, rule => Assert.Equal(memoized, plan.IsMemoized(rule)));
 
         var context = new EmissionContext("Test.Generated", "Test", lowering.Grammar!, plan, emitObsoleteShims: false);
+        return CompileContext(context, "FidelityParser_" + (memoized ? "Memoized" : "Plain"));
+    }
+
+    internal static Assembly CompileContext(EmissionContext context, string assemblyName)
+    {
         string[] sources =
         [
             AstEmitter.EmitRuntimeTypes(),
@@ -349,7 +354,7 @@ public sealed class GeneratedParserFidelityTests
             .Append(MetadataReference.CreateFromFile(typeof(ImmutableArray).Assembly.Location));
 
         var compilation = CSharpCompilation.Create(
-            "FidelityParser_" + (memoized ? "Memoized" : "Plain"),
+            assemblyName,
             sources.Select(source => CSharpSyntaxTree.ParseText(source)),
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
