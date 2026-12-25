@@ -1,0 +1,50 @@
+using System.Collections.Generic;
+using Storm.Analyze;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class EmissionContext
+{
+    public string ConsumerNamespace { get; }
+    public string GrammarName { get; }
+    public GrammarIR Grammar { get; }
+    public MemoizationPlan Memoization { get; }
+    public List<TraitIR> Traits { get; }
+
+    // Keyed by rule name, or by Rule.Alternative for a named alternative.
+    public Dictionary<string, List<TraitIR>> RuleTraitBindings { get; }
+    public bool EmitObsoleteShims { get; }
+
+    public EmissionContext(string consumerNamespace, string grammarName, GrammarIR grammar)
+    {
+        ConsumerNamespace = consumerNamespace;
+        GrammarName = grammarName;
+        Grammar = grammar;
+        Memoization = MemoizationPlan.Empty();
+        Traits = new List<TraitIR>();
+        RuleTraitBindings = new Dictionary<string, List<TraitIR>>();
+        EmitObsoleteShims = true;
+    }
+
+    public EmissionContext(string consumerNamespace, string grammarName, GrammarIR grammar, MemoizationPlan memoization, List<TraitIR> traits, Dictionary<string, List<TraitIR>> ruleTraitBindings, bool emitObsoleteShims)
+    {
+        ConsumerNamespace = consumerNamespace;
+        GrammarName = grammarName;
+        Grammar = grammar;
+        Memoization = memoization;
+        Traits = traits;
+        RuleTraitBindings = ruleTraitBindings;
+        EmitObsoleteShims = emitObsoleteShims;
+    }
+
+    public List<TraitIR> TraitsOf(string key)
+    {
+        if (RuleTraitBindings.ContainsKey(key))
+        {
+            return RuleTraitBindings[key];
+        }
+
+        return new List<TraitIR>();
+    }
+}

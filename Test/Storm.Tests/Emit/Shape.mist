@@ -1,0 +1,181 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+
+namespace Storm.Tests.Emit;
+
+// Reads a rule body written as "first:Elem (COMMA rest:Elem)* GT" into the expressions lowering would build for it:
+// upper-case names are tokens, SP is hidden, and anything else names a rule holding one IDENT.
+public sealed class Shape
+{
+    private readonly string text;
+    private readonly List<FieldLabelIR> labels;
+    private int at;
+
+    public Dictionary<ExpressionIR, string> Names { get; }
+
+    private Shape(string text)
+    {
+        this.text = text;
+        labels = new List<FieldLabelIR>();
+        at = 0;
+        Names = new Dictionary<ExpressionIR, string>();
+    }
+
+    public static RuleAlternativeIR Alternative(string text)
+    {
+        return new Shape(text).Body();
+    }
+
+    public static RuleAlternativeIR Alternative(string text, Dictionary<ExpressionIR, string> names)
+    {
+        var shape = new Shape(text);
+        var alternative = shape.Body();
+        foreach (var entry in shape.Names)
+        {
+            names[entry.Key] = entry.Value;
+        }
+
+        return alternative;
+    }
+
+    public static RuleIR Item(string text)
+    {
+        return new RuleIR("Item", Fixtures.Split(text, '/').Select(part => Alternative(part)).ToList());
+    }
+
+    public static RuleIR Rule(string name)
+    {
+        return new RuleIR(name, new List<RuleAlternativeIR> { Alternative("IDENT") });
+    }
+
+    public static TokenIR Token(string name)
+    {
+        var names = new List<string> { "IDENT", "COMMA", "LT", "GT", "SEMI", "LP", "RP", "SP" };
+        var texts = new List<string> { "x", ",", "<", ">", ";", "(", ")", " " };
+        var index = names.FindIndex(known => known == name);
+        return new TokenIR(name, new StringLiteralIR(texts[index]), name == "SP", index);
+    }
+
+    private RuleAlternativeIR Body()
+    {
+        var body = Sequence();
+        return new RuleAlternativeIR(void, labels, body);
+    }
+
+    private ExpressionIR Sequence()
+    {
+        var elements = new List<ExpressionIR>();
+        Skip(' ');
+        while (at < text.Length && text[at] != ')' && text[at] != '|')
+        {
+            elements.Add(Element());
+            Skip(' ');
+        }
+
+        if (elements.Count == 1)
+        {
+            return elements[0];
+        }
+
+        return new SequenceIR(elements);
+    }
+
+    private ExpressionIR Element()
+    {
+        var label = "";
+        var name = Name();
+        if (at < text.Length && text[at] == ':')
+        {
+            at = at + 1;
+            label = name;
+            name = Name();
+        }
+
+        var element = Atom(name);
+        if (at < text.Length)
+        {
+            var modifier = text[at];
+            if (modifier == '?')
+            {
+                element = new OptionalIR(element);
+                at = at + 1;
+            }
+            else if (modifier == '*')
+            {
+                element = new ZeroOrMoreIR(element);
+                at = at + 1;
+            }
+            else if (modifier == '+')
+            {
+                element = new OneOrMoreIR(element);
+                at = at + 1;
+            }
+        }
+
+        if (label.Length > 0)
+        {
+            labels.Add(new FieldLabelIR(label, element));
+            Names[element] = label;
+        }
+
+        return element;
+    }
+
+    private ExpressionIR Atom(string name)
+    {
+        if (name.Length > 0)
+        {
+            var reference = Reference(name);
+            Names[reference] = name;
+            return reference;
+        }
+
+        Skip('(');
+        var alternatives = new List<ExpressionIR> { Sequence() };
+        while (at < text.Length && text[at] == '|')
+        {
+            at = at + 1;
+            Skip(' ');
+            alternatives.Add(Sequence());
+        }
+
+        Skip(')');
+        if (alternatives.Count == 1)
+        {
+            return alternatives[0];
+        }
+
+        return new AlternationIR(alternatives);
+    }
+
+    private static ExpressionIR Reference(string name)
+    {
+        if (name.Length > 1 && TextOps.ToLower(name[1]) != name[1])
+        {
+            return new TokenRefIR(Token(name));
+        }
+
+        return new RuleRefIR(Rule(name));
+    }
+
+    private string Name()
+    {
+        var start = at;
+        while (at < text.Length && TextOps.IsLetterOrDigit(text[at]))
+        {
+            at = at + 1;
+        }
+
+        return TextOps.Slice(text, start, at);
+    }
+
+    private void Skip(char expected)
+    {
+        if (at < text.Length && text[at] == expected)
+        {
+            at = at + 1;
+        }
+    }
+}

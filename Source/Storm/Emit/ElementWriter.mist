@@ -1,0 +1,422 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+// Writes the matching of one alternative's elements, storing each match in the slots its expression feeds and
+// restoring them when an optional part or a repetition's last round fails.
+public sealed class ElementWriter
+{
+    private readonly CodeWriter writer;
+    private readonly TokenMatching tokens;
+    private readonly EmissionErrors errors;
+    private int next;
+
+    public ElementWriter(CodeWriter writer, TokenMatching tokens, EmissionErrors errors)
+    {
+        this.writer = writer;
+        this.tokens = tokens;
+        this.errors = errors;
+        next = 0;
+    }
+
+    public ParserFrame DeclareNode(List<NodeSlot> slots, RuleAlternativeIR alternative, string nodeName, List<string> takenLocals)
+    {
+        var frame = new ParserFrame(void);
+        var groupLocals = new Dictionary<ExpressionIR, string>();
+        foreach (var group in AnonymousGroups.Detect(alternative))
+        {
+            var structName = nodeName + group.DefaultName;
+            if (slots.FirstOrDefault(slot => ExpressionTree.Same(slot.Source, group.Sequence)) is NodeSlot filled)
+            {
+                structName = filled.Type.Element;
+            }
+
+            frame.AddGroup(group.Sequence, new GroupPlan(structName, structName, $"_g{group.Index}", group.Sequence, group.Labels));
+            groupLocals[group.Sequence] = $"_group{group.Index}";
+        }
+
+        var used = new HashSet<string>(takenLocals);
+        foreach (var declared in slots)
+        {
+            var variable = "_" + declared.Name;
+            var suffix = "Builder";
+            if (groupLocals.ContainsKey(declared.Source))
+            {
+                variable = groupLocals[declared.Source];
+                suffix = "_b";
+            }
+
+            while (used.Contains(variable))
+            {
+                variable = variable + "_";
+            }
+
+            var slot = new ParserSlot(declared.Name, variable, declared.Type, suffix);
+            foreach (var name in slot.Locals())
+            {
+                used.Add(name);
+            }
+
+            writer.WriteLine(slot.Declaration());
+            frame.Slots.Add(slot);
+            frame.Feed(declared.Source, slot, declared.Appends);
+        }
+
+        return frame;
+    }
+
+    public void FinishLists(ParserFrame frame)
+    {
+        foreach (var slot in frame.Slots)
+        {
+            if (slot.IsBuilt)
+            {
+                writer.WriteLine($"var {slot.Local} = {slot.Value()};");
+            }
+        }
+    }
+
+    public void Elements(List<ExpressionIR> elements, string ok, ParserFrame frame)
+    {
+        foreach (var element in elements)
+        {
+            Element(element, ok, frame);
+        }
+    }
+
+    public void Element(ExpressionIR expression, string ok, ParserFrame frame)
+    {
+        if (ExpressionTree.Inner(expression) is ExpressionIR inner)
+        {
+            if (inner is SequenceIR grouped && frame.Groups.ContainsKey(inner))
+            {
+                Group(expression, grouped, frame.Groups[inner], ok, frame);
+            }
+            else if (expression is OptionalIR)
+            {
+                Optional(inner, ok, frame);
+            }
+            else
+            {
+                Repeat(inner, expression is OneOrMoreIR, ok, frame);
+            }
+        }
+        else if (expression is SequenceIR sequence)
+        {
+            Elements(sequence.Elements, ok, frame);
+        }
+        else if (expression is PredicateIR predicate)
+        {
+            Predicate(predicate, ok);
+        }
+        else if (expression is RuleRefIR reference)
+        {
+            Leaf(expression, $"_Parse{reference.Rule.Name}()", false, ok, frame);
+        }
+        else if (expression is AlternationIR choice)
+        {
+            Leaf(expression, tokens.MatchAny(choice), true, ok, frame);
+        }
+        else if (tokens.Match(expression) is string match)
+        {
+            Leaf(expression, match, true, ok, frame);
+        }
+        else
+        {
+            if (!(expression is StringLiteralIR))
+            {
+                errors.Report(EmissionErrorKind.InvalidStructure, $"Lowering refuses a {ExpressionTree.NameOf(expression)} in a rule body");
+            }
+
+            writer.WriteLine($"{ok} = false;");
+        }
+    }
+
+    private void Leaf(ExpressionIR source, string match, bool isToken, string ok, ParserFrame frame)
+    {
+        var feeds = frame.FeedsOf(source);
+        if (feeds.Count == 0)
+        {
+            writer.WriteLine($"if ({ok} && {match} == null) {ok} = false;");
+        }
+        else
+        {
+            var value = $"_m{Take()}";
+            writer.WriteLine($"var {value} = {ok} ? {match} : null;");
+            writer.WriteBlock($"if ({value} == null)", () => writer.WriteLine($"{ok} = false;"));
+            writer.WriteBlock("else", () =>
+            {
+                foreach (var feed in feeds)
+                {
+                    if (isToken && feed.Slot.Type.IsToken && (feed.Appends || feed.Slot.Type.Count == CaptureCount.One))
+                    {
+                        Store(feed, value + ".Value");
+                    }
+                    else
+                    {
+                        Store(feed, value);
+                    }
+                }
+            });
+        }
+    }
+
+    private void Store(ParserFeed feed, string value)
+    {
+        if (feed.Appends)
+        {
+            writer.WriteLine($"{feed.Slot.Builder}.Add({value});");
+        }
+        else
+        {
+            writer.WriteLine($"{feed.Slot.Local} = {value};");
+        }
+    }
+
+    private void Optional(ExpressionIR inner, string ok, ParserFrame frame)
+    {
+        writer.WriteBlock($"if ({ok})", () =>
+        {
+            var attempt = Save(new List<ExpressionIR> { inner }, frame);
+            writer.WriteLine($"var {attempt.Ok} = true;");
+            Element(inner, attempt.Ok, frame);
+            writer.WriteBlock($"if (!{attempt.Ok} || _hasError)", () => Restore(attempt));
+        });
+    }
+
+    private void Repeat(ExpressionIR inner, bool isRequired, string ok, ParserFrame frame)
+    {
+        Rounds(isRequired, ok, () =>
+        {
+            var round = Save(new List<ExpressionIR> { inner }, frame);
+            writer.WriteLine($"var {round.Ok} = true;");
+            Element(inner, round.Ok, frame);
+            StopUnlessAdvanced(round, round.Ok);
+        });
+    }
+
+    private void Rounds(bool isRequired, string ok, func<void> round)
+    {
+        var count = $"_count{Take()}";
+        if (isRequired)
+        {
+            writer.WriteLine($"var {count} = 0;");
+        }
+
+        writer.WriteBlock($"while ({ok} && !_hasError)", () =>
+        {
+            round();
+            if (isRequired)
+            {
+                writer.WriteLine($"{count}++;");
+            }
+        });
+        if (isRequired)
+        {
+            writer.WriteLine($"if ({count} == 0) {ok} = false;");
+        }
+    }
+
+    private void StopUnlessAdvanced(Attempt round, string ok)
+    {
+        writer.WriteBlock($"if (!{ok} || _hasError || _pos == {round.Position})", () =>
+        {
+            Restore(round);
+            writer.WriteLine("break;");
+        });
+    }
+
+    private void Group(ExpressionIR wrapper, SequenceIR sequence, List<GroupPlan> plans, string ok, ParserFrame frame)
+    {
+        var groupOk = plans[0].Prefix + "Ok";
+        if (wrapper is OptionalIR)
+        {
+            writer.WriteBlock($"if ({ok})", () =>
+            {
+                var attempt = Save(sequence.Elements, frame);
+                writer.WriteLine($"var {groupOk} = true;");
+                var values = GroupBody(sequence, plans, groupOk, frame);
+                writer.WriteBlock($"if ({groupOk} && !_hasError)", () => StoreGroup(sequence, values, frame));
+                writer.WriteBlock($"if (!{groupOk} || _hasError)", () => Restore(attempt));
+            });
+        }
+        else
+        {
+            Rounds(wrapper is OneOrMoreIR, ok, () =>
+            {
+                var round = Save(sequence.Elements, frame);
+                writer.WriteLine($"var {groupOk} = true;");
+                var values = GroupBody(sequence, plans, groupOk, frame);
+                StopUnlessAdvanced(round, groupOk);
+                StoreGroup(sequence, values, frame);
+            });
+        }
+    }
+
+    private Dictionary<string, string> GroupBody(SequenceIR sequence, List<GroupPlan> plans, string groupOk, ParserFrame parent)
+    {
+        var frame = new ParserFrame(parent);
+        var slotsByPlan = new List<List<ParserSlot>>();
+        foreach (var plan in plans)
+        {
+            slotsByPlan.Add(plan.Fields.Select(member => DeclareField(plan, member, frame)).ToList());
+        }
+
+        Elements(sequence.Elements, groupOk, frame);
+        var values = new Dictionary<string, string>();
+        for (var i = 0; i < plans.Count; i = i + 1)
+        {
+            if (!values.ContainsKey(plans[i].StructName))
+            {
+                var assignments = TextOps.Join(", ", slotsByPlan[i].Select(slot => $"{slot.Target} = {slot.Value()}"));
+                values[plans[i].StructName] = $"new {plans[i].StructName} " + "{ " + assignments + " }";
+            }
+        }
+
+        return values;
+    }
+
+    private ParserSlot DeclareField(GroupPlan plan, GroupField member, ParserFrame frame)
+    {
+        var captured = member.Type;
+        if (member.Nested is SequenceIR)
+        {
+            captured = captured.Renamed($"{plan.StructName}.{captured.Element}");
+        }
+
+        var slot = new ParserSlot(member.Name, $"{plan.Prefix}_{Names.CamelCase(member.Name)}", captured, "_b");
+        writer.WriteLine(slot.Declaration());
+        frame.Slots.Add(slot);
+        if (member.Nested is SequenceIR nested)
+        {
+            frame.AddGroup(nested, new GroupPlan(member.Type.Element, captured.Element, slot.Local, nested, plan.Labels));
+            frame.Feed(nested, slot, slot.IsBuilt);
+        }
+        else if (member.Kind != GroupFieldKind.Other)
+        {
+            frame.Feed(member.Element, slot, false);
+        }
+        else if (NodePlanner.Representative(member.Element, new HashSet<ExpressionIR>()) is ExpressionIR source)
+        {
+            frame.Feed(source, slot, slot.IsBuilt);
+        }
+
+        return slot;
+    }
+
+    private void StoreGroup(SequenceIR sequence, Dictionary<string, string> values, ParserFrame frame)
+    {
+        foreach (var feed in frame.FeedsOf(sequence))
+        {
+            Store(feed, values[feed.Slot.Type.Element]);
+        }
+    }
+
+    private void Predicate(PredicateIR predicate, string ok)
+    {
+        if (tokens.Lookahead(predicate.Inner) is string test)
+        {
+            var failed = $"!({test})";
+            if (predicate.IsNegated)
+            {
+                failed = test;
+            }
+
+            writer.WriteLine($"if ({ok} && {failed}) {ok} = false;");
+        }
+        else if (predicate.Inner is RuleRefIR reference)
+        {
+            var failure = "false";
+            if (predicate.IsNegated)
+            {
+                failure = "true";
+            }
+
+            writer.WriteBlock($"if ({ok})", () => writer.WriteLines(new List<string>
+            {
+                "var _predSaved = _pos;",
+                "var _predSavedError = _hasError;",
+                "var _predSavedDiagCount = _diagnostics?.Count ?? 0;",
+                $"var _predMatched = _Parse{reference.Rule.Name}() != null && !_hasError;",
+                "_pos = _predSaved;",
+                "_hasError = _predSavedError;",
+                "_diagnostics?.TruncateTo(_predSavedDiagCount);",
+                $"if (_predMatched == {failure}) {ok} = false;",
+            }));
+        }
+        else
+        {
+            errors.Report(EmissionErrorKind.InvalidStructure, $"Lowering refuses a predicate on a {ExpressionTree.NameOf(predicate.Inner)} that is no token test");
+        }
+    }
+
+    private int Take()
+    {
+        var taken = next;
+        next = next + 1;
+        return taken;
+    }
+
+    private Attempt Save(List<ExpressionIR> roots, ParserFrame frame)
+    {
+        var attempt = new Attempt(Take(), frame.FedBelow(roots));
+        writer.WriteLine($"var {attempt.Position} = _pos;");
+        writer.WriteLine($"var {attempt.Error} = _hasError;");
+        writer.WriteLine($"var {attempt.Diagnostics} = _diagnostics?.Count ?? 0;");
+        for (var i = 0; i < attempt.Slots.Count; i = i + 1)
+        {
+            writer.WriteLine($"var {attempt.SavedAt(i)} = {Attempt.StateOf(attempt.Slots[i])};");
+        }
+
+        return attempt;
+    }
+
+    private void Restore(Attempt attempt)
+    {
+        writer.WriteLine($"_pos = {attempt.Position};");
+        writer.WriteLine($"_hasError = {attempt.Error};");
+        writer.WriteLine($"_diagnostics?.TruncateTo({attempt.Diagnostics});");
+        for (var i = 0; i < attempt.Slots.Count; i = i + 1)
+        {
+            writer.WriteLine($"{Attempt.StateOf(attempt.Slots[i])} = {attempt.SavedAt(i)};");
+        }
+    }
+}
+
+public sealed class Attempt
+{
+    private readonly int id;
+
+    public List<ParserSlot> Slots { get; }
+
+    public Attempt(int id, List<ParserSlot> slots)
+    {
+        this.id = id;
+        Slots = slots;
+    }
+
+    public string Ok => $"_ok{id}";
+
+    public string Position => $"_s{id}";
+
+    public string Error => $"_e{id}";
+
+    public string Diagnostics => $"_d{id}";
+
+    public string SavedAt(int index)
+    {
+        return $"_v{id}_{index}";
+    }
+
+    public static string StateOf(ParserSlot slot)
+    {
+        if (slot.IsBuilt)
+        {
+            return $"{slot.Builder}.Count";
+        }
+
+        return slot.Local;
+    }
+}

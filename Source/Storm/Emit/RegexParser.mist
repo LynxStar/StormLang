@@ -1,0 +1,224 @@
+using System.Collections.Generic;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+// expr = concat ('|' concat)* ; concat = quantified* ; quantified = atom ('+'|'*'|'?')? ;
+// atom = literal | '[' class ']' | '(' expr ')' | '.' | escape
+public sealed class RegexParser
+{
+    private readonly string pattern;
+    private readonly EmissionErrors errors;
+    private int position;
+
+    private RegexParser(string pattern)
+    {
+        this.pattern = pattern;
+        errors = new EmissionErrors();
+        position = 0;
+    }
+
+    public static ExpressionIR | EmissionError Parse(string pattern)
+    {
+        var parser = new RegexParser(pattern);
+        var parsed = parser.Alternation();
+        if (parser.HasMore())
+        {
+            parser.Fail($"Unexpected character '{pattern[parser.position]}' at position {parser.position} in regex pattern: {pattern}");
+        }
+
+        if (parser.errors.First is EmissionError error)
+        {
+            return error;
+        }
+
+        return parsed;
+    }
+
+    private bool HasMore()
+    {
+        return position < pattern.Length;
+    }
+
+    private bool At(char c)
+    {
+        return position < pattern.Length && pattern[position] == c;
+    }
+
+    private void Advance()
+    {
+        position = position + 1;
+    }
+
+    private ExpressionIR Fail(string message)
+    {
+        errors.Report(EmissionErrorKind.InvalidPattern, message);
+        position = pattern.Length;
+        return new StringLiteralIR("");
+    }
+
+    private ExpressionIR Alternation()
+    {
+        var first = Concatenation();
+        if (!At('|'))
+        {
+            return first;
+        }
+
+        var alternatives = new List<ExpressionIR>();
+        alternatives.Add(first);
+        while (At('|'))
+        {
+            Advance();
+            alternatives.Add(Concatenation());
+        }
+
+        return new AlternationIR(alternatives);
+    }
+
+    private ExpressionIR Concatenation()
+    {
+        var elements = new List<ExpressionIR>();
+        while (HasMore() && !At('|') && !At(')'))
+        {
+            elements.Add(Quantified());
+        }
+
+        if (elements.Count == 0)
+        {
+            return new StringLiteralIR("");
+        }
+
+        if (elements.Count == 1)
+        {
+            return elements[0];
+        }
+
+        return new SequenceIR(elements);
+    }
+
+    private ExpressionIR Quantified()
+    {
+        var atom = Atom();
+        if (At('+'))
+        {
+            Advance();
+            return new OneOrMoreIR(atom);
+        }
+
+        if (At('*'))
+        {
+            Advance();
+            return new ZeroOrMoreIR(atom);
+        }
+
+        if (At('?'))
+        {
+            Advance();
+            return new OptionalIR(atom);
+        }
+
+        return atom;
+    }
+
+    private ExpressionIR Atom()
+    {
+        if (At('['))
+        {
+            return CharClass();
+        }
+
+        if (At('('))
+        {
+            return Group();
+        }
+
+        if (At('\\'))
+        {
+            return Escape();
+        }
+
+        if (At('.'))
+        {
+            Advance();
+            return new CharClassIR("[^\\n]");
+        }
+
+        var literal = TextOps.Slice(pattern, position, position + 1);
+        Advance();
+        return new StringLiteralIR(literal);
+    }
+
+    private ExpressionIR CharClass()
+    {
+        var start = position;
+        Advance();
+        if (At('^'))
+        {
+            Advance();
+        }
+
+        if (At(']'))
+        {
+            Advance();
+        }
+
+        while (HasMore() && !At(']'))
+        {
+            if (At('\\') && position + 1 < pattern.Length)
+            {
+                Advance();
+            }
+
+            Advance();
+        }
+
+        if (!HasMore())
+        {
+            return Fail($"Unterminated character class starting at position {start} in regex pattern: {pattern}");
+        }
+
+        Advance();
+        return new CharClassIR(TextOps.Slice(pattern, start, position));
+    }
+
+    private ExpressionIR Group()
+    {
+        Advance();
+        var inner = Alternation();
+        if (!At(')'))
+        {
+            return Fail($"Unterminated group in regex pattern: {pattern}");
+        }
+
+        Advance();
+        return inner;
+    }
+
+    private ExpressionIR Escape()
+    {
+        Advance();
+        if (!HasMore())
+        {
+            return Fail($"Unexpected end of regex pattern after backslash: {pattern}");
+        }
+
+        var escaped = pattern[position];
+        var literal = TextOps.Slice(pattern, position, position + 1);
+        Advance();
+        return escaped switch
+        {
+            's' => new CharClassIR("[ \\t\\n\\r\\f\\v]"),
+            'S' => new CharClassIR("[^ \\t\\n\\r\\f\\v]"),
+            'd' => new CharClassIR("[0-9]"),
+            'D' => new CharClassIR("[^0-9]"),
+            'w' => new CharClassIR("[a-zA-Z0-9_]"),
+            'W' => new CharClassIR("[^a-zA-Z0-9_]"),
+            'n' => new StringLiteralIR("\n"),
+            't' => new StringLiteralIR("\t"),
+            'r' => new StringLiteralIR("\r"),
+            '0' => new StringLiteralIR("\0"),
+            _ => new StringLiteralIR(literal),
+        };
+    }
+}

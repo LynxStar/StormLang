@@ -1,0 +1,115 @@
+token NAMESPACE = "namespace";
+token USING     = "using";
+token CLASS     = "class";
+token STRUCT    = "struct";
+token ABSTRACT  = "abstract";
+token PUBLIC    = "public";
+token PRIVATE   = "private";
+token PROTECTED = "protected";
+token INTERNAL  = "internal";
+token SEALED    = "sealed";
+token STATIC    = "static";
+token INTRINSIC = "intrinsic";
+token OPERATOR  = "operator";
+token VOID      = "void";
+token NEW       = "new";
+token RETURN    = "return";
+token IF        = "if";
+token ELSE      = "else";
+token WHILE     = "while";
+token FOR       = "for";
+token FOREACH   = "foreach";
+token IN        = "in";
+token BREAK     = "break";
+token VAR       = "var";
+token TRUE      = "true";
+token FALSE     = "false";
+token THIS      = "this";
+token BASE      = "base";
+
+token ENUM = "enum";
+
+token WITH  = "with";
+token AS    = "as";
+
+token EXTENSION = "extension";
+
+token TYPE = "type";
+
+// Property-related keywords
+token GET   = "get";
+token SET   = "set";
+token INIT  = "init";
+token FIELD = "field";
+
+// Cast operator keywords
+token IMPLICIT = "implicit";
+token EXPLICIT = "explicit";
+
+token DEFAULT = "default";
+
+// Primitive type keywords
+token INT     = "int";
+token UINT    = "uint";
+token LONG    = "long";
+token ULONG   = "ulong";
+token SHORT   = "short";
+token USHORT  = "ushort";
+token BYTE    = "byte";
+token SBYTE   = "sbyte";
+token FLOAT   = "float";
+token DOUBLE  = "double";
+token DECIMAL = "decimal";
+token BOOL    = "bool";
+token CHAR    = "char";
+token STRING  = "string";
+token REGEX   = "regex";
+token UNKNOWN = "unknown";
+
+// Lowercase alias for Standard.Func.
+token FUNC = "func";
+
+// Generic constraint keywords
+token WHERE = "where";
+token STAMPABLE = "stampable";
+
+// Readonly context keywords
+token READONLY = "readonly";
+token MUTABLE  = "mutable";
+
+// Purity keywords
+token PURE  = "pure";
+token LOCAL = "local";
+
+// Ownership keywords
+token OWNED    = "owned";
+token FROZEN   = "frozen";
+token REF      = "ref";
+token BORROW = "borrow";
+token BORROWED = "borrowed";
+token DISCIPLINE_SLOT = "@discipline";
+
+// Substructural (drop) modifier keywords
+token AFFINE   = "affine";
+token LINEAR   = "linear";
+token RELEVANT = "relevant";
+
+// Pattern matching keywords
+token IS  = "is";
+token AND = "and";
+token OR  = "or";
+token NOT = "not";
+
+// Switch expression keywords
+token SWITCH = "switch";
+token WHEN   = "when";
+
+token DISCARD = "_";
+
+token ASYNC = "async";
+token AWAIT = "await";
+
+token STACKALLOC = "stackalloc";
+
+// Variadics keyword — value-level params and the type-parameter pack sugar.
+token PARAMS = "params";

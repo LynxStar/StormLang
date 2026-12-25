@@ -1,0 +1,23 @@
+namespace Storm.IR;
+
+public class ModeActionIR
+{
+}
+
+public sealed class PushModeIR : ModeActionIR
+{
+    public string ModeName { get; }
+
+    public PushModeIR(string modeName)
+    {
+        ModeName = modeName;
+    }
+}
+
+public sealed class PopModeIR : ModeActionIR
+{
+}
+
+public sealed class NoModeActionIR : ModeActionIR
+{
+}

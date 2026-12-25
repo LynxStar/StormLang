@@ -1,0 +1,175 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class AnonymousGroup
+{
+    public ExpressionIR Wrapper { get; }
+    public SequenceIR Sequence { get; }
+    public int Index { get; }
+    public List<FieldLabelIR> Labels { get; }
+
+    public AnonymousGroup(ExpressionIR wrapper, SequenceIR sequence, int index, List<FieldLabelIR> labels)
+    {
+        Wrapper = wrapper;
+        Sequence = sequence;
+        Index = index;
+        Labels = labels;
+    }
+
+    public string DefaultName => $"Group{Index}";
+
+    public CaptureCount Count => CaptureType.CountOf(Wrapper);
+}
+
+public enum GroupFieldKind
+{
+    TokenChoice,
+    Token,
+    RuleRef,
+    Nested,
+    Other,
+}
+
+public sealed class GroupField
+{
+    public string Name { get; }
+    public CaptureType Type { get; }
+    public ExpressionIR Element { get; }
+    public GroupFieldKind Kind { get; }
+    public SequenceIR? Nested { get; }
+
+    public GroupField(string name, CaptureType captured, ExpressionIR element, GroupFieldKind kind, SequenceIR? nested)
+    {
+        Name = name;
+        Type = captured;
+        Element = element;
+        Kind = kind;
+        Nested = nested;
+    }
+}
+
+// A repeated or optional sequence that captures two values or more becomes one struct per match, so the values of a
+// round stay together; with fewer, its captures belong to the node around it.
+public static class AnonymousGroups
+{
+    public static List<AnonymousGroup> Detect(RuleAlternativeIR alternative)
+    {
+        var groups = new List<AnonymousGroup>();
+        Walk(alternative.Expression, alternative.FieldLabels, groups);
+        return groups;
+    }
+
+    public static List<GroupField> Fields(string structName, SequenceIR sequence, List<FieldLabelIR> labels)
+    {
+        var fields = new List<GroupField>();
+        var used = new HashSet<string>();
+        var nestedCount = 0;
+        foreach (var element in sequence.Elements)
+        {
+            if (Nested(element, labels) is SequenceIR nested)
+            {
+                var name = Names.Unique($"Group{nestedCount}", used);
+                var captured = CaptureType.Group($"{structName}Group{nestedCount}", CaptureType.CountOf(element));
+                nestedCount = nestedCount + 1;
+                fields.Add(new GroupField(name, captured, element, GroupFieldKind.Nested, nested));
+            }
+            else if (ExpressionTree.LabelOf(element, labels) is FieldLabelIR label)
+            {
+                fields.Add(new GroupField(Names.Unique(Names.PascalCase(label.Label), used), CaptureType.Of(element), element, KindOf(element), void));
+            }
+            else if (element is RuleRefIR reference)
+            {
+                fields.Add(new GroupField(Names.Unique(Names.PascalCase(reference.Rule.Name), used), CaptureType.Of(element), element, GroupFieldKind.RuleRef, void));
+            }
+        }
+
+        return fields;
+    }
+
+    public static string Shape(SequenceIR sequence, List<FieldLabelIR> labels)
+    {
+        var parts = new List<string>();
+        foreach (var member in Fields("", sequence, labels))
+        {
+            if (member.Nested is SequenceIR nested)
+            {
+                parts.Add($"{member.Name}:{ExpressionTree.NameOf(member.Element)}({Shape(nested, labels)})");
+            }
+            else
+            {
+                parts.Add($"{member.Name}:{member.Type.Key()}");
+            }
+        }
+
+        return TextOps.Join(";", parts);
+    }
+
+    public static SequenceIR? Nested(ExpressionIR element, List<FieldLabelIR> labels)
+    {
+        if (Wrapped(element) is SequenceIR sequence && LabelsInside(sequence, labels).Count > 0)
+        {
+            return sequence;
+        }
+
+        return void;
+    }
+
+    public static bool IsPureTokenChoice(ExpressionIR expression)
+    {
+        return expression is AlternationIR alternation && alternation.Alternatives.All(alternative => alternative is TokenRefIR);
+    }
+
+    private static void Walk(ExpressionIR expression, List<FieldLabelIR> labels, List<AnonymousGroup> groups)
+    {
+        if (expression is SequenceIR sequence)
+        {
+            foreach (var element in sequence.Elements)
+            {
+                Walk(element, labels, groups);
+            }
+        }
+        else if (Wrapped(expression) is SequenceIR grouped && grouped.Elements.Count(element => HoldsValue(element, labels)) >= 2)
+        {
+            groups.Add(new AnonymousGroup(expression, grouped, groups.Count, LabelsInside(grouped, labels)));
+        }
+    }
+
+    private static bool HoldsValue(ExpressionIR element, List<FieldLabelIR> labels)
+    {
+        return element is RuleRefIR || ExpressionTree.IsLabelled(element, labels) || Nested(element, labels) is SequenceIR;
+    }
+
+    private static SequenceIR? Wrapped(ExpressionIR expression)
+    {
+        if (ExpressionTree.Inner(expression) is SequenceIR sequence)
+        {
+            return sequence;
+        }
+
+        return void;
+    }
+
+    private static List<FieldLabelIR> LabelsInside(SequenceIR sequence, List<FieldLabelIR> labels)
+    {
+        var reachable = ExpressionTree.Reachable(new List<ExpressionIR> { sequence }, child => ExpressionTree.Children(child));
+        return labels.Where(label => reachable.Contains(label.Expression)).ToList();
+    }
+
+    private static GroupFieldKind KindOf(ExpressionIR element)
+    {
+        if (IsPureTokenChoice(element))
+        {
+            return GroupFieldKind.TokenChoice;
+        }
+
+        return element switch
+        {
+            TokenRefIR _ => GroupFieldKind.Token,
+            RuleRefIR _ => GroupFieldKind.RuleRef,
+            _ => GroupFieldKind.Other,
+        };
+    }
+}

@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+
+namespace Storm.IR;
+
+public sealed class RuleIR
+{
+    public string Name { get; }
+    public List<RuleAlternativeIR> Alternatives { get; }
+    public bool IsMemo { get; }
+    public string DisplayName { get; }
+
+    public RuleIR(string name, List<RuleAlternativeIR> alternatives)
+    {
+        Name = name;
+        Alternatives = alternatives;
+        IsMemo = false;
+        DisplayName = name;
+    }
+
+    public RuleIR(string name, List<RuleAlternativeIR> alternatives, bool isMemo, string? displayName)
+    {
+        Name = name;
+        Alternatives = alternatives;
+        IsMemo = isMemo;
+        DisplayName = displayName ?? name;
+    }
+}
+
+public sealed class RuleAlternativeIR
+{
+    public string? AlternativeName { get; }
+    public List<FieldLabelIR> FieldLabels { get; }
+    public ExpressionIR Expression { get; }
+
+    public RuleAlternativeIR(string? alternativeName, List<FieldLabelIR> fieldLabels, ExpressionIR expression)
+    {
+        AlternativeName = alternativeName;
+        FieldLabels = fieldLabels;
+        Expression = expression;
+    }
+}
+
+public sealed class FieldLabelIR
+{
+    public string Label { get; }
+    public ExpressionIR Expression { get; }
+
+    public FieldLabelIR(string label, ExpressionIR expression)
+    {
+        Label = label;
+        Expression = expression;
+    }
+}

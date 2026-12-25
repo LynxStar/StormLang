@@ -1,0 +1,182 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+// Finds rule bodies that would lower to a parser that cannot match them or a node that loses what it matched.
+public sealed class UnemittableShapes
+{
+    private readonly string rule;
+    private readonly List<FieldLabelIR> labels;
+    private readonly List<AnonymousGroup> groups;
+    private readonly List<string> found;
+
+    private UnemittableShapes(string rule, List<FieldLabelIR> labels, List<AnonymousGroup> groups, List<string> found)
+    {
+        this.rule = rule;
+        this.labels = labels;
+        this.groups = groups;
+        this.found = found;
+    }
+
+    public static List<string> Find(string rule, RuleAlternativeIR alternative)
+    {
+        var found = new List<string>();
+        if (alternative.Expression is InlineBlockIR block)
+        {
+            InlineBlock(rule, block, found);
+        }
+        else
+        {
+            new UnemittableShapes(rule, alternative.FieldLabels, AnonymousGroups.Detect(alternative), found).Walk(alternative.Expression, void);
+        }
+
+        return found.Distinct().ToList();
+    }
+
+    private static void InlineBlock(string rule, InlineBlockIR block, List<string> found)
+    {
+        var prefix = new UnemittableShapes(rule, block.PrefixLabels, new List<AnonymousGroup>(), found);
+        foreach (var element in block.PrefixElements)
+        {
+            prefix.Walk(element, void);
+        }
+
+        foreach (var arm in block.Arms)
+        {
+            if (arm.TailExpression is InlineBlockIR nested)
+            {
+                InlineBlock(rule, nested, found);
+            }
+            else
+            {
+                new UnemittableShapes(rule, arm.TailLabels, new List<AnonymousGroup>(), found).Walk(arm.TailExpression, void);
+            }
+        }
+    }
+
+    private void Walk(ExpressionIR expression, ExpressionIR? home)
+    {
+        var label = ExpressionTree.LabelOf(expression, labels);
+        if (GroupAt(expression) is AnonymousGroup group)
+        {
+            Group(group.Sequence, group.Labels);
+        }
+        else if (expression is SequenceIR sequence)
+        {
+            if (label is FieldLabelIR grouped)
+            {
+                found.Add($"The label '{grouped.Label}' in rule '{rule}' is on a group with no ?, * or +: label an element inside it instead");
+            }
+            else
+            {
+                WalkAll(sequence.Elements, home);
+            }
+        }
+        else if (expression is AlternationIR alternation)
+        {
+            if (alternation.IsTokenChoice())
+            {
+                WalkAll(alternation.Alternatives, home);
+            }
+            else if (label is FieldLabelIR chosen)
+            {
+                found.Add($"The labelled alternation '{chosen.Label}' in rule '{rule}' must be a choice between single tokens: give any other choice a rule of its own");
+            }
+            else
+            {
+                found.Add($"An unlabelled alternation in rule '{rule}' must be a choice between single tokens: give any other choice a rule of its own");
+            }
+        }
+        else if (ExpressionTree.Inner(expression) is ExpressionIR inner)
+        {
+            Walk(inner, home);
+        }
+        else if (expression is RuleRefIR reference)
+        {
+            if (home is ExpressionIR && label is void && !ExpressionTree.Same(reference, home))
+            {
+                found.Add($"Rule '{rule}' parses an unlabelled '{reference.Rule.DisplayName}' inside a repeated or optional group, where no field of the group keeps its node: label it");
+            }
+        }
+        else if (expression is TokenRefIR token)
+        {
+            if (token.Token.IsHidden)
+            {
+                found.Add($"Rule '{rule}' names the hidden token '{token.Token.DisplayName}', which the parser never sees");
+            }
+        }
+        else if (!(expression is StringLiteralIR or PredicateIR))
+        {
+            found.Add($"Rule '{rule}' uses {Describe(expression)} where the parser cannot match it");
+        }
+    }
+
+    private void WalkAll(List<ExpressionIR> expressions, ExpressionIR? home)
+    {
+        foreach (var expression in expressions)
+        {
+            Walk(expression, home);
+        }
+    }
+
+    private AnonymousGroup? GroupAt(ExpressionIR expression)
+    {
+        foreach (var group in groups)
+        {
+            if (ExpressionTree.Same(ExpressionTree.Inner(expression), group.Sequence))
+            {
+                return group;
+            }
+        }
+
+        return void;
+    }
+
+    private void Group(SequenceIR sequence, List<FieldLabelIR> groupLabels)
+    {
+        var fields = AnonymousGroups.Fields("", sequence, groupLabels);
+        foreach (var element in sequence.Elements)
+        {
+            ExpressionIR? home = sequence;
+            var isNested = false;
+            foreach (var member in fields)
+            {
+                if (ExpressionTree.Same(member.Element, element))
+                {
+                    if (member.Nested is SequenceIR nested)
+                    {
+                        isNested = true;
+                        Group(nested, groupLabels);
+                    }
+                    else if (member.Kind == GroupFieldKind.Other)
+                    {
+                        home = NodePlanner.Representative(element, new HashSet<ExpressionIR>()) ?? sequence;
+                    }
+                    else
+                    {
+                        home = void;
+                    }
+                }
+            }
+
+            if (!isNested)
+            {
+                Walk(element, home);
+            }
+        }
+    }
+
+    private static string Describe(ExpressionIR expression)
+    {
+        return expression switch
+        {
+            CharClassIR _ => "a character class",
+            RegexLiteralIR _ => "a regular expression",
+            InlineBlockIR _ => "an inline block",
+            InlineFragmentIR _ => "a fragment",
+            _ => "a " + ExpressionTree.NameOf(expression),
+        };
+    }
+}

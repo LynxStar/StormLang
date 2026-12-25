@@ -1,0 +1,139 @@
+storm-ir 1
+namespace =Lists.Generated
+name =Lists
+modes =default
+x cls =[a-z]
+x oom 0
+t =IDENT 1 0 0 0 =default none =IDENT
+x lit =+
+t =PLUS 2 0 1 0 =default none =PLUS
+x lit =-
+t =MINUS 3 0 2 0 =default none =MINUS
+x lit =,
+t =COMMA 4 0 3 0 =default none =COMMA
+x lit =;
+t =SEMI 5 0 4 0 =default none =SEMI
+x lit =(
+t =LP 6 0 5 0 =default none =LP
+x lit =)
+t =RP 7 0 6 0 =default none =RP
+r =Leaf 0 =Leaf
+r =Multiplicative 1 =Multiplicative
+r =Additive 1 =Additive
+r =Signs 0 =Signs
+r =Names 0 =Names
+r =Tree 0 =Tree
+r =Maybe 0 =Maybe
+r =Mixed 0 =Mixed
+r =Repeat 0 =Repeat
+r =Start 0 =Start
+x tok 0 -
+a 0 - 8 0
+x ref 0
+x tok 1 -
+x tok 2 -
+x alt 10 11
+x ref 0
+x seq 12 13
+x zom 14
+x seq 9 15
+a 1 - 16 3 =left 9 =op 12 =right 13
+x ref 1
+x tok 1 -
+x tok 2 -
+x alt 18 19
+x ref 1
+x seq 20 21
+x zom 22
+x seq 17 23
+a 2 - 24 3 =left 17 =op 20 =right 21
+x tok 1 -
+x tok 2 -
+x alt 25 26
+x zom 27
+x ref 0
+x tok 4 -
+x oom 30
+x seq 28 29 31
+a 3 - 32 2 =op 27 =first 29
+x tok 0 -
+x tok 3 -
+x seq 33 34
+x oom 35
+x tok 0 -
+x seq 36 37
+a 4 - 38 2 =names 33 =last 37
+x tok 5 -
+x tok 0 -
+x tok 1 -
+x ref 0
+x tok 3 -
+x ref 0
+x tok 0 -
+x seq 43 44 45
+x zom 46
+x seq 41 42 47
+x opt 48
+x tok 2 -
+x ref 0
+x ref 0
+x seq 50 51 52
+x oom 53
+x seq 40 49 54
+x oom 55
+x tok 6 -
+x seq 39 56 57
+a 5 - 58 7 =key 40 =op 41 =value 42 =extra 44 =also 45 =under 51 =over 52
+x ref 0
+x ref 0
+x seq 59 60
+x opt 61
+x tok 3 -
+x ref 0
+x seq 63 64
+x opt 65
+x ref 0
+x opt 67
+x tok 4 -
+x zom 69
+x seq 62 66 68 70
+a 6 - 71 5 =a 59 =b 60 =c 64 =tail 68 =marks 70
+x tok 3 -
+x ref 0
+x ref 0
+x seq 72 73 74
+x zom 75
+x tok 3 -
+x ref 0
+x seq 77 78
+x oom 79
+x ref 0
+x opt 81
+x tok 1 -
+x tok 2 -
+x alt 83 84
+x opt 85
+x seq 76 80 82 86
+a 7 - 87 6 =inner 73 =other 74 =held 76 =more 80 =opt 82 =opts 86
+x ref 0
+x zom 88
+x ref 0
+x ref 0
+x opt 91
+x ref 2
+x oom 93
+x seq 89 90 92 94
+a 8 - 95 0
+x tok 5 -
+x ref 9
+x tok 6 -
+x seq 96 97 98
+a 9 =Nested 99 0
+x ref 8
+a 9 =Flat 100 1 =list 100
+x ref 7
+a 9 =Other 101 1 =mixed 101
+tokens 0 1 2 3 4 5 6
+rules 0 1 2 3 4 5 6 7 8 9
+memo =Multiplicative =Additive =Start
+traits

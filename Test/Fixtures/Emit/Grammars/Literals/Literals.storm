@@ -1,0 +1,12 @@
+grammar Literals;
+token IDENT = [a-z]+;
+token QUOTED = `"[^"]*"`;
+token ANY = `[^a-z;"\n]+`;
+token SEMI = ";";
+rule Word = keyword:"if";
+rule Item = name:IDENT ";";
+rule Choice = op:("if" | "of" | ";");
+rule Let = "let" SEMI IDENT;
+rule Pun = "+" ("+=" IDENT)*;
+rule Quoted = "\"a\"" "\\";
+rule Tab = "\t" IDENT;

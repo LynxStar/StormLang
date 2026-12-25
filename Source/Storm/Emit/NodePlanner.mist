@@ -1,0 +1,444 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class NodePlanner
+{
+    private readonly ExpressionIR root;
+    private readonly List<FieldLabelIR> labels;
+    private readonly HashSet<ExpressionIR> groupSequences;
+    private readonly HashSet<ExpressionIR> repeated;
+    private readonly HashSet<ExpressionIR> optional;
+    private readonly HashSet<ExpressionIR> repeatedReferences;
+    private readonly HashSet<string> used;
+    private readonly List<NodeCapture> captures;
+
+    private NodePlanner(RuleAlternativeIR alternative, List<AnonymousGroup> groups)
+    {
+        root = alternative.Expression;
+        labels = alternative.FieldLabels;
+        groupSequences = new HashSet<ExpressionIR>();
+        foreach (var group in groups)
+        {
+            groupSequences.Add(group.Sequence);
+        }
+
+        repeated = ExpressionTree.Inside(root, expression => expression is ZeroOrMoreIR or OneOrMoreIR);
+        optional = ExpressionTree.Inside(root, expression => expression is OptionalIR);
+        repeatedReferences = RepeatedReferences(root);
+        used = new HashSet<string>();
+        captures = new List<NodeCapture>();
+    }
+
+    public static bool HasSharedNode(RuleIR rule)
+    {
+        return !rule.Alternatives.Any(alternative => alternative.AlternativeName is string || alternative.Expression is InlineBlockIR);
+    }
+
+    public static NodePlan Plan(RuleAlternativeIR alternative, string nodeName, bool withShims)
+    {
+        return Plan(alternative, nodeName, withShims, group => group.DefaultName);
+    }
+
+    private static NodePlan Plan(RuleAlternativeIR alternative, string nodeName, bool withShims, func<AnonymousGroup, string> nameOf)
+    {
+        var groups = AnonymousGroups.Detect(alternative);
+        var planner = new NodePlanner(alternative, groups);
+        var structs = new List<GroupStruct>();
+        var shims = new List<ObsoleteShim>();
+
+        planner.AddLabels(groups);
+        foreach (var group in groups)
+        {
+            var name = nameOf(group);
+            var structure = new GroupStruct(nodeName + name, group.Sequence, group.Labels);
+            var capture = new NodeCapture(Names.Unique(name, planner.used), structure, group);
+            structs.Add(structure);
+            planner.captures.Add(capture);
+            if (withShims)
+            {
+                shims.AddRange(ObsoleteShim.For(group, capture.Name));
+            }
+        }
+
+        planner.AddUnlabelled(planner.root);
+        return new NodePlan(alternative, planner.Ordered(), structs, shims);
+    }
+
+    public static SharedNodePlan PlanShared(RuleIR rule, string nodeName, bool withShims)
+    {
+        var shapes = new List<NodePlan>();
+        var properties = new List<NodeCapture>();
+        var declarations = new Dictionary<string, NodeCapture>();
+        var usedNames = new HashSet<string>();
+        var groupNames = new Dictionary<string, string>();
+        var structs = new List<GroupStruct>();
+        var shims = new List<ObsoleteShim>();
+        for (var index = 0; index < rule.Alternatives.Count; index = index + 1)
+        {
+            var number = index + 1;
+            var plan = Plan(rule.Alternatives[index], nodeName, withShims, group => SharedGroupName(group, number, groupNames));
+            foreach (var capture in plan.Captures)
+            {
+                var key = $"{capture.Name} {capture.Type.Key()}";
+                if (declarations.ContainsKey(key))
+                {
+                    capture.Name = declarations[key].Name;
+                }
+                else
+                {
+                    capture.Name = Names.Unique(capture.Name, usedNames);
+                    declarations[key] = capture;
+                }
+
+                if (!properties.Any(existing => existing.Name == capture.Name))
+                {
+                    properties.Add(capture);
+                }
+            }
+
+            foreach (var structure in plan.Groups)
+            {
+                if (!structs.Any(existing => existing.Name == structure.Name))
+                {
+                    structs.Add(structure);
+                }
+            }
+
+            foreach (var shim in plan.Shims)
+            {
+                if (!usedNames.Contains(shim.Name) && !shims.Any(existing => existing.Name == shim.Name))
+                {
+                    shims.Add(shim);
+                }
+            }
+
+            shapes.Add(plan);
+        }
+
+        return new SharedNodePlan(shapes, properties, structs, shims.Where(shim => !usedNames.Contains(shim.Name)).ToList());
+    }
+
+    private static string SharedGroupName(AnonymousGroup group, int number, Dictionary<string, string> names)
+    {
+        var key = $"{group.Index} {AnonymousGroups.Shape(group.Sequence, group.Labels)}";
+        if (!names.ContainsKey(key))
+        {
+            var name = group.DefaultName;
+            if (names.Values.Contains(name))
+            {
+                name = $"{name}Alternative{number}";
+            }
+
+            names[key] = name;
+        }
+
+        return names[key];
+    }
+
+    public static List<NodeSlot> Slots(RuleIR rule, RuleAlternativeIR alternative, string nodeName)
+    {
+        var plan = Plan(alternative, nodeName, false);
+        if (HasSharedNode(rule))
+        {
+            foreach (var shape in PlanShared(rule, nodeName, false).Shapes)
+            {
+                if (System.Object.ReferenceEquals(shape.Alternative, alternative))
+                {
+                    plan = shape;
+                }
+            }
+        }
+
+        var slots = new List<NodeSlot>();
+        foreach (var capture in plan.Captures)
+        {
+            if (capture.Source is ExpressionIR source)
+            {
+                slots.Add(new NodeSlot(capture.Name, capture.Type, source, capture.Appends));
+            }
+        }
+
+        return slots;
+    }
+
+    public static ExpressionIR? Representative(ExpressionIR labelled, HashSet<ExpressionIR> groupSequences)
+    {
+        if (ExpressionTree.Inner(labelled) is ExpressionIR inner)
+        {
+            if (inner is SequenceIR sequence)
+            {
+                if (labelled is OptionalIR)
+                {
+                    return OptionalRepresentative(sequence, groupSequences.Contains(sequence));
+                }
+
+                return Held(sequence);
+            }
+
+            return Leaf(inner);
+        }
+
+        return Leaf(labelled);
+    }
+
+    private static ExpressionIR? OptionalRepresentative(SequenceIR sequence, bool isGroup)
+    {
+        if (ExpressionTree.FirstRuleRef(sequence.Elements) is RuleRefIR reference)
+        {
+            return reference;
+        }
+
+        if (!isGroup)
+        {
+            foreach (var element in sequence.Elements)
+            {
+                if (Leaf(element) is ExpressionIR leaf)
+                {
+                    return leaf;
+                }
+            }
+        }
+
+        return void;
+    }
+
+    private static ExpressionIR? Held(ExpressionIR inner)
+    {
+        var elements = ExpressionTree.SequenceElements(inner);
+        if (ExpressionTree.FirstRuleRef(elements) is RuleRefIR reference)
+        {
+            return reference;
+        }
+
+        return ExpressionTree.LastTokenRef(elements);
+    }
+
+    private static ExpressionIR? Leaf(ExpressionIR expression)
+    {
+        if (expression is TokenRefIR or RuleRefIR or StringLiteralIR || (expression is AlternationIR choice && choice.IsTokenChoice()))
+        {
+            return expression;
+        }
+
+        return void;
+    }
+
+    private static HashSet<ExpressionIR> RepeatedReferences(ExpressionIR root)
+    {
+        var references = new HashSet<ExpressionIR>();
+        foreach (var expression in ExpressionTree.Reachable(new List<ExpressionIR> { root }, child => ExpressionTree.Children(child)))
+        {
+            if (CaptureType.CountOf(expression) == CaptureCount.Many && ExpressionTree.Inner(expression) is ExpressionIR inner
+                && ExpressionTree.FirstRuleRef(ExpressionTree.SequenceElements(inner)) is RuleRefIR reference)
+            {
+                references.Add(reference);
+            }
+        }
+
+        return references;
+    }
+
+    private void AddLabels(List<AnonymousGroup> groups)
+    {
+        var grouped = new HashSet<FieldLabelIR>();
+        foreach (var group in groups)
+        {
+            foreach (var label in group.Labels)
+            {
+                grouped.Add(label);
+            }
+        }
+
+        foreach (var label in labels)
+        {
+            if (!grouped.Contains(label) && !repeatedReferences.Contains(label.Expression))
+            {
+                captures.Add(LabelCapture(Names.Unique(Names.PascalCase(label.Label), used), label.Expression));
+            }
+        }
+    }
+
+    private NodeCapture LabelCapture(string name, ExpressionIR labelled)
+    {
+        if (repeated.Contains(labelled) && (labelled is TokenRefIR || AnonymousGroups.IsPureTokenChoice(labelled)))
+        {
+            return new NodeCapture(name, CaptureType.Token(CaptureCount.Many), labelled, true, true);
+        }
+
+        if (optional.Contains(labelled) && labelled is TokenRefIR or AlternationIR)
+        {
+            return new NodeCapture(name, CaptureType.Token(CaptureCount.Optional), labelled, false, true);
+        }
+
+        var source = Representative(labelled, groupSequences);
+        var captured = CaptureType.Of(labelled);
+        if (repeated.Contains(labelled) && labelled is RuleRefIR or OptionalIR)
+        {
+            captured = captured.Counted(CaptureCount.Many);
+        }
+
+        return new NodeCapture(name, captured, source, captured.IsList, !Forwards(labelled, source));
+    }
+
+    // A label on a group forwards a node that a capture inside the group holds, and only that capture is the child. A
+    // labelled reference a repetition overwrites keeps its last round only, so there the group's label holds every node.
+    private bool Forwards(ExpressionIR labelled, ExpressionIR? source)
+    {
+        if (ExpressionTree.Inner(labelled) is ExpressionIR inner && source is RuleRefIR reference)
+        {
+            return groupSequences.Contains(inner) || (ExpressionTree.IsLabelled(reference, labels) && !repeatedReferences.Contains(reference));
+        }
+
+        return false;
+    }
+
+    private void AddUnlabelled(ExpressionIR expression)
+    {
+        if (ExpressionTree.IsLabelled(expression, labels))
+        {
+            AddNested(expression, false, void);
+        }
+        else if (expression is SequenceIR sequence)
+        {
+            foreach (var element in sequence.Elements)
+            {
+                AddUnlabelled(element);
+            }
+        }
+        else if (expression is TokenRefIR or RuleRefIR)
+        {
+            Add(expression, CaptureCount.One, true);
+        }
+        else if (ExpressionTree.Inner(expression) is ExpressionIR inner && !groupSequences.Contains(inner))
+        {
+            var count = CaptureType.CountOf(expression);
+            var held = Held(inner);
+            if (held is ExpressionIR source)
+            {
+                Add(source, count, count == CaptureCount.Many || source is TokenRefIR || !ExpressionTree.IsLabelled(source, labels));
+            }
+
+            AddNested(inner, count == CaptureCount.Many, held);
+        }
+    }
+
+    private void AddNested(ExpressionIR expression, bool isRepeated, ExpressionIR? fed)
+    {
+        var isLabelled = ExpressionTree.IsLabelled(expression, labels);
+        if (ExpressionTree.Inner(expression) is ExpressionIR inner)
+        {
+            if (!groupSequences.Contains(inner))
+            {
+                var repeats = isRepeated || !(expression is OptionalIR);
+                var representative = Representative(expression, groupSequences);
+                if (!isLabelled)
+                {
+                    representative = NestedReference(expression, inner);
+                    AddNestedReference(representative, repeats, fed);
+                }
+
+                AddNested(inner, repeats, representative ?? fed);
+            }
+        }
+        else if (!isLabelled)
+        {
+            if (expression is SequenceIR sequence)
+            {
+                foreach (var element in sequence.Elements)
+                {
+                    AddNested(element, isRepeated, fed);
+                }
+            }
+            else
+            {
+                AddNestedReference(expression, isRepeated, fed);
+            }
+        }
+    }
+
+    private ExpressionIR? NestedReference(ExpressionIR wrapper, ExpressionIR inner)
+    {
+        var elements = ExpressionTree.SequenceElements(inner);
+        if (wrapper is OptionalIR)
+        {
+            elements = elements.Where(element => !ExpressionTree.IsLabelled(element, labels)).ToList();
+        }
+
+        return ExpressionTree.FirstRuleRef(elements);
+    }
+
+    private void AddNestedReference(ExpressionIR? expression, bool isRepeated, ExpressionIR? fed)
+    {
+        if (expression is RuleRefIR reference && !ExpressionTree.Same(reference, fed))
+        {
+            var count = CaptureCount.Optional;
+            if (isRepeated)
+            {
+                count = CaptureCount.Many;
+            }
+
+            Add(reference, count, true);
+        }
+    }
+
+    private void Add(ExpressionIR source, CaptureCount count, bool isChild)
+    {
+        var name = "";
+        if (source is RuleRefIR reference)
+        {
+            name = Names.PascalCase(reference.Rule.Name);
+        }
+        else if (source is TokenRefIR token)
+        {
+            name = Names.PascalCase(Names.TokenOf(token));
+        }
+
+        if (count == CaptureCount.Many)
+        {
+            name = name + "s";
+        }
+
+        captures.Add(new NodeCapture(Names.Unique(name, used), CaptureType.Of(source).Counted(count), source, count == CaptureCount.Many, isChild));
+    }
+
+    private List<NodeCapture> Ordered()
+    {
+        var skippable = ExpressionTree.Inside(root, expression => expression is OptionalIR or ZeroOrMoreIR);
+        var positions = new Dictionary<ExpressionIR, int>();
+        CollectPositions(root, positions);
+        foreach (var capture in captures)
+        {
+            if (capture.Type.IsNode && capture.Type.Count == CaptureCount.One && capture.Source is ExpressionIR source)
+            {
+                capture.MayBeAbsent = skippable.Contains(source);
+            }
+        }
+
+        return captures.OrderBy(capture => PositionOf(capture.Source, positions)).ToList();
+    }
+
+    private static int PositionOf(ExpressionIR? source, Dictionary<ExpressionIR, int> positions)
+    {
+        if (source is ExpressionIR expression && positions.ContainsKey(expression))
+        {
+            return positions[expression];
+        }
+
+        return positions.Count;
+    }
+
+    private static void CollectPositions(ExpressionIR expression, Dictionary<ExpressionIR, int> positions)
+    {
+        if (!positions.ContainsKey(expression))
+        {
+            positions[expression] = positions.Count;
+            foreach (var child in ExpressionTree.Children(expression))
+            {
+                CollectPositions(child, positions);
+            }
+        }
+    }
+}

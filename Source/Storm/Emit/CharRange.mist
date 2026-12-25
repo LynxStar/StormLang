@@ -1,0 +1,198 @@
+using System.Collections.Generic;
+
+namespace Storm.Emit;
+
+// An inclusive UTF-16 interval. Hash collections key it by Key() rather than by struct equality.
+public readonly struct CharRange
+{
+    public char Lo { get; }
+    public char Hi { get; }
+
+    public CharRange(char lo, char hi)
+    {
+        Lo = lo;
+        Hi = hi;
+    }
+
+    public CharRange(char single)
+    {
+        Lo = single;
+        Hi = single;
+    }
+
+    public bool Contains(char c)
+    {
+        return c >= Lo && c <= Hi;
+    }
+
+    public long Key()
+    {
+        long lo = Lo;
+        long hi = Hi;
+        return lo * 65536 + hi;
+    }
+
+    public static bool operator ==(CharRange left, CharRange right)
+    {
+        return left.Lo == right.Lo && left.Hi == right.Hi;
+    }
+
+    public static bool operator !=(CharRange left, CharRange right)
+    {
+        return left.Lo != right.Lo || left.Hi != right.Hi;
+    }
+
+    public string Describe()
+    {
+        if (Lo == Hi)
+        {
+            return $"'{Lo}'";
+        }
+
+        return $"['{Lo}'-'{Hi}']";
+    }
+}
+
+public static class CharRanges
+{
+    private static readonly int Last = 65535;
+
+    public static CharRange Between(int lo, int hi)
+    {
+        return new CharRange(System.Convert.ToChar(lo), System.Convert.ToChar(hi));
+    }
+
+    public static List<CharRange> Partition(List<CharRange> ranges)
+    {
+        var boundaries = new SortedSet<int>();
+        foreach (var range in ranges)
+        {
+            int lo = range.Lo;
+            int hi = range.Hi;
+            boundaries.Add(lo);
+            if (hi < Last)
+            {
+                boundaries.Add(hi + 1);
+            }
+        }
+
+        var points = new List<int>(boundaries);
+        var intervals = new List<CharRange>();
+        for (var i = 0; i < points.Count; i = i + 1)
+        {
+            var end = Last;
+            if (i + 1 < points.Count)
+            {
+                end = points[i + 1] - 1;
+            }
+
+            intervals.Add(Between(points[i], end));
+        }
+
+        return intervals;
+    }
+
+    public static CharRange[] ParseClass(string text)
+    {
+        var ranges = new List<CharRange>();
+        if (text.Length < 2 || text[0] != '[')
+        {
+            return ranges.ToArray();
+        }
+
+        var end = text.Length - 1;
+        var at = 1;
+        var negated = at < end && text[at] == '^';
+        if (negated)
+        {
+            at = 2;
+        }
+
+        while (at < end)
+        {
+            var lo = ReadChar(text, end, ref at);
+            if (at < end && text[at] == '-' && at + 1 < end)
+            {
+                at = at + 1;
+                var hi = ReadChar(text, end, ref at);
+                ranges.Add(new CharRange(lo, hi));
+            }
+            else
+            {
+                ranges.Add(new CharRange(lo));
+            }
+        }
+
+        if (negated)
+        {
+            return Complement(ranges).ToArray();
+        }
+
+        return ranges.ToArray();
+    }
+
+    private static char ReadChar(string text, int end, ref int at)
+    {
+        var c = text[at];
+        at = at + 1;
+        if (c != '\\' || at >= end)
+        {
+            return c;
+        }
+
+        var escaped = text[at];
+        at = at + 1;
+        return escaped switch
+        {
+            'n' => '\n',
+            'r' => '\r',
+            't' => '\t',
+            'f' => System.Convert.ToChar(12),
+            'v' => System.Convert.ToChar(11),
+            '0' => '\0',
+            _ => escaped,
+        };
+    }
+
+    private static int Order(CharRange left, CharRange right)
+    {
+        if (left.Key() < right.Key())
+        {
+            return -1;
+        }
+
+        if (left.Key() > right.Key())
+        {
+            return 1;
+        }
+
+        return 0;
+    }
+
+    public static List<CharRange> Complement(List<CharRange> positive)
+    {
+        var sorted = new List<CharRange>(positive);
+        sorted.Sort((a, b) => Order(a, b));
+
+        var result = new List<CharRange>();
+        var next = 0;
+        foreach (var range in sorted)
+        {
+            int lo = range.Lo;
+            int hi = range.Hi;
+            if (next < lo)
+            {
+                result.Add(Between(next, lo - 1));
+            }
+
+            next = System.Math.Max(next, hi + 1);
+        }
+
+        if (next <= Last)
+        {
+            result.Add(Between(next, Last));
+        }
+
+        return result;
+    }
+}

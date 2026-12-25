@@ -1,0 +1,29 @@
+storm-ir 1
+namespace =Small.Generated
+name =Small
+modes =default
+x lit =if
+t =IF 0 0 0 0 =default none =IF
+x cls =[a-z]
+x oom 1
+t =IDENT 2 0 1 0 =default none =IDENT
+x lit =,
+t =COMMA 3 0 2 0 =default none =COMMA
+x cls =[\0020]
+x oom 4
+t =WS 5 1 3 0 =default none =WS
+r =Elem 0 =Elem
+r =List 0 =List
+x tok 1 -
+a 0 - 6 1 =name 6
+x ref 0
+x tok 2 -
+x ref 0
+x seq 8 9
+x zom 10
+x seq 7 11
+a 1 - 12 2 =first 7 =rest 9
+tokens 0 1 2 3
+rules 0 1
+memo
+traits

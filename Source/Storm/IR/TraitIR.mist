@@ -1,0 +1,54 @@
+using System.Collections.Generic;
+using Storm.Frontend;
+
+namespace Storm.IR;
+
+public sealed class TraitIR
+{
+    public string Name { get; }
+    public List<TraitFieldIR> Fields { get; }
+    public List<TraitIR> ComposedTraits { get; }
+
+    public TraitIR(string name, List<TraitFieldIR> fields, List<TraitIR> composedTraits)
+    {
+        Name = name;
+        Fields = fields;
+        ComposedTraits = composedTraits;
+    }
+
+    public List<TraitFieldIR> AllFields()
+    {
+        var seen = new Dictionary<string, TraitFieldIR>();
+        Collect(seen);
+        return new List<TraitFieldIR>(seen.Values);
+    }
+
+    private void Collect(Dictionary<string, TraitFieldIR> seen)
+    {
+        foreach (var composed in ComposedTraits)
+        {
+            composed.Collect(seen);
+        }
+
+        foreach (var declared in Fields)
+        {
+            seen[declared.FieldName] = declared;
+        }
+    }
+}
+
+public sealed class TraitFieldIR
+{
+    public string FieldName { get; }
+    public string TypeName { get; }
+    public bool IsToken { get; }
+    public StormFieldCardinality Cardinality { get; }
+
+    public TraitFieldIR(string fieldName, string typeName, bool isToken, StormFieldCardinality cardinality)
+    {
+        FieldName = fieldName;
+        TypeName = typeName;
+        IsToken = isToken;
+        Cardinality = cardinality;
+    }
+}

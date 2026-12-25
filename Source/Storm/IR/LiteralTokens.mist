@@ -1,0 +1,99 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+
+namespace Storm.IR;
+
+// A literal in a rule names the token the lexer produces for its text: the earliest default-mode token whose NFA
+// accepts the whole text. A pattern token also carries the text, so the parser requires the lexeme.
+public sealed class LiteralTokens
+{
+    private readonly List<TokenIR> declared;
+    private readonly Dictionary<string, TokenRefIR?> lexed;
+    private Nfa? lexer;
+
+    public Dictionary<string, TokenIR> Synthetic { get; }
+
+    public LiteralTokens(List<TokenIR> tokens)
+    {
+        declared = tokens.Where(token => !token.IsSynthetic && token.Mode == "default").OrderBy(token => token.DeclarationIndex).ToList();
+        lexed = new Dictionary<string, TokenRefIR?>();
+        lexer = void;
+        Synthetic = new Dictionary<string, TokenIR>();
+    }
+
+    public static TokenRefIR | EmissionError | void Lexed(string literal, List<TokenIR> tokens)
+    {
+        return new LiteralTokens(tokens).Lexed(literal);
+    }
+
+    public TokenRefIR | EmissionError | void Lexed(string literal)
+    {
+        if (lexed.ContainsKey(literal))
+        {
+            return Fresh(lexed[literal]);
+        }
+
+        if (literal.Length == 0 || declared.Count == 0)
+        {
+            return void;
+        }
+
+        if (lexer is void)
+        {
+            var built = new NfaBuilder().BuildCombined(declared);
+            if (built is EmissionError error)
+            {
+                return error;
+            }
+
+            if (built is Nfa nfa)
+            {
+                lexer = nfa;
+            }
+        }
+
+        TokenRefIR? found = void;
+        if (lexer is Nfa automaton)
+        {
+            var accepted = automaton.AcceptingToken(literal);
+            if (accepted >= 0)
+            {
+                var winner = declared.First(token => token.DeclarationIndex == accepted);
+                found = new TokenRefIR(winner, literal);
+                if (Spells(winner.Expression, literal))
+                {
+                    found = new TokenRefIR(winner);
+                }
+            }
+        }
+
+        lexed[literal] = found;
+        return Fresh(found);
+    }
+
+    private static TokenRefIR? Fresh(TokenRefIR? found)
+    {
+        if (found is TokenRefIR reference)
+        {
+            return new TokenRefIR(reference.Token, reference.Text);
+        }
+
+        return void;
+    }
+
+    private static bool Spells(ExpressionIR pattern, string literal)
+    {
+        if (pattern is StringLiteralIR text)
+        {
+            return text.Value == literal;
+        }
+
+        if (pattern is InlineFragmentIR fragment)
+        {
+            return Spells(fragment.Body, literal);
+        }
+
+        return false;
+    }
+}

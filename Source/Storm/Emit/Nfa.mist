@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+
+namespace Storm.Emit;
+
+public sealed class NfaState
+{
+    public int Id { get; }
+    public List<NfaTransition> Transitions { get; }
+    public int AcceptingTokenIndex { get; set; }
+
+    public NfaState(int id)
+    {
+        Id = id;
+        Transitions = new List<NfaTransition>();
+        AcceptingTokenIndex = -1;
+    }
+}
+
+public sealed class NfaTransition
+{
+    public CharRange[] Ranges { get; }
+    public bool IsEpsilon { get; }
+    public NfaState Target { get; }
+
+    public NfaTransition(CharRange[] ranges, NfaState target)
+    {
+        Ranges = ranges;
+        IsEpsilon = false;
+        Target = target;
+    }
+
+    public NfaTransition(NfaState target)
+    {
+        Ranges = [];
+        IsEpsilon = true;
+        Target = target;
+    }
+
+    public bool Matches(char c)
+    {
+        foreach (var range in Ranges)
+        {
+            if (range.Contains(c))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+public sealed class NfaFragment
+{
+    public NfaState Start { get; }
+    public NfaState Accept { get; }
+
+    public NfaFragment(NfaState start, NfaState accept)
+    {
+        Start = start;
+        Accept = accept;
+    }
+}
+
+public sealed class Nfa
+{
+    public NfaState StartState { get; }
+    public List<NfaState> States { get; }
+
+    public Nfa(NfaState startState)
+    {
+        StartState = startState;
+        States = Reachable(startState);
+    }
+
+    private static List<NfaState> Reachable(NfaState start)
+    {
+        var visited = new HashSet<int>();
+        var states = new List<NfaState>();
+        var pending = new Stack<NfaState>();
+        pending.Push(start);
+        while (pending.Count > 0)
+        {
+            var state = pending.Pop();
+            if (visited.Add(state.Id))
+            {
+                states.Add(state);
+                foreach (var transition in state.Transitions)
+                {
+                    if (!visited.Contains(transition.Target.Id))
+                    {
+                        pending.Push(transition.Target);
+                    }
+                }
+            }
+        }
+
+        return states;
+    }
+
+    public static List<NfaState> Closure(List<NfaState> seeds)
+    {
+        var closure = new List<NfaState>();
+        var seen = new HashSet<int>();
+        foreach (var seed in seeds)
+        {
+            if (seen.Add(seed.Id))
+            {
+                closure.Add(seed);
+            }
+        }
+
+        for (var i = 0; i < closure.Count; i = i + 1)
+        {
+            foreach (var transition in closure[i].Transitions)
+            {
+                if (transition.IsEpsilon && seen.Add(transition.Target.Id))
+                {
+                    closure.Add(transition.Target);
+                }
+            }
+        }
+
+        return closure;
+    }
+
+    public static List<NfaState> Move(List<NfaState> states, char c)
+    {
+        var moved = new List<NfaState>();
+        var seen = new HashSet<int>();
+        foreach (var state in states)
+        {
+            foreach (var transition in state.Transitions)
+            {
+                if (transition.Matches(c) && seen.Add(transition.Target.Id))
+                {
+                    moved.Add(transition.Target);
+                }
+            }
+        }
+
+        return moved;
+    }
+
+    // The lexer breaks equal-length ties by declaration order, so the lowest index wins; -1 when none accepts.
+    public static int Winner(List<NfaState> states)
+    {
+        var best = -1;
+        foreach (var state in states)
+        {
+            if (state.AcceptingTokenIndex >= 0 && (best < 0 || state.AcceptingTokenIndex < best))
+            {
+                best = state.AcceptingTokenIndex;
+            }
+        }
+
+        return best;
+    }
+
+    public int AcceptingToken(string text)
+    {
+        var states = Closure(new List<NfaState> { StartState });
+        for (var i = 0; i < text.Length; i = i + 1)
+        {
+            states = Closure(Move(states, text[i]));
+        }
+
+        return Winner(states);
+    }
+}

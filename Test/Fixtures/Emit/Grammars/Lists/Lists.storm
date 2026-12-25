@@ -1,0 +1,20 @@
+grammar Lists;
+token IDENT = [a-z]+;
+token PLUS = "+";
+token MINUS = "-";
+token COMMA = ",";
+token SEMI = ";";
+token LP = "(";
+token RP = ")";
+rule Leaf = IDENT;
+@memo
+rule Multiplicative = left:Leaf (op:(PLUS | MINUS) right:Leaf)*;
+@memo
+rule Additive = left:Multiplicative (op:(PLUS | MINUS) right:Multiplicative)*;
+rule Signs = (op:(PLUS | MINUS))* first:Leaf (SEMI)+;
+rule Names = (names:IDENT COMMA)+ last:IDENT;
+rule Tree = LP (key:IDENT (op:PLUS value:Leaf (COMMA extra:Leaf also:IDENT)*)? (MINUS under:Leaf over:Leaf)+)+ RP;
+rule Maybe = (a:Leaf b:Leaf)? (COMMA c:Leaf)? tail:Leaf? marks:SEMI*;
+rule Mixed = held:(COMMA inner:Leaf other:Leaf)* more:(COMMA Leaf)+ opt:Leaf? opts:(PLUS | MINUS)?;
+rule Repeat = Leaf* Leaf Leaf? Additive+;
+rule Start = LP Start RP as Nested | list:Repeat as Flat | mixed:Mixed as Other;

@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Emit;
+
+public sealed class RegexParserTests
+{
+    [Fact]
+    [Trait("Tier", "1")]
+    public void EveryPatternParsesToTheReferenceTreeOrFailsWithTheReferenceMessage()
+    {
+        var checkedCount = 0;
+        foreach (var line in Fixtures.Lines("patterns.txt"))
+        {
+            var fields = Fixtures.Split(line, ' ');
+            var pattern = EmissionSnapshot.Unescape(TextOps.Slice(fields[0], 1, fields[0].Length));
+            var parsed = RegexParser.Parse(pattern);
+            if (fields[1] == "tree")
+            {
+                Assert.Equal(fields[2], TreeOf(parsed));
+            }
+            else
+            {
+                Assert.Equal("InvalidPattern " + EmissionSnapshot.Unescape(TextOps.Slice(fields[2], 1, fields[2].Length)), TreeOf(parsed));
+            }
+
+            checkedCount = checkedCount + 1;
+        }
+
+        Assert.True(checkedCount > 50);
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("[abc")]
+    [InlineData("(abc")]
+    [InlineData("\\")]
+    [InlineData("a)")]
+    public void AMalformedPatternInATokenIsReportedByEveryStageThatReadsIt(string pattern)
+    {
+        var tokens = new List<TokenIR> { new TokenIR("BAD", new RegexLiteralIR(pattern), false, 0) };
+        var expected = TreeOf(RegexParser.Parse(pattern));
+        var context = new EmissionContext("N", "G", new GrammarIR(tokens, new List<RuleIR>()));
+
+        Assert.StartsWith("InvalidPattern ", expected);
+        Assert.Equal(expected, Failures.Of(new LiteralTokens(tokens).Lexed("x")));
+        Assert.Equal(expected, Failures.Of(LexerEmitter.Emit(context)));
+        Assert.Equal(expected, Failures.Of(StormEmitter.Emit(context)));
+    }
+
+    private static string TreeOf(ExpressionIR | EmissionError parsed)
+    {
+        if (parsed is ExpressionIR expression)
+        {
+            return Tree(expression);
+        }
+
+        return Failures.Of(parsed);
+    }
+
+    private static string Tree(ExpressionIR expression)
+    {
+        var inside = TextOps.Join(",", ExpressionTree.Children(expression).Select(child => Tree(child)));
+        if (expression is StringLiteralIR literal)
+        {
+            return "lit=" + Escape(literal.Value);
+        }
+
+        if (expression is CharClassIR chars)
+        {
+            return "cls=" + Escape(chars.Text) + "{" + TextOps.Join(";", CharRanges.ParseClass(chars.Text).Select(range => Bounds(range))) + "}";
+        }
+
+        var name = expression switch
+        {
+            SequenceIR _ => "seq",
+            AlternationIR _ => "alt",
+            OptionalIR _ => "opt",
+            ZeroOrMoreIR _ => "zom",
+            _ => "oom",
+        };
+        return $"{name}({inside})";
+    }
+
+    private static string Bounds(CharRange range)
+    {
+        int lo = range.Lo;
+        int hi = range.Hi;
+        return $"{lo}-{hi}";
+    }
+
+    private static string Escape(string text)
+    {
+        var escaped = "";
+        foreach (char c in text)
+        {
+            int code = c;
+            if (code > 32 && code < 127 && c != '\\')
+            {
+                escaped = $"{escaped}{c}";
+            }
+            else
+            {
+                escaped = escaped + "\\" + TextOps.Hex(code, 4, false);
+            }
+        }
+
+        return escaped;
+    }
+}

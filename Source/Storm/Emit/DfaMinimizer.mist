@@ -1,0 +1,154 @@
+using System.Collections.Generic;
+
+namespace Storm.Emit;
+
+// Partition refinement. Groups split and are numbered in first-encounter order, so the minimized state ids are stable.
+public static class DfaMinimizer
+{
+    public static Dfa Minimize(Dfa dfa)
+    {
+        if (dfa.States.Count == 0)
+        {
+            return new Dfa(dfa.StartStateId, new List<DfaState>());
+        }
+
+        var byId = new Dictionary<int, DfaState>();
+        foreach (var state in dfa.States)
+        {
+            byId[state.Id] = state;
+        }
+
+        var partitions = Split(dfa.States, state => state.AcceptingTokenIndex);
+        var alphabet = Alphabet(dfa);
+        var changed = true;
+        while (changed)
+        {
+            var refined = Refine(partitions, alphabet);
+            changed = refined.Count > partitions.Count;
+            partitions = refined;
+        }
+
+        return Merge(dfa, partitions);
+    }
+
+    private static List<CharRange> Alphabet(Dfa dfa)
+    {
+        var seen = new HashSet<long>();
+        var alphabet = new List<CharRange>();
+        foreach (var range in dfa.TransitionRanges())
+        {
+            if (seen.Add(range.Key()))
+            {
+                alphabet.Add(range);
+            }
+        }
+
+        return alphabet;
+    }
+
+    private static List<List<DfaState>> Split(List<DfaState> group, func<DfaState, int> classify)
+    {
+        var subgroups = new List<List<DfaState>>();
+        var indexes = new Dictionary<int, int>();
+        foreach (var state in group)
+        {
+            var key = classify(state);
+            if (!indexes.ContainsKey(key))
+            {
+                indexes[key] = subgroups.Count;
+                subgroups.Add(new List<DfaState>());
+            }
+
+            subgroups[indexes[key]].Add(state);
+        }
+
+        return subgroups;
+    }
+
+    private static Dictionary<int, int> PartitionOf(List<List<DfaState>> partitions)
+    {
+        var owners = new Dictionary<int, int>();
+        for (var i = 0; i < partitions.Count; i = i + 1)
+        {
+            foreach (var state in partitions[i])
+            {
+                owners[state.Id] = i;
+            }
+        }
+
+        return owners;
+    }
+
+    private static List<List<DfaState>> Refine(List<List<DfaState>> partitions, List<CharRange> alphabet)
+    {
+        var owners = PartitionOf(partitions);
+        var refined = new List<List<DfaState>>();
+        foreach (var partition in partitions)
+        {
+            var groups = new List<List<DfaState>>();
+            groups.Add(partition);
+            if (partition.Count > 1)
+            {
+                foreach (var range in alphabet)
+                {
+                    groups = SplitAll(groups, range.Lo, owners);
+                }
+            }
+
+            refined.AddRange(groups);
+        }
+
+        return refined;
+    }
+
+    private static List<List<DfaState>> SplitAll(List<List<DfaState>> groups, char symbol, Dictionary<int, int> owners)
+    {
+        var split = new List<List<DfaState>>();
+        foreach (var group in groups)
+        {
+            if (group.Count <= 1)
+            {
+                split.Add(group);
+            }
+            else
+            {
+                split.AddRange(Split(group, state => OwnerOf(state.Next(symbol), owners)));
+            }
+        }
+
+        return split;
+    }
+
+    private static int OwnerOf(int stateId, Dictionary<int, int> owners)
+    {
+        if (owners.ContainsKey(stateId))
+        {
+            return owners[stateId];
+        }
+
+        return -1;
+    }
+
+    private static Dfa Merge(Dfa dfa, List<List<DfaState>> partitions)
+    {
+        var owners = PartitionOf(partitions);
+        var states = new List<DfaState>();
+        for (var i = 0; i < partitions.Count; i = i + 1)
+        {
+            var representative = partitions[i][0];
+            var merged = new DfaState(i, representative.AcceptingTokenIndex);
+            foreach (var transition in representative.Transitions)
+            {
+                var target = OwnerOf(transition.TargetStateId, owners);
+                if (target >= 0)
+                {
+                    merged.Transitions.Add(new DfaTransition(transition.Range, target));
+                }
+            }
+
+            states.Add(merged);
+        }
+
+        return new Dfa(System.Math.Max(0, OwnerOf(dfa.StartStateId, owners)), states);
+    }
+}

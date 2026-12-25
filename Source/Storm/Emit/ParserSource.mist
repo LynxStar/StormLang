@@ -1,0 +1,180 @@
+using System.Collections.Generic;
+
+namespace Storm.Emit;
+
+// The parts of a generated parser that no grammar changes.
+public static class ParserSource
+{
+    public static List<string> State()
+    {
+        return new List<string>
+        {
+            "[ThreadStatic] private static ImmutableArray<Token> _tokens;",
+            "[ThreadStatic] private static ImmutableArray<Token> _allTokens;",
+            "[ThreadStatic] private static int _pos;",
+            "[ThreadStatic] private static int _farthest;",
+            "[ThreadStatic] private static bool _hasError;",
+            "[ThreadStatic] private static DiagnosticBag? _diagnostics;",
+            "[ThreadStatic] private static string? _sourcePath;",
+            "[ThreadStatic] private static int[]? _defaultToAllIndex;",
+        };
+    }
+
+    public static List<string> Positions()
+    {
+        return new List<string>
+        {
+            "public static int FarthestPosition => _farthest;",
+            "public static int LastPosition => _pos;",
+        };
+    }
+
+    public static List<string> Initialize()
+    {
+        return new List<string>
+        {
+            "private static void Init(TokenStream ts, DiagnosticBag diag)",
+            "{",
+            "    _tokens = ts.DefaultChannelTokens;",
+            "    _allTokens = ts.AllTokens;",
+            "    _pos = 0;",
+            "    _farthest = 0;",
+            "    _hasError = false;",
+            "    _diagnostics = diag;",
+            "    _sourcePath = ts.Source.Path;",
+            "",
+            "    // Build default-channel-index → all-tokens-index mapping for O(1) AttachHidden lookups.",
+            "    _defaultToAllIndex = new int[_tokens.Length];",
+            "    var allIdx = 0;",
+            "    for (var defIdx = 0; defIdx < _tokens.Length; defIdx++)",
+            "    {",
+            "        var target = _tokens[defIdx].Span.Start;",
+            "        while (allIdx < _allTokens.Length && (_allTokens[allIdx].Span.Start != target || _allTokens[allIdx].Channel != TokenChannel.Default))",
+            "        {",
+            "            allIdx++;",
+            "        }",
+            "        _defaultToAllIndex[defIdx] = allIdx;",
+            "        allIdx++;",
+            "    }",
+        };
+    }
+
+    public static List<string> Helpers()
+    {
+        return new List<string>
+        {
+            "private static int Peek(int offset = 0)",
+            "{",
+            "    var i = _pos + offset;",
+            "    return i < _tokens.Length ? _tokens[i].Kind : (int)TokenKind.EndOfFile;",
+            "}",
+            "",
+            "private static Token Cur()",
+            "{",
+            "    return _pos < _tokens.Length ? _tokens[_pos] : _tokens[_tokens.Length - 1];",
+            "}",
+            "",
+            "private static Token Eat()",
+            "{",
+            "    var t = Cur();",
+            "    if (_pos < _tokens.Length) _pos++;",
+            "    if (_pos > _farthest) _farthest = _pos;",
+            "    return t;",
+            "}",
+            "",
+            "private static Token? Match(int kind)",
+            "{",
+            "    if (_hasError) return null;",
+            "    return Peek() == kind ? Eat() : (Token?)null;",
+            "}",
+            "",
+            "private static Token Require(int kind)",
+            "{",
+            "    if (_hasError) return Cur();",
+            "    var t = Match(kind);",
+            "    if (t == null)",
+            "    {",
+            "        var cur = Cur();",
+            "        _hasError = true;",
+            "        _diagnostics?.Add($\"Expected token kind {kind} but found '{cur.Lexeme}'\", _sourcePath, cur.Start.Line, cur.Start.Column);",
+            "        return cur;",
+            "    }",
+            "    return t.Value;",
+            "}",
+            "",
+            "private static void Error(string message)",
+            "{",
+            "    if (!_hasError)",
+            "    {",
+            "        _hasError = true;",
+            "        var cur = Cur();",
+            "        _diagnostics?.Add($\"{message}\", _sourcePath, cur.Start.Line, cur.Start.Column);",
+            "    }",
+            "}",
+            "",
+            "private static SourceSpan Span(int startPos)",
+            "{",
+            "    if (startPos >= _tokens.Length) return new SourceSpan(0, 0);",
+            "    var s = _tokens[startPos].Span;",
+            "    var e = _pos > 0 && _pos - 1 < _tokens.Length ? _tokens[_pos - 1].Span : s;",
+            "    return new SourceSpan(s.Start, Math.Max(0, e.End - s.Start));",
+            "}",
+            "",
+            "private static T AttachHidden<T>(T node, int startDefaultIdx, int endDefaultIdx) where T : SyntaxNode",
+            "{",
+            "    if (_allTokens.Length == 0)",
+            "    {",
+            "        return node;",
+            "    }",
+            "",
+            "    // Map default-channel indices to all-tokens indices via pre-built lookup array",
+            "    var allStart = startDefaultIdx < _defaultToAllIndex!.Length ? _defaultToAllIndex[startDefaultIdx] : _allTokens.Length;",
+            "    var allEnd = endDefaultIdx > 0 && endDefaultIdx - 1 < _defaultToAllIndex.Length ? _defaultToAllIndex[endDefaultIdx - 1] : _allTokens.Length - 1;",
+            "",
+            "    // Leading: hidden tokens before the first default-channel token",
+            "    if (allStart > 0)",
+            "    {",
+            "        var leading = ImmutableArray.CreateBuilder<Token>();",
+            "        for (var i = allStart - 1; i >= 0; i--)",
+            "        {",
+            "            if (_allTokens[i].Channel == TokenChannel.Hidden)",
+            "            {",
+            "                leading.Insert(0, _allTokens[i]);",
+            "            }",
+            "            else",
+            "            {",
+            "                break;",
+            "            }",
+            "        }",
+            "        if (leading.Count > 0)",
+            "        {",
+            "            node.LeadingHiddenTokens = leading.ToImmutable();",
+            "        }",
+            "    }",
+            "",
+            "    // Trailing: hidden tokens after the last default-channel token",
+            "    if (allEnd + 1 < _allTokens.Length)",
+            "    {",
+            "        var trailing = ImmutableArray.CreateBuilder<Token>();",
+            "        for (var i = allEnd + 1; i < _allTokens.Length; i++)",
+            "        {",
+            "            if (_allTokens[i].Channel == TokenChannel.Hidden)",
+            "            {",
+            "                trailing.Add(_allTokens[i]);",
+            "            }",
+            "            else",
+            "            {",
+            "                break;",
+            "            }",
+            "        }",
+            "        if (trailing.Count > 0)",
+            "        {",
+            "            node.TrailingHiddenTokens = trailing.ToImmutable();",
+            "        }",
+            "    }",
+            "",
+            "    return node;",
+            "}",
+        };
+    }
+}

@@ -1,0 +1,124 @@
+using System.Collections.Generic;
+using System.Text;
+
+namespace Storm.Emit;
+
+public sealed class EquivalenceClasses
+{
+    public static readonly int CodeUnits = 65536;
+
+    public List<int> CharToClass { get; }
+    public int ClassCount { get; }
+
+    public EquivalenceClasses(List<int> charToClass, int classCount)
+    {
+        CharToClass = charToClass;
+        ClassCount = classCount;
+    }
+}
+
+public static class EquivalenceClassComputer
+{
+    public static EquivalenceClasses Compute(Dfa dfa)
+    {
+        var intervals = CharRanges.Partition(dfa.TransitionRanges());
+        if (intervals.Count == 0)
+        {
+            return new EquivalenceClasses(Uniform(0), 1);
+        }
+
+        var classes = new Dictionary<string, int>();
+        var intervalClasses = new List<int>();
+        foreach (var interval in intervals)
+        {
+            intervalClasses.Add(ClassOf(Signature(dfa, interval.Lo), classes));
+        }
+
+        var uncovered = ClassOf(DeadSignature(dfa), classes);
+        var charToClass = Uniform(uncovered);
+        for (var i = 0; i < intervals.Count; i = i + 1)
+        {
+            int hi = intervals[i].Hi;
+            for (int c = intervals[i].Lo; c <= hi; c = c + 1)
+            {
+                charToClass[c] = intervalClasses[i];
+            }
+        }
+
+        return new EquivalenceClasses(charToClass, classes.Count);
+    }
+
+    // One mapping serves every mode: two characters share a class only where they share one in each mode.
+    public static EquivalenceClasses Unify(List<Dfa> dfas)
+    {
+        var perMode = new List<EquivalenceClasses>();
+        foreach (var dfa in dfas)
+        {
+            perMode.Add(Compute(dfa));
+        }
+
+        if (perMode.Count == 1)
+        {
+            return perMode[0];
+        }
+
+        var charToClass = new List<int>(EquivalenceClasses.CodeUnits);
+        var classes = new Dictionary<string, int>();
+        var signature = new StringBuilder();
+        for (var c = 0; c < EquivalenceClasses.CodeUnits; c = c + 1)
+        {
+            signature.Clear();
+            foreach (var mode in perMode)
+            {
+                signature.Append(mode.CharToClass[c]).Append(',');
+            }
+
+            charToClass.Add(ClassOf(signature.ToString() ?? "", classes));
+        }
+
+        return new EquivalenceClasses(charToClass, classes.Count);
+    }
+
+    private static List<int> Uniform(int classIndex)
+    {
+        var charToClass = new List<int>(EquivalenceClasses.CodeUnits);
+        for (var c = 0; c < EquivalenceClasses.CodeUnits; c = c + 1)
+        {
+            charToClass.Add(classIndex);
+        }
+
+        return charToClass;
+    }
+
+    private static int ClassOf(string signature, Dictionary<string, int> classes)
+    {
+        if (!classes.ContainsKey(signature))
+        {
+            classes[signature] = classes.Count;
+        }
+
+        return classes[signature];
+    }
+
+    private static string Signature(Dfa dfa, char representative)
+    {
+        var signature = new StringBuilder();
+        foreach (var state in dfa.States)
+        {
+            signature.Append(state.Next(representative)).Append(',');
+        }
+
+        return signature.ToString() ?? "";
+    }
+
+    private static string DeadSignature(Dfa dfa)
+    {
+        var signature = new StringBuilder();
+        foreach (var state in dfa.States)
+        {
+            signature.Append(-1).Append(',');
+        }
+
+        return signature.ToString() ?? "";
+    }
+}

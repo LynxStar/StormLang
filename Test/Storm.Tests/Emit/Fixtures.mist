@@ -1,0 +1,43 @@
+using System.Collections.Generic;
+using System.IO;
+using Storm.Emit;
+
+namespace Storm.Tests.Emit;
+
+public static class Fixtures
+{
+    public static List<string> Lines(string file)
+    {
+        return new List<string>(File.ReadAllLines("../../../../../Fixtures/Emit/" + file));
+    }
+
+    public static List<string> Split(string text, char separator)
+    {
+        var parts = new List<string>();
+        var start = 0;
+        for (var i = 0; i < text.Length; i = i + 1)
+        {
+            if (text[i] == separator)
+            {
+                parts.Add(TextOps.Slice(text, start, i));
+                start = i + 1;
+            }
+        }
+
+        parts.Add(TextOps.Slice(text, start, text.Length));
+        return parts;
+    }
+}
+
+public static class Failures
+{
+    public static string Of(unknown outcome)
+    {
+        if (outcome is EmissionError error)
+        {
+            return $"{error.Kind} {error.Message}";
+        }
+
+        return "no failure";
+    }
+}

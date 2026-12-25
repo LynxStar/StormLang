@@ -1,0 +1,196 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Analyze;
+using Storm.Emit;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Emit;
+
+public sealed class ParserEmissionTests
+{
+    private static RuleIR Rule(string name, RuleAlternativeIR alternative)
+    {
+        return new RuleIR(name, new List<RuleAlternativeIR> { alternative });
+    }
+
+    private static RuleAlternativeIR Labelled(List<string> labels, List<ExpressionIR> elements)
+    {
+        var fields = new List<FieldLabelIR>();
+        for (var i = 0; i < labels.Count; i = i + 1)
+        {
+            fields.Add(new FieldLabelIR(labels[i], elements[i]));
+        }
+
+        return new RuleAlternativeIR(void, fields, new SequenceIR(elements));
+    }
+
+    private static RuleIR Hosting(InlineBlockIR block)
+    {
+        return Rule("Pick", new RuleAlternativeIR(void, new List<FieldLabelIR>(), block));
+    }
+
+    private static string Parser(List<RuleIR> rules)
+    {
+        var emitted = ParserEmitter.Emit(new EmissionContext("N", "G", new GrammarIR(new List<TokenIR>(), rules)));
+        if (emitted is string text)
+        {
+            return text;
+        }
+
+        return Failures.Of(emitted);
+    }
+
+    private static ExpressionIR Modified(ExpressionIR inner, bool isRepeated)
+    {
+        if (isRepeated)
+        {
+            return new ZeroOrMoreIR(inner);
+        }
+
+        return new OptionalIR(inner);
+    }
+
+    [Theory]
+    [Trait("Tier", "2")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StructuralPrefixModifiersFillTheArmsRelabelledCapture(bool isRepeated)
+    {
+        var elem = Shape.Rule("Elem");
+        var semi = Shape.Token("SEMI");
+        var parsed = Modified(new RuleRefIR(elem), isRepeated);
+        var tail = new RuleRefIR(elem);
+        var prefix = Rule("Prefix", Labelled(new List<string> { "a" }, new List<ExpressionIR> { Modified(new RuleRefIR(elem), isRepeated), new TokenRefIR(semi) }));
+        var target = Rule("Relabel", new RuleAlternativeIR(void, new List<FieldLabelIR>(), new StringLiteralIR("")));
+        var captured = Modified(new RuleRefIR(elem), isRepeated);
+        var targetTail = new RuleRefIR(elem);
+        target.Alternatives[0] = new RuleAlternativeIR(void, new List<FieldLabelIR> { new FieldLabelIR("b", captured), new FieldLabelIR("tail", targetTail) },
+            new SequenceIR(new List<ExpressionIR> { captured, new TokenRefIR(semi), targetTail }));
+        var arm = new InlineArmIR("RelabelArm", "relabel", target, tail, new List<FieldLabelIR> { new FieldLabelIR("tail", tail) });
+        var block = new InlineBlockIR(prefix, new List<ExpressionIR> { parsed, new TokenRefIR(semi) }, new List<FieldLabelIR> { new FieldLabelIR("a", parsed) }, new List<InlineArmIR> { arm });
+
+        var parser = Parser(new List<RuleIR> { elem, prefix, target, Hosting(block) });
+
+        Assert.Contains("_inner.B =", parser);
+        Assert.Contains("_inner.Tail =", parser);
+        Assert.DoesNotContain("_inner.A =", parser);
+        Assert.DoesNotContain("_prefixNode", parser);
+    }
+
+    [Fact]
+    [Trait("Tier", "2")]
+    public void ANominalPrefixsGroupStaysOwnedByTheCapturedPrefix()
+    {
+        var elem = Shape.Rule("Elem");
+        var parsed = Shape.Alternative("(a:Elem b:Elem)? SEMI");
+        var prefix = Rule("Prefix", Shape.Alternative("(a:Elem b:Elem)? SEMI"));
+        var target = Rule("Direct", Labelled(new List<string> { "head", "tail" }, new List<ExpressionIR> { new RuleRefIR(prefix), new RuleRefIR(elem) }));
+        var tail = new RuleRefIR(elem);
+        var arm = new InlineArmIR("DirectArm", "direct", target, tail, new List<FieldLabelIR> { new FieldLabelIR("tail", tail) });
+        var block = new InlineBlockIR(prefix, ExpressionTree.SequenceElements(parsed.Expression), parsed.FieldLabels, new List<InlineArmIR> { arm });
+
+        var parser = Parser(new List<RuleIR> { elem, prefix, target, Hosting(block) });
+
+        Assert.Contains("_group0 = new PrefixNodeGroup0 { A =", parser);
+        Assert.Contains("_prefixNode.Group0 =", parser);
+        Assert.Contains("_inner.Head = _prefixNode;", parser);
+        Assert.DoesNotContain("_inner.Group0 =", parser);
+    }
+
+    [Fact]
+    [Trait("Tier", "2")]
+    public void ANestedBlockParsesOnlyWhatItsPrefixAdds()
+    {
+        var a = Shape.Token("LT");
+        var b = Shape.Token("COMMA");
+        var c = Shape.Token("GT");
+        var outer = Rule("Outer", Labelled(new List<string> { "a" }, new List<ExpressionIR> { new TokenRefIR(a) }));
+        var inner = Rule("Inner", Labelled(new List<string> { "a", "b" }, new List<ExpressionIR> { new RuleRefIR(outer), new TokenRefIR(b) }));
+        var leaf = Rule("Leaf", Labelled(new List<string> { "b", "c" }, new List<ExpressionIR> { new RuleRefIR(inner), new TokenRefIR(c) }));
+        var tail = new TokenRefIR(c);
+        var leafArm = new InlineArmIR("LeafArm", "leaf", leaf, tail, new List<FieldLabelIR> { new FieldLabelIR("c", tail) });
+        var none = new List<FieldLabelIR>();
+        var nested = new InlineBlockIR(inner, new List<ExpressionIR> { new RuleRefIR(outer), new TokenRefIR(b) }, none, new List<InlineArmIR> { leafArm });
+        var block = new InlineBlockIR(outer, new List<ExpressionIR> { new TokenRefIR(a) }, none, new List<InlineArmIR> { new InlineArmIR("NestedArm", "inner", inner, nested, none) });
+
+        var parser = Parser(new List<RuleIR> { Hosting(block) });
+
+        Assert.Equal(1, Fixtures.Split(parser, '\n').Count(line => line.Contains("Match((int)TokenKind.LT)")));
+        Assert.Contains("_prefixNode1.A = _prefixNode;", parser);
+        Assert.Contains("_inner1.B = _prefixNode1;", parser);
+        Assert.Contains("new LeafArmPickNode()", parser);
+    }
+
+    [Fact]
+    [Trait("Tier", "2")]
+    public void AMemoizedRuleCachesAFailureAtItsEntryPosition()
+    {
+        var grammar = new GrammarIR(new List<TokenIR>(), new List<RuleIR> { Shape.Rule("Elem"), Shape.Rule("Args") });
+        var plan = new MemoizationPlan(new List<string> { "Args" });
+        var emitted = ParserEmitter.Emit(new EmissionContext("N", "G", grammar, plan, new List<TraitIR>(), new Dictionary<string, List<TraitIR>>(), false));
+        var parser = "";
+        if (emitted is string text)
+        {
+            parser = text;
+        }
+
+        Assert.Contains("_memo[_key] = (_result, _result == null ? _entryPos : _pos);", parser);
+        Assert.Contains("_ParseArgs_Body()", parser);
+        Assert.DoesNotContain("_ParseElem_Body()", parser);
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void AnElementNoParserCanMatchIsReportedInsteadOfText()
+    {
+        var alternative = new RuleAlternativeIR(void, new List<FieldLabelIR>(), new RegexLiteralIR("a"));
+
+        Assert.Equal("InvalidStructure Lowering refuses a RegexLiteralIR in a rule body", Parser(new List<RuleIR> { Rule("R", alternative) }));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void APredicateThatIsNeitherATokenTestNorARuleIsReported()
+    {
+        var predicate = new PredicateIR(new OptionalIR(new TokenRefIR(Shape.Token("LT"))), false);
+        var alternative = new RuleAlternativeIR(void, new List<FieldLabelIR>(), predicate);
+
+        Assert.Equal("InvalidStructure Lowering refuses a predicate on a OptionalIR that is no token test", Parser(new List<RuleIR> { Rule("R", alternative) }));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void AnInlinePrefixUnlikeItsRuleIsReported()
+    {
+        var prefix = Rule("Prefix", Shape.Alternative("LT GT"));
+        var block = new InlineBlockIR(prefix, new List<ExpressionIR> { new TokenRefIR(Shape.Token("LT")) }, new List<FieldLabelIR>(), new List<InlineArmIR>());
+
+        Assert.Equal("InvalidStructure An admitted inline prefix must preserve its expression structure.", Parser(new List<RuleIR> { Hosting(block) }));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void ATokenThatNamesARuleIsReportedByTheLexer()
+    {
+        var tokens = new List<TokenIR> { new TokenIR("T", new RuleRefIR(Shape.Rule("Elem")), false, 0) };
+        var emitted = LexerEmitter.Emit(new EmissionContext("N", "G", new GrammarIR(tokens, new List<RuleIR>())));
+
+        Assert.Equal("UnsupportedExpression Unsupported ExpressionIR type: RuleRefIR", Failures.Of(emitted));
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("0061 0022 005c", "a\\\"\\\\")]
+    [InlineData("0000 0007 0008 000c 000a 000d 0009 000b", "\\0\\a\\b\\f\\n\\r\\t\\v")]
+    [InlineData("001b 0085 2028 2029 0378", "\\u001b\\u0085\\u2028\\u2029\\u0378")]
+    [InlineData("d800", "\\ud800")]
+    [InlineData("dc00 d800", "\\udc00\\ud800")]
+    [InlineData("db40 dc00", "\\U000e0000")]
+    public void ALexemeIsQuotedAsTheReferenceQuotesIt(string units, string expected)
+    {
+        var text = EmissionSnapshot.Unescape(TextOps.Join("", Fixtures.Split(units, ' ').Select(unit => "\\" + unit)));
+
+        Assert.Equal("\"" + expected + "\"", CSharpText.Quote(text));
+    }
+}

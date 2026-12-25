@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public enum CaptureKind
+{
+    Token,
+    Node,
+    Group,
+}
+
+public enum CaptureCount
+{
+    One,
+    Optional,
+    Many,
+}
+
+// What a property, struct field or parser local holds, before any target language spells it.
+public sealed class CaptureType
+{
+    public CaptureKind Kind { get; }
+    public string Element { get; }
+    public CaptureCount Count { get; }
+
+    public CaptureType(CaptureKind kind, string element, CaptureCount count)
+    {
+        Kind = kind;
+        Element = element;
+        Count = count;
+    }
+
+    public bool IsToken => Kind == CaptureKind.Token;
+
+    public bool IsNode => Kind == CaptureKind.Node;
+
+    public bool IsList => Count == CaptureCount.Many;
+
+    public bool IsOptional => Count == CaptureCount.Optional;
+
+    public static CaptureType Token(CaptureCount count)
+    {
+        return new CaptureType(CaptureKind.Token, "Token", count);
+    }
+
+    public static CaptureType Node(RuleIR rule, CaptureCount count)
+    {
+        return new CaptureType(CaptureKind.Node, Names.NodeOf(rule), count);
+    }
+
+    public static CaptureType Group(string name, CaptureCount count)
+    {
+        return new CaptureType(CaptureKind.Group, name, count);
+    }
+
+    public CaptureType Counted(CaptureCount count)
+    {
+        return new CaptureType(Kind, Element, count);
+    }
+
+    public CaptureType Renamed(string element)
+    {
+        return new CaptureType(Kind, element, Count);
+    }
+
+    public bool Same(CaptureType other)
+    {
+        return Kind == other.Kind && Count == other.Count && Element == other.Element;
+    }
+
+    public string Key()
+    {
+        return $"{Kind} {Count} {Element}";
+    }
+
+    public static CaptureCount CountOf(ExpressionIR wrapper)
+    {
+        return wrapper switch
+        {
+            OptionalIR _ => CaptureCount.Optional,
+            ZeroOrMoreIR _ => CaptureCount.Many,
+            OneOrMoreIR _ => CaptureCount.Many,
+            _ => CaptureCount.One,
+        };
+    }
+
+    public static CaptureType Of(ExpressionIR labelled)
+    {
+        var count = CountOf(labelled);
+        var elements = ExpressionTree.SequenceElements(ExpressionTree.Inner(labelled) ?? labelled);
+        if (count == CaptureCount.One && labelled is SequenceIR)
+        {
+            return Token(count);
+        }
+
+        if (ExpressionTree.FirstRuleRef(elements) is RuleRefIR reference)
+        {
+            return Node(reference.Rule, count);
+        }
+
+        return Token(count);
+    }
+}

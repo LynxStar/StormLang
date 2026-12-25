@@ -1,0 +1,180 @@
+using System.Collections.Generic;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public static class ExpressionTree
+{
+    public static bool Same(ExpressionIR? left, ExpressionIR? right)
+    {
+        if (left is ExpressionIR a && right is ExpressionIR b)
+        {
+            return System.Object.ReferenceEquals(a, b);
+        }
+
+        return left is void && right is void;
+    }
+
+    public static ExpressionIR? Inner(ExpressionIR expression)
+    {
+        return expression switch
+        {
+            OptionalIR optional => optional.Inner,
+            ZeroOrMoreIR zeroOrMore => zeroOrMore.Inner,
+            OneOrMoreIR oneOrMore => oneOrMore.Inner,
+            _ => void,
+        };
+    }
+
+    // What a match can capture from: a predicate consumes nothing, so its operand is no child here.
+    public static List<ExpressionIR> Children(ExpressionIR expression)
+    {
+        if (expression is AlternationIR alternation)
+        {
+            return alternation.Alternatives;
+        }
+
+        return ConjoinedChildren(expression);
+    }
+
+    public static List<ExpressionIR> ChildrenAndPredicates(ExpressionIR expression)
+    {
+        if (expression is PredicateIR predicate)
+        {
+            return new List<ExpressionIR> { predicate.Inner };
+        }
+
+        return Children(expression);
+    }
+
+    public static List<ExpressionIR> ConjoinedChildren(ExpressionIR expression)
+    {
+        if (expression is SequenceIR sequence)
+        {
+            return sequence.Elements;
+        }
+
+        if (Inner(expression) is ExpressionIR inner)
+        {
+            return new List<ExpressionIR> { inner };
+        }
+
+        return new List<ExpressionIR>();
+    }
+
+    public static HashSet<ExpressionIR> Reachable(List<ExpressionIR> roots, func<ExpressionIR, List<ExpressionIR>> children)
+    {
+        var reached = new HashSet<ExpressionIR>();
+        var pending = new Stack<ExpressionIR>(roots);
+        while (pending.Count > 0)
+        {
+            var expression = pending.Pop();
+            if (reached.Add(expression))
+            {
+                foreach (var child in children(expression))
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+
+        return reached;
+    }
+
+    public static HashSet<ExpressionIR> Inside(ExpressionIR root, func<ExpressionIR, bool> opens)
+    {
+        var inside = new HashSet<ExpressionIR>();
+        CollectInside(root, opens, false, inside);
+        return inside;
+    }
+
+    private static void CollectInside(ExpressionIR expression, func<ExpressionIR, bool> opens, bool within, HashSet<ExpressionIR> inside)
+    {
+        if (within)
+        {
+            inside.Add(expression);
+        }
+
+        var nested = within || opens(expression);
+        foreach (var child in Children(expression))
+        {
+            CollectInside(child, opens, nested, inside);
+        }
+    }
+
+    public static List<ExpressionIR> SequenceElements(ExpressionIR expression)
+    {
+        if (expression is SequenceIR sequence)
+        {
+            return sequence.Elements;
+        }
+
+        return new List<ExpressionIR> { expression };
+    }
+
+    public static RuleRefIR? FirstRuleRef(List<ExpressionIR> elements)
+    {
+        foreach (var element in elements)
+        {
+            if (element is RuleRefIR reference)
+            {
+                return reference;
+            }
+        }
+
+        return void;
+    }
+
+    public static TokenRefIR? LastTokenRef(List<ExpressionIR> elements)
+    {
+        TokenRefIR? last = void;
+        foreach (var element in elements)
+        {
+            if (element is TokenRefIR reference)
+            {
+                last = reference;
+            }
+        }
+
+        return last;
+    }
+
+    public static FieldLabelIR? LabelOf(ExpressionIR expression, List<FieldLabelIR> labels)
+    {
+        foreach (var label in labels)
+        {
+            if (Same(label.Expression, expression))
+            {
+                return label;
+            }
+        }
+
+        return void;
+    }
+
+    public static bool IsLabelled(ExpressionIR expression, List<FieldLabelIR> labels)
+    {
+        return LabelOf(expression, labels) is FieldLabelIR;
+    }
+
+    public static string NameOf(ExpressionIR expression)
+    {
+        return expression switch
+        {
+            SequenceIR _ => "SequenceIR",
+            AlternationIR _ => "AlternationIR",
+            OptionalIR _ => "OptionalIR",
+            ZeroOrMoreIR _ => "ZeroOrMoreIR",
+            OneOrMoreIR _ => "OneOrMoreIR",
+            PredicateIR _ => "PredicateIR",
+            StringLiteralIR _ => "StringLiteralIR",
+            CharClassIR _ => "CharClassIR",
+            TokenRefIR _ => "TokenRefIR",
+            RuleRefIR _ => "RuleRefIR",
+            InlineFragmentIR _ => "InlineFragmentIR",
+            RegexLiteralIR _ => "RegexLiteralIR",
+            InlineBlockIR _ => "InlineBlockIR",
+            _ => "ExpressionIR",
+        };
+    }
+}

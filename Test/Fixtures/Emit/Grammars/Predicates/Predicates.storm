@@ -1,0 +1,15 @@
+grammar Predicates;
+token IDENT = [a-z]+;
+token LT = "<";
+token GT = ">";
+token SEMI = ";";
+token COMMA = ",";
+token LP = "(";
+hidden token WS = [ ]+;
+rule Args = LT IDENT GT;
+rule Item = name:IDENT args:Args &(SEMI | COMMA) as Stated | name:IDENT !LP as Plain | name:IDENT as Called;
+rule Ahead = name:IDENT &Args rest:Args;
+rule Without = name:IDENT !Args;
+rule Pair = &(IDENT (LT | GT)) name:IDENT op:(LT | GT);
+rule Word = &"if" IDENT;
+rule Start = !"end" Item;

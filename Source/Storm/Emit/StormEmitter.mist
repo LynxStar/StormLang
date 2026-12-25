@@ -1,0 +1,44 @@
+namespace Storm.Emit;
+
+public sealed class EmittedArtifacts
+{
+    public string Runtime { get; }
+    public string Ast { get; }
+    public string Lexer { get; }
+    public string Parser { get; }
+
+    public EmittedArtifacts(string runtime, string ast, string lexer, string parser)
+    {
+        Runtime = runtime;
+        Ast = ast;
+        Lexer = lexer;
+        Parser = parser;
+    }
+}
+
+public static class StormEmitter
+{
+    public static EmittedArtifacts | EmissionError Emit(EmissionContext context)
+    {
+        var runtime = AstEmitter.EmitRuntimeTypes();
+        var ast = AstEmitter.EmitAstNodes(context);
+        var lexer = LexerEmitter.Emit(context);
+        if (lexer is EmissionError unlexable)
+        {
+            return unlexable;
+        }
+
+        var parser = ParserEmitter.Emit(context);
+        if (parser is EmissionError unparsable)
+        {
+            return unparsable;
+        }
+
+        if (lexer is string lexerText && parser is string parserText)
+        {
+            return new EmittedArtifacts(runtime, ast, lexerText, parserText);
+        }
+
+        return new EmissionError(EmissionErrorKind.InvalidStructure, "An emitter returned neither text nor an error.");
+    }
+}

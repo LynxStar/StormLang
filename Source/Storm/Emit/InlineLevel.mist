@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class InlineArmPlan
+{
+    public InlineArmIR Arm { get; }
+    public InlineProjection? Projection { get; }
+    public InlineLevel? Nested { get; }
+
+    public InlineArmPlan(InlineArmIR arm, InlineProjection? projection, InlineLevel? nested)
+    {
+        Arm = arm;
+        Projection = projection;
+        Nested = nested;
+    }
+}
+
+// One inline block: the prefix it parses itself, what it takes from the block around it, and the nodes built from both.
+public sealed class InlineLevel
+{
+    private readonly Dictionary<ExpressionIR, ExpressionIR> resolved;
+    private readonly HashSet<ExpressionIR> ownSources;
+    private readonly InlineProjection prefix;
+    private readonly List<NodeSlot> captures;
+
+    public InlineBlockIR Block { get; }
+    public InlineLevel? Parent { get; }
+    public int Depth { get; }
+    public RuleRefIR? Inherited { get; }
+    public List<ExpressionIR> Own { get; }
+    public List<InlineArmPlan> Arms { get; }
+    public ParserFrame Frame { get; private set; }
+
+    public InlineLevel(InlineBlockIR block, InlineLevel? parent, EmissionErrors errors)
+    {
+        Block = block;
+        Parent = parent;
+        resolved = new Dictionary<ExpressionIR, ExpressionIR>();
+        captures = new List<NodeSlot>();
+        Frame = new ParserFrame(void);
+
+        var depth = 0;
+        var own = block.PrefixElements;
+        RuleRefIR? inherited = void;
+        if (parent is InlineLevel outer)
+        {
+            depth = outer.Depth + 1;
+            inherited = InlineProjection.ReferenceTo(outer.Block.PrefixRule, block.PrefixElements);
+            var shared = 1;
+            if (inherited is void)
+            {
+                shared = outer.Block.PrefixElements.Count;
+                InlineProjection.Map(block.PrefixElements.Take(shared).ToList(), outer.Block.PrefixElements, resolved, errors);
+                InlineProjection.Resolve(resolved, outer.resolved);
+            }
+
+            own = block.PrefixElements.Skip(shared).ToList();
+        }
+
+        Depth = depth;
+        Inherited = inherited;
+        Own = own;
+        ownSources = ExpressionTree.Reachable(own, child => ExpressionTree.ChildrenAndPredicates(child));
+        prefix = InlineProjection.OfPrefix(block, resolved, errors);
+        Arms = new List<InlineArmPlan>();
+        foreach (var arm in block.Arms)
+        {
+            if (arm.TailExpression is InlineBlockIR nested)
+            {
+                Arms.Add(new InlineArmPlan(arm, void, new InlineLevel(nested, this, errors)));
+            }
+            else
+            {
+                Arms.Add(new InlineArmPlan(arm, InlineProjection.OfArm(block, arm, resolved, errors), void));
+            }
+        }
+    }
+
+    public InlineProjection Prefix => prefix;
+
+    public string Name(string variable)
+    {
+        if (Depth == 0)
+        {
+            return variable;
+        }
+
+        return $"{variable}{Depth}";
+    }
+
+    public List<string> Locals()
+    {
+        var locals = new List<string>();
+        if (Parent is InlineLevel outer)
+        {
+            locals.AddRange(outer.Locals());
+        }
+
+        locals.AddRange(Frame.Locals());
+        return locals;
+    }
+
+    public void Declare(ElementWriter elements)
+    {
+        var taken = new List<string>();
+        if (Parent is InlineLevel outer)
+        {
+            taken = outer.Locals();
+        }
+
+        var merged = new ParserFrame(void);
+        var groupCount = 0;
+        captures.Clear();
+        foreach (var consumer in Consumers())
+        {
+            var slots = consumer.Slots.Where(slot => ownSources.Contains(slot.Source)).ToList();
+            var frame = elements.DeclareNode(slots, consumer.Alternative, consumer.NodeName, taken);
+            taken.AddRange(frame.Locals());
+            captures.AddRange(slots);
+            merged.Slots.AddRange(frame.Slots);
+            foreach (var source in ownSources)
+            {
+                foreach (var feed in frame.FeedsOf(source))
+                {
+                    merged.Feed(source, feed.Slot, feed.Appends);
+                }
+            }
+
+            foreach (var group in frame.Groups)
+            {
+                if (group.Key is SequenceIR sequence && ownSources.Contains(sequence))
+                {
+                    foreach (var plan in group.Value)
+                    {
+                        merged.AddGroup(sequence, new GroupPlan(plan.StructName, plan.StructName, $"{GroupPrefix()}{groupCount}", sequence, plan.Labels));
+                        groupCount = groupCount + 1;
+                    }
+                }
+            }
+        }
+
+        Frame = merged;
+    }
+
+    private string GroupPrefix()
+    {
+        if (Depth == 0)
+        {
+            return "_inlineGroup";
+        }
+
+        return Name("_inlineGroup") + "_";
+    }
+
+    private List<InlineProjection> Consumers()
+    {
+        var consumers = new List<InlineProjection> { prefix };
+        foreach (var arm in Arms)
+        {
+            if (arm.Projection is InlineProjection projection)
+            {
+                consumers.Add(projection);
+            }
+        }
+
+        foreach (var arm in Arms)
+        {
+            if (arm.Nested is InlineLevel nested)
+            {
+                consumers.AddRange(nested.Consumers());
+            }
+        }
+
+        return consumers;
+    }
+
+    public string? LocalOf(NodeSlot slot)
+    {
+        for (var i = 0; i < captures.Count; i = i + 1)
+        {
+            if (ExpressionTree.Same(captures[i].Source, slot.Source) && captures[i].Type.Same(slot.Type) && captures[i].Appends == slot.Appends)
+            {
+                return Frame.Slots[i].Local;
+            }
+        }
+
+        if (Parent is InlineLevel outer)
+        {
+            return outer.LocalOf(slot);
+        }
+
+        return void;
+    }
+
+    public InlineLevel? Supplier(ExpressionIR source)
+    {
+        if (ExpressionTree.Same(Inherited, source))
+        {
+            return Parent;
+        }
+
+        if (Parent is InlineLevel outer)
+        {
+            return outer.Supplier(source);
+        }
+
+        return void;
+    }
+}

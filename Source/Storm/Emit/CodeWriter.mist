@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+using System.Text;
+
+namespace Storm.Emit;
+
+public sealed class CodeWriter
+{
+    private readonly StringBuilder text;
+    private int depth;
+
+    public CodeWriter()
+    {
+        text = new StringBuilder();
+        depth = 0;
+    }
+
+    public void Indent()
+    {
+        depth = depth + 1;
+    }
+
+    public void Dedent()
+    {
+        if (depth > 0)
+        {
+            depth = depth - 1;
+        }
+    }
+
+    // A line feed on every platform, so a grammar's artifacts are the same bytes wherever they are generated.
+    public void WriteLine(string line)
+    {
+        if (line.Length > 0)
+        {
+            for (var i = 0; i < depth; i = i + 1)
+            {
+                text.Append("    ");
+            }
+
+            text.Append(line);
+        }
+
+        text.Append("\n");
+    }
+
+    public void WriteEmptyLine()
+    {
+        text.Append("\n");
+    }
+
+    public void WriteLines(List<string> lines)
+    {
+        foreach (var line in lines)
+        {
+            WriteLine(line);
+        }
+    }
+
+    public void WriteBlock(string header, func<void> body)
+    {
+        WriteLine(header);
+        WriteLine("{");
+        Indent();
+        body();
+        Dedent();
+        WriteLine("}");
+    }
+
+    public string Text()
+    {
+        return text.ToString() ?? "";
+    }
+}

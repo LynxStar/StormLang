@@ -1,0 +1,206 @@
+using System.Collections.Generic;
+
+namespace Storm.IR;
+
+public class ExpressionIR
+{
+}
+
+public sealed class SequenceIR : ExpressionIR
+{
+    public List<ExpressionIR> Elements { get; }
+
+    public SequenceIR(List<ExpressionIR> elements)
+    {
+        Elements = elements;
+    }
+}
+
+public sealed class AlternationIR : ExpressionIR
+{
+    public List<ExpressionIR> Alternatives { get; }
+
+    public AlternationIR(List<ExpressionIR> alternatives)
+    {
+        Alternatives = alternatives;
+    }
+
+    public bool IsTokenChoice()
+    {
+        foreach (var alternative in Alternatives)
+        {
+            if (!(alternative is TokenRefIR or StringLiteralIR))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
+
+public sealed class OptionalIR : ExpressionIR
+{
+    public ExpressionIR Inner { get; }
+
+    public OptionalIR(ExpressionIR inner)
+    {
+        Inner = inner;
+    }
+}
+
+public sealed class ZeroOrMoreIR : ExpressionIR
+{
+    public ExpressionIR Inner { get; }
+
+    public ZeroOrMoreIR(ExpressionIR inner)
+    {
+        Inner = inner;
+    }
+}
+
+public sealed class OneOrMoreIR : ExpressionIR
+{
+    public ExpressionIR Inner { get; }
+
+    public OneOrMoreIR(ExpressionIR inner)
+    {
+        Inner = inner;
+    }
+}
+
+public sealed class PredicateIR : ExpressionIR
+{
+    public ExpressionIR Inner { get; }
+    public bool IsNegated { get; }
+
+    public PredicateIR(ExpressionIR inner, bool isNegated)
+    {
+        Inner = inner;
+        IsNegated = isNegated;
+    }
+}
+
+public sealed class StringLiteralIR : ExpressionIR
+{
+    public string Value { get; }
+
+    public StringLiteralIR(string value)
+    {
+        Value = value;
+    }
+}
+
+public sealed class CharClassIR : ExpressionIR
+{
+    public string Text { get; }
+
+    public CharClassIR(string text)
+    {
+        Text = text;
+    }
+}
+
+public sealed class TokenRefIR : ExpressionIR
+{
+    public TokenIR Token { get; }
+
+    // The lexeme the reference also requires, when a rule's literal is carried by a pattern token.
+    public string? Text { get; }
+
+    public TokenRefIR(TokenIR token)
+    {
+        Token = token;
+        Text = void;
+    }
+
+    public TokenRefIR(TokenIR token, string? text)
+    {
+        Token = token;
+        Text = text;
+    }
+}
+
+public sealed class RuleRefIR : ExpressionIR
+{
+    public RuleIR Rule { get; }
+
+    public RuleRefIR(RuleIR rule)
+    {
+        Rule = rule;
+    }
+}
+
+public sealed class InlineFragmentIR : ExpressionIR
+{
+    public string FragmentName { get; }
+    public ExpressionIR Body { get; }
+
+    public InlineFragmentIR(string fragmentName, ExpressionIR body)
+    {
+        FragmentName = fragmentName;
+        Body = body;
+    }
+}
+
+public sealed class RegexLiteralIR : ExpressionIR
+{
+    public string Pattern { get; }
+
+    public RegexLiteralIR(string pattern)
+    {
+        Pattern = pattern;
+    }
+}
+
+public sealed class InlineBlockIR : ExpressionIR
+{
+    public RuleIR PrefixRule { get; }
+    public List<ExpressionIR> PrefixElements { get; }
+    public List<FieldLabelIR> PrefixLabels { get; }
+    public List<InlineArmIR> Arms { get; }
+
+    public InlineBlockIR(RuleIR prefixRule, List<ExpressionIR> prefixElements, List<FieldLabelIR> prefixLabels, List<InlineArmIR> arms)
+    {
+        PrefixRule = prefixRule;
+        PrefixElements = prefixElements;
+        PrefixLabels = prefixLabels;
+        Arms = arms;
+    }
+
+    public List<InlineArmIR> LeafArms()
+    {
+        var leaves = new List<InlineArmIR>();
+        foreach (var arm in Arms)
+        {
+            if (arm.TailExpression is InlineBlockIR nested)
+            {
+                leaves.AddRange(nested.LeafArms());
+            }
+            else
+            {
+                leaves.Add(arm);
+            }
+        }
+
+        return leaves;
+    }
+}
+
+public sealed class InlineArmIR
+{
+    public string AlternativeName { get; }
+    public string? Label { get; }
+    public RuleIR TargetRule { get; }
+    public ExpressionIR TailExpression { get; }
+    public List<FieldLabelIR> TailLabels { get; }
+
+    public InlineArmIR(string alternativeName, string? label, RuleIR targetRule, ExpressionIR tailExpression, List<FieldLabelIR> tailLabels)
+    {
+        AlternativeName = alternativeName;
+        Label = label;
+        TargetRule = targetRule;
+        TailExpression = tailExpression;
+        TailLabels = tailLabels;
+    }
+}

@@ -1,0 +1,106 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+// Lowering creates fresh expressions for a shared prefix and each tail. A projection keeps the target rule's capture
+// names and types, but feeds them from those parsed instances.
+public sealed class InlineProjection
+{
+    public RuleAlternativeIR Alternative { get; }
+    public List<NodeSlot> Slots { get; }
+    public string NodeName { get; }
+    public RuleRefIR? PrefixReference { get; }
+
+    private InlineProjection(RuleIR rule, Dictionary<ExpressionIR, ExpressionIR> map, RuleRefIR? prefixReference)
+    {
+        var alternative = rule.Alternatives[0];
+        NodeName = Names.NodeOf(rule);
+        Alternative = Mapped(alternative, map);
+        Slots = NodePlanner.Slots(rule, alternative, NodeName).Select(slot => new NodeSlot(slot.Name, slot.Type, MappedTo(slot.Source, map), slot.Appends)).ToList();
+        PrefixReference = prefixReference;
+    }
+
+    public static InlineProjection OfArm(InlineBlockIR block, InlineArmIR arm, Dictionary<ExpressionIR, ExpressionIR> resolved, EmissionErrors errors)
+    {
+        var body = ExpressionTree.SequenceElements(arm.TargetRule.Alternatives[0].Expression);
+        var map = new Dictionary<ExpressionIR, ExpressionIR>();
+        var tail = ExpressionTree.SequenceElements(arm.TailExpression);
+        if (ReferenceTo(block.PrefixRule, body) is RuleRefIR nominal)
+        {
+            Map(body.Skip(1).ToList(), tail, map, errors);
+            Resolve(map, resolved);
+            return new InlineProjection(arm.TargetRule, map, nominal);
+        }
+
+        Map(body.Take(block.PrefixElements.Count).ToList(), block.PrefixElements, map, errors);
+        Map(body.Skip(block.PrefixElements.Count).ToList(), tail, map, errors);
+        Resolve(map, resolved);
+        return new InlineProjection(arm.TargetRule, map, void);
+    }
+
+    public static InlineProjection OfPrefix(InlineBlockIR block, Dictionary<ExpressionIR, ExpressionIR> resolved, EmissionErrors errors)
+    {
+        var map = new Dictionary<ExpressionIR, ExpressionIR>();
+        Map(ExpressionTree.SequenceElements(block.PrefixRule.Alternatives[0].Expression), block.PrefixElements, map, errors);
+        Resolve(map, resolved);
+        return new InlineProjection(block.PrefixRule, map, void);
+    }
+
+    public static RuleRefIR? ReferenceTo(RuleIR rule, List<ExpressionIR> elements)
+    {
+        if (elements.Count > 0 && elements[0] is RuleRefIR reference && System.Object.ReferenceEquals(reference.Rule, rule))
+        {
+            return reference;
+        }
+
+        return void;
+    }
+
+    public static void Map(List<ExpressionIR> original, List<ExpressionIR> parsed, Dictionary<ExpressionIR, ExpressionIR> map, EmissionErrors errors)
+    {
+        if (original.Count != parsed.Count)
+        {
+            errors.Report(EmissionErrorKind.InvalidStructure, "An admitted inline prefix must preserve its expression structure.");
+        }
+        else
+        {
+            for (var i = 0; i < original.Count; i = i + 1)
+            {
+                map[original[i]] = parsed[i];
+                Map(ExpressionTree.ChildrenAndPredicates(original[i]), ExpressionTree.ChildrenAndPredicates(parsed[i]), map, errors);
+            }
+        }
+    }
+
+    public static ExpressionIR MappedTo(ExpressionIR expression, Dictionary<ExpressionIR, ExpressionIR> map)
+    {
+        if (map.ContainsKey(expression))
+        {
+            return map[expression];
+        }
+
+        return expression;
+    }
+
+    public static void Resolve(Dictionary<ExpressionIR, ExpressionIR> map, Dictionary<ExpressionIR, ExpressionIR> resolved)
+    {
+        foreach (var original in map.Keys.ToList())
+        {
+            map[original] = MappedTo(map[original], resolved);
+        }
+    }
+
+    private static RuleAlternativeIR Mapped(RuleAlternativeIR alternative, Dictionary<ExpressionIR, ExpressionIR> map)
+    {
+        var expression = MappedTo(alternative.Expression, map);
+        if (alternative.Expression is SequenceIR sequence)
+        {
+            expression = new SequenceIR(sequence.Elements.Select(element => MappedTo(element, map)).ToList());
+        }
+
+        var labels = alternative.FieldLabels.Select(label => new FieldLabelIR(label.Label, MappedTo(label.Expression, map))).ToList();
+        return new RuleAlternativeIR(alternative.AlternativeName, labels, expression);
+    }
+}

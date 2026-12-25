@@ -1,0 +1,12 @@
+grammar Unicode;
+token HIGH = `[＀-￿]+`;
+token SURROGATE = `[퟿-]`;
+token EMOJI = "😀";
+token NUL = `[\0]`;
+token GREEK = `[Ͱ-Ͽ]+`;
+token KELVIN = "K";
+token LINE = `[  ]`;
+token REST = `[^\0-‰℀-￿]`;
+token OTHER = `\W`;
+rule Text = first:GREEK rest:(HIGH | KELVIN | REST)* LINE?;
+rule Mark = "Ω" as Omega | EMOJI NUL as Face | "é" as Accent | " " as Separator;

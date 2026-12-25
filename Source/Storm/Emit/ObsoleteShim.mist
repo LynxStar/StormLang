@@ -1,0 +1,54 @@
+using System.Collections.Generic;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class ObsoleteShim
+{
+    public string GroupProperty { get; }
+    public string Name { get; }
+    public string Field { get; }
+    public CaptureType FieldType { get; }
+    public CaptureCount GroupCount { get; }
+    public bool CollectsRounds { get; }
+
+    public ObsoleteShim(string groupProperty, string name, string member, CaptureType fieldType, CaptureCount groupCount, bool collectsRounds)
+    {
+        GroupProperty = groupProperty;
+        Name = name;
+        Field = member;
+        FieldType = fieldType;
+        GroupCount = groupCount;
+        CollectsRounds = collectsRounds;
+    }
+
+    // The flat properties a group replaced: each label keeps its last value, and a repeated rule its list of nodes.
+    public static List<ObsoleteShim> For(AnonymousGroup group, string groupProperty)
+    {
+        var shims = new List<ObsoleteShim>();
+        var usedFields = new HashSet<string>();
+        var usedNames = new HashSet<string>();
+        foreach (var element in group.Sequence.Elements)
+        {
+            var isNested = AnonymousGroups.Nested(element, group.Labels) is SequenceIR;
+            var member = "";
+            if (!isNested && ExpressionTree.LabelOf(element, group.Labels) is FieldLabelIR label)
+            {
+                member = Names.Unique(Names.PascalCase(label.Label), usedFields);
+                shims.Add(new ObsoleteShim(groupProperty, Names.Unique(member, usedNames), member, CaptureType.Of(element), group.Count, false));
+            }
+            else if (element is RuleRefIR unlabelled)
+            {
+                member = Names.Unique(Names.PascalCase(unlabelled.Rule.Name), usedFields);
+            }
+
+            if (element is RuleRefIR reference && group.Count == CaptureCount.Many)
+            {
+                var name = Names.Unique(Names.PascalCase(reference.Rule.Name) + "s", usedNames);
+                shims.Add(new ObsoleteShim(groupProperty, name, member, CaptureType.Node(reference.Rule, CaptureCount.Many), group.Count, true));
+            }
+        }
+
+        return shims;
+    }
+}

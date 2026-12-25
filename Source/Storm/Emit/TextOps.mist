@@ -1,0 +1,97 @@
+using Standard;
+using System.Globalization;
+using System.Text;
+
+namespace Storm.Emit;
+
+// The text operations the emitters need beyond what Mist's string and char declare; each agrees with its .NET namesake.
+public static class TextOps
+{
+    public static string Join(string separator, IEnumerable<string> parts)
+    {
+        var joined = new StringBuilder();
+        var isFirst = true;
+        foreach (var part in parts)
+        {
+            if (!isFirst)
+            {
+                joined.Append(separator);
+            }
+
+            isFirst = false;
+            joined.Append(part);
+        }
+
+        return joined.ToString() ?? "";
+    }
+
+    public static string JoinNumbers(string separator, IEnumerable<int> parts)
+    {
+        var joined = new StringBuilder();
+        var isFirst = true;
+        foreach (var part in parts)
+        {
+            if (!isFirst)
+            {
+                joined.Append(separator);
+            }
+
+            isFirst = false;
+            joined.Append(part);
+        }
+
+        return joined.ToString() ?? "";
+    }
+
+    public static string Slice(string text, int start, int end)
+    {
+        if (0 <= start && start <= end && end <= text.Length)
+        {
+            return text[start..end];
+        }
+
+        return "";
+    }
+
+    public static bool IsDigit(char c)
+    {
+        return CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.DecimalDigitNumber;
+    }
+
+    public static bool IsLetterOrDigit(char c)
+    {
+        var category = CharUnicodeInfo.GetUnicodeCategory(c);
+        return category == UnicodeCategory.UppercaseLetter || category == UnicodeCategory.LowercaseLetter || category == UnicodeCategory.TitlecaseLetter
+            || category == UnicodeCategory.ModifierLetter || category == UnicodeCategory.OtherLetter || category == UnicodeCategory.DecimalDigitNumber;
+    }
+
+    public static char ToUpper(char c)
+    {
+        return CultureInfo.InvariantCulture.TextInfo.ToUpper(c);
+    }
+
+    public static char ToLower(char c)
+    {
+        return CultureInfo.InvariantCulture.TextInfo.ToLower(c);
+    }
+
+    public static string Hex(int value, int width, bool isUpper)
+    {
+        var digits = "0123456789abcdef";
+        if (isUpper)
+        {
+            digits = "0123456789ABCDEF";
+        }
+
+        var hex = "";
+        var rest = value;
+        while (rest > 0 || hex.Length < width)
+        {
+            var digit = rest % 16;
+            hex = Slice(digits, digit, digit + 1) + hex;
+            rest = rest / 16;
+        }
+
+        return hex;
+    }
+}

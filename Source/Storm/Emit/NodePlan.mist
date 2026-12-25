@@ -1,0 +1,137 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class GroupStructField
+{
+    public string Name { get; }
+    public CaptureType Type { get; }
+    public GroupStruct? Nested { get; }
+
+    public GroupStructField(string name, CaptureType captured, GroupStruct? nested)
+    {
+        Name = name;
+        Type = captured;
+        Nested = nested;
+    }
+}
+
+public sealed class GroupStruct
+{
+    public string Name { get; }
+    public List<GroupStructField> Fields { get; }
+
+    public GroupStruct(string name, SequenceIR sequence, List<FieldLabelIR> labels)
+    {
+        Name = name;
+        Fields = new List<GroupStructField>();
+        foreach (var member in AnonymousGroups.Fields(name, sequence, labels))
+        {
+            GroupStruct? nested = void;
+            if (member.Nested is SequenceIR inner)
+            {
+                nested = new GroupStruct(member.Type.Element, inner, labels);
+            }
+
+            Fields.Add(new GroupStructField(member.Name, member.Type, nested));
+        }
+    }
+
+    public bool HoldsNodes()
+    {
+        foreach (var member in Fields)
+        {
+            if (member.Type.IsNode || (member.Nested is GroupStruct nested && nested.HoldsNodes()))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
+public sealed class NodeCapture
+{
+    public string Name { get; set; }
+    public CaptureType Type { get; }
+
+    // The one expression whose match fills the capture; a label whose choice holds no such expression has none.
+    public ExpressionIR? Source { get; }
+    public bool Appends { get; }
+    public bool IsChild { get; }
+    public GroupStruct? Group { get; }
+    public bool MayBeAbsent { get; set; }
+
+    public NodeCapture(string name, CaptureType captured, ExpressionIR? source, bool appends, bool isChild)
+    {
+        Name = name;
+        Type = captured;
+        Source = source;
+        Appends = appends;
+        IsChild = isChild;
+        Group = void;
+        MayBeAbsent = false;
+    }
+
+    public NodeCapture(string name, GroupStruct structure, AnonymousGroup group)
+    {
+        Name = name;
+        Type = CaptureType.Group(structure.Name, group.Count);
+        Source = group.Sequence;
+        Appends = group.Count == CaptureCount.Many;
+        IsChild = true;
+        Group = structure;
+        MayBeAbsent = false;
+    }
+}
+
+public sealed class NodeSlot
+{
+    public string Name { get; }
+    public CaptureType Type { get; }
+    public ExpressionIR Source { get; }
+    public bool Appends { get; }
+
+    public NodeSlot(string name, CaptureType captured, ExpressionIR source, bool appends)
+    {
+        Name = name;
+        Type = captured;
+        Source = source;
+        Appends = appends;
+    }
+}
+
+public sealed class NodePlan
+{
+    public RuleAlternativeIR Alternative { get; }
+    public List<NodeCapture> Captures { get; }
+    public List<GroupStruct> Groups { get; }
+    public List<ObsoleteShim> Shims { get; }
+
+    public NodePlan(RuleAlternativeIR alternative, List<NodeCapture> captures, List<GroupStruct> groups, List<ObsoleteShim> shims)
+    {
+        Alternative = alternative;
+        Captures = captures;
+        Groups = groups;
+        Shims = shims;
+    }
+}
+
+public sealed class SharedNodePlan
+{
+    public List<NodePlan> Shapes { get; }
+    public List<NodeCapture> Properties { get; }
+    public List<GroupStruct> Groups { get; }
+    public List<ObsoleteShim> Shims { get; }
+
+    public SharedNodePlan(List<NodePlan> shapes, List<NodeCapture> properties, List<GroupStruct> groups, List<ObsoleteShim> shims)
+    {
+        Shapes = shapes;
+        Properties = properties;
+        Groups = groups;
+        Shims = shims;
+    }
+}

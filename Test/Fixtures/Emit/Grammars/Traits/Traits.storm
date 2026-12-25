@@ -1,0 +1,13 @@
+grammar Traits;
+token IDENT = [a-z]+;
+token COMMA = ",";
+token SEMI = ";";
+token STAR = "*";
+trait Named = name:IDENT;
+trait Listed = items:Item*;
+trait Marked = mark:STAR?;
+trait Whole : Named, Marked = tail:Item;
+rule Item = IDENT;
+rule Both : Named, Listed = name:IDENT items:Item* SEMI;
+rule Kind : Named = name:IDENT SEMI as Short | name:IDENT COMMA as Long;
+rule Partial = name:IDENT COMMA as Bare | name:IDENT mark:STAR? tail:Item as Full : Whole;

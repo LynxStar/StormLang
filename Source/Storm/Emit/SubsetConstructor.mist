@@ -1,0 +1,74 @@
+using System.Collections.Generic;
+
+namespace Storm.Emit;
+
+public static class SubsetConstructor
+{
+    public static Dfa Convert(Nfa nfa)
+    {
+        var alphabet = AlphabetPartition(nfa);
+        var states = new List<DfaState>();
+        var subsets = new List<List<NfaState>>();
+        var idByKey = new Dictionary<string, int>();
+
+        Discover(Nfa.Closure(new List<NfaState> { nfa.StartState }), states, subsets, idByKey);
+        for (var id = 0; id < states.Count; id = id + 1)
+        {
+            foreach (var range in alphabet)
+            {
+                var moved = Nfa.Move(subsets[id], range.Lo);
+                if (moved.Count > 0)
+                {
+                    var target = Discover(Nfa.Closure(moved), states, subsets, idByKey);
+                    states[id].Transitions.Add(new DfaTransition(range, target));
+                }
+            }
+        }
+
+        return new Dfa(0, states);
+    }
+
+    public static List<CharRange> AlphabetPartition(Nfa nfa)
+    {
+        var ranges = new List<CharRange>();
+        foreach (var state in nfa.States)
+        {
+            foreach (var transition in state.Transitions)
+            {
+                foreach (var range in transition.Ranges)
+                {
+                    ranges.Add(range);
+                }
+            }
+        }
+
+        return CharRanges.Partition(ranges);
+    }
+
+    private static int Discover(List<NfaState> subset, List<DfaState> states, List<List<NfaState>> subsets, Dictionary<string, int> idByKey)
+    {
+        var key = KeyOf(subset);
+        if (idByKey.ContainsKey(key))
+        {
+            return idByKey[key];
+        }
+
+        var id = states.Count;
+        idByKey[key] = id;
+        subsets.Add(subset);
+        states.Add(new DfaState(id, Nfa.Winner(subset)));
+        return id;
+    }
+
+    private static string KeyOf(List<NfaState> subset)
+    {
+        var ids = new List<int>();
+        foreach (var state in subset)
+        {
+            ids.Add(state.Id);
+        }
+
+        ids.Sort();
+        return TextOps.JoinNumbers(",", ids);
+    }
+}

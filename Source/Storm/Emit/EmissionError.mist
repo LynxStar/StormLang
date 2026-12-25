@@ -1,0 +1,45 @@
+namespace Storm.Emit;
+
+public enum EmissionErrorKind
+{
+    InvalidPattern,
+    UnsupportedExpression,
+    InvalidStructure,
+}
+
+public sealed class EmissionError
+{
+    public EmissionErrorKind Kind { get; }
+    public string Message { get; }
+
+    public EmissionError(EmissionErrorKind kind, string message)
+    {
+        Kind = kind;
+        Message = message;
+    }
+}
+
+// Emission has no throw, so a stage reports here and finishes on harmless values; only the first report is kept, which
+// is the one an exception would have carried, and the entry point returns it instead of the text.
+public sealed class EmissionErrors
+{
+    public EmissionError? First { get; private set; }
+
+    public EmissionErrors()
+    {
+        First = void;
+    }
+
+    public void Report(EmissionErrorKind kind, string message)
+    {
+        Report(new EmissionError(kind, message));
+    }
+
+    public void Report(EmissionError error)
+    {
+        if (First is void)
+        {
+            First = error;
+        }
+    }
+}

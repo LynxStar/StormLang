@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class TokenMatching
+{
+    private readonly GrammarIR grammar;
+
+    public TokenMatching(GrammarIR grammar)
+    {
+        this.grammar = grammar;
+    }
+
+    public static string Kind(string tokenName)
+    {
+        return "TokenKind." + Names.Identifier(tokenName);
+    }
+
+    public TokenIR? Spelling(string literal)
+    {
+        foreach (var token in grammar.Tokens)
+        {
+            if (token.Expression is StringLiteralIR text && text.Value == literal)
+            {
+                return token;
+            }
+        }
+
+        return void;
+    }
+
+    public string? Match(ExpressionIR expression)
+    {
+        if (expression is TokenRefIR reference)
+        {
+            var kind = Kind(reference.Token.Name);
+            if (reference.Text is string text)
+            {
+                return $"(Peek() == (int){kind} && Cur().Lexeme == {CSharpText.Quote(text)} ? Match((int){kind}) : (Token?)null)";
+            }
+
+            return $"Match((int){kind})";
+        }
+
+        if (expression is StringLiteralIR literal && Spelling(literal.Value) is TokenIR token)
+        {
+            return $"Match((int){Kind(token.Name)})";
+        }
+
+        return void;
+    }
+
+    public string MatchAny(AlternationIR choice)
+    {
+        return "(" + TextOps.Join(" ?? ", choice.Alternatives.Select(alternative => Match(alternative) ?? "(Token?)null")) + ")";
+    }
+
+    public List<string> Opening(ExpressionIR tail)
+    {
+        if (tail is SequenceIR sequence && sequence.Elements.Count > 0)
+        {
+            return Opening(sequence.Elements[0]);
+        }
+
+        var names = new List<string>();
+        if (tail is TokenRefIR reference)
+        {
+            names.Add(reference.Token.Name);
+        }
+        else if (tail is StringLiteralIR literal && Spelling(literal.Value) is TokenIR token)
+        {
+            names.Add(token.Name);
+        }
+
+        return names;
+    }
+
+    public string? Lookahead(ExpressionIR expression)
+    {
+        var offset = 0;
+        return Lookahead(expression, ref offset);
+    }
+
+    private string? Lookahead(ExpressionIR expression, ref int offset)
+    {
+        if (expression is TokenRefIR reference)
+        {
+            var test = $"Peek({offset}) == (int){Kind(reference.Token.Name)}";
+            if (reference.Text is string text)
+            {
+                test = $"({test} && _tokens[_pos + {offset}].Lexeme == {CSharpText.Quote(text)})";
+            }
+
+            offset = offset + 1;
+            return test;
+        }
+
+        if (expression is StringLiteralIR literal && Spelling(literal.Value) is TokenIR token)
+        {
+            var test = $"Peek({offset}) == (int){Kind(token.Name)}";
+            offset = offset + 1;
+            return test;
+        }
+
+        if (expression is SequenceIR sequence)
+        {
+            var tests = new List<string>();
+            foreach (var element in sequence.Elements)
+            {
+                if (Lookahead(element, ref offset) is string test)
+                {
+                    tests.Add(test);
+                }
+                else
+                {
+                    return void;
+                }
+            }
+
+            return "(" + TextOps.Join(" && ", tests) + ")";
+        }
+
+        if (expression is AlternationIR alternation)
+        {
+            return LookaheadAny(alternation, ref offset);
+        }
+
+        return void;
+    }
+
+    // Alternatives of unequal width leave what follows them at no one offset, so they need a real parse.
+    private string? LookaheadAny(AlternationIR alternation, ref int offset)
+    {
+        var start = offset;
+        var width = -1;
+        var tests = new List<string>();
+        foreach (var alternative in alternation.Alternatives)
+        {
+            var at = start;
+            if (Lookahead(alternative, ref at) is string test && (width < 0 || at - start == width))
+            {
+                width = at - start;
+                tests.Add(test);
+            }
+            else
+            {
+                return void;
+            }
+        }
+
+        offset = start + width;
+        return "(" + TextOps.Join(" || ", tests) + ")";
+    }
+}

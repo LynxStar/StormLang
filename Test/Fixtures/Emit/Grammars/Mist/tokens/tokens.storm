@@ -1,0 +1,10 @@
+// Import order sets declaration priority, which decides between equal-length matches.
+
+import "keywords";
+import "operators";
+import "literals";
+
+// ─── Identifier ──────────────────────────────────────────────────────────────
+// Declared after all keywords so keywords take priority (R1.11).
+
+token IDENTIFIER = `[a-zA-Z_][a-zA-Z0-9_]*`;

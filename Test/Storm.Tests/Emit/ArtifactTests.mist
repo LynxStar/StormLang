@@ -1,0 +1,50 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Storm.Emit;
+using Xunit;
+
+namespace Storm.Tests.Emit;
+
+public sealed class ArtifactTests
+{
+    [Theory]
+    [Trait("Tier", "3")]
+    [InlineData("Lists")]
+    [InlineData("Literals")]
+    [InlineData("Mist")]
+    [InlineData("Modes")]
+    [InlineData("Predicates")]
+    [InlineData("Shapes")]
+    [InlineData("Small")]
+    [InlineData("Traits")]
+    [InlineData("Unicode")]
+    public void EveryArtifactIsTheReferenceText(string grammar)
+    {
+        var snapshot = EmissionSnapshot.Read(Fixtures.Lines($"Grammars/{grammar}/grammar.ir"));
+        var production = snapshot.Context(false, true);
+        var actual = new List<string>();
+        if (StormEmitter.Emit(production) is EmittedArtifacts emitted)
+        {
+            actual.Add(Fingerprint("runtime", emitted.Runtime));
+            actual.Add(Fingerprint("ast", emitted.Ast));
+            actual.Add(Fingerprint("ast-shims", AstEmitter.EmitAstNodes(snapshot.Context(true, true))));
+            actual.Add(Fingerprint("lexer", emitted.Lexer));
+            actual.Add(Fingerprint("parser", emitted.Parser));
+        }
+
+        if (ParserEmitter.Emit(snapshot.Context(false, false)) is string unmemoized)
+        {
+            actual.Add(Fingerprint("parser-unmemoized", unmemoized));
+        }
+
+        Assert.Equal(TextOps.Join("\n", Fixtures.Lines($"Grammars/{grammar}/artifacts.txt")), TextOps.Join("\n", actual));
+    }
+
+    private static string Fingerprint(string artifact, string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        return $"{artifact} {bytes.Length} {System.Convert.ToHexStringLower(SHA256.HashData(bytes))}";
+    }
+}

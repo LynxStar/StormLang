@@ -1,0 +1,189 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Emit;
+
+public sealed class LexerPlanTests
+{
+    // Runs the planned tables the way the emitted lexer does, writing each token's index and text.
+    private static string Lex(List<TokenIR> tokens, List<string> modes, string input)
+    {
+        var planned = LexerPlan.Build(new GrammarIR(tokens, new List<RuleIR>(), modes));
+        var lexed = new List<string>();
+        if (planned is LexerPlan plan)
+        {
+            var stack = new Stack<int>();
+            stack.Push(0);
+            var position = 0;
+            while (position < input.Length)
+            {
+                var end = position;
+                var kind = Longest(plan, plan.Tables[stack.Peek()], input, position, ref end);
+                if (kind < 0)
+                {
+                    end = position + 1;
+                }
+
+                lexed.Add($"{kind}{TextOps.Slice(input, position, end)}");
+                position = end;
+                if (kind >= 0)
+                {
+                    var action = plan.Tokens[kind].ModeAction;
+                    if (action is PushModeIR push)
+                    {
+                        stack.Push(plan.Modes.FindIndex(mode => mode == push.ModeName));
+                    }
+                    else if (action is PopModeIR && stack.Count > 1)
+                    {
+                        stack.Pop();
+                    }
+                }
+            }
+        }
+
+        return TextOps.Join(" ", lexed);
+    }
+
+    private static int Longest(LexerPlan plan, ModeTable table, string input, int start, ref int end)
+    {
+        var state = table.StartState;
+        var kind = -1;
+        for (var i = start; i < input.Length; i = i + 1)
+        {
+            if (state >= 0)
+            {
+                int code = input[i];
+                state = table.Transitions[state * table.ClassCount + plan.CharToClass[code]];
+                if (state >= 0 && table.Accepting[state] >= 0)
+                {
+                    kind = table.Accepting[state];
+                    end = i + 1;
+                }
+            }
+        }
+
+        return kind;
+    }
+
+    private static TokenIR InMode(string name, string pattern, int index, string mode, ModeActionIR action)
+    {
+        return new TokenIR(name, new RegexLiteralIR(pattern), false, index, false, mode, action, name);
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("if", "0if")]
+    [InlineData("iffy", "1iffy")]
+    [InlineData("12.3", "212 -1. 23")]
+    [InlineData("a==b", "1a 4== 1b")]
+    [InlineData("=!=", "3= -1! 3=")]
+    public void TheLongestMatchWinsAndATieGoesToTheEarlierToken(string input, string expected)
+    {
+        var patterns = new List<string> { "if", "[a-z]+", "\\d+", "=", "==" };
+        var tokens = new List<TokenIR>();
+        foreach (var pattern in patterns)
+        {
+            tokens.Add(new TokenIR($"T{tokens.Count}", new RegexLiteralIR(pattern), false, tokens.Count));
+        }
+
+        Assert.Equal(expected, Lex(tokens, new List<string> { "default" }, input));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void EachModeLexesWithItsOwnTableUntilItIsPopped()
+    {
+        var none = new NoModeActionIR();
+        var tokens = new List<TokenIR>
+        {
+            InMode("WORD", "[a-z]+", 0, "default", none),
+            InMode("OPEN", "\"", 1, "default", new PushModeIR("Text")),
+            InMode("CLOSE", "}", 2, "default", new PopModeIR()),
+            InMode("TEXT", "[^\"{]+", 3, "Text", none),
+            InMode("HOLE", "{", 4, "Text", new PushModeIR("default")),
+            InMode("END", "\"", 5, "Text", new PopModeIR()),
+        };
+
+        Assert.Equal("0a 1\" 3b c 4{ 0d 2} 3! 5\" 2} 0e", Lex(tokens, new List<string> { "default", "Text" }, "a\"b c{d}!\"}e"));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void TokensAreNumberedInDeclarationOrderHoweverTheyAreListed()
+    {
+        var tokens = new List<TokenIR> { new TokenIR("B", new StringLiteralIR("b"), false, 1), new TokenIR("A", new StringLiteralIR("a"), false, 0) };
+
+        Assert.Equal("0a 1b", Lex(tokens, new List<string> { "default" }, "ab"));
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("declared", "SEMI")]
+    [InlineData("hidden", "SEMI")]
+    [InlineData("through a fragment", "SEMI")]
+    [InlineData("twice", "SEMI")]
+    [InlineData("in another mode", "none")]
+    [InlineData("by a pattern", "SEMI requiring ;")]
+    [InlineData("by a pattern through a fragment", "SEMI requiring ;")]
+    [InlineData("by a hidden pattern", "SEMI requiring ;")]
+    [InlineData("by a pattern declared before its spelling", "PUNCT requiring ;")]
+    [InlineData("only within longer text", "none")]
+    [InlineData("synthetically", "none")]
+    [InlineData("differently", "none")]
+    public void ALiteralNamesTheEarliestDefaultModeTokenAcceptingItsText(string spelled, string expected)
+    {
+        var tokens = Spelling(spelled);
+        var named = "none";
+        if (LiteralTokens.Lexed(";", tokens) is TokenRefIR reference)
+        {
+            named = reference.Token.Name;
+            if (reference.Text is string text)
+            {
+                named = $"{named} requiring {text}";
+            }
+
+            Assert.StartsWith($"{reference.Token.DeclarationIndex};", Lex(tokens, new List<string> { "default" }, ";"));
+        }
+
+        Assert.Equal(expected, named);
+    }
+
+    private static List<TokenIR> Spelling(string spelled)
+    {
+        var semi = new StringLiteralIR(";");
+        var none = new NoModeActionIR();
+        var tokens = new List<TokenIR> { new TokenIR("IDENT", new CharClassIR("[a-z]"), false, 0) };
+        if (spelled == "twice")
+        {
+            tokens.Add(new TokenIR("SEMI_AGAIN", semi, false, 2));
+        }
+
+        if (spelled == "by a pattern declared before its spelling")
+        {
+            tokens.Add(new TokenIR("PUNCT", new CharClassIR("[;,]"), false, 1));
+            tokens.Add(new TokenIR("SEMI", semi, false, 2));
+        }
+        else
+        {
+            var token = spelled switch
+            {
+                "hidden" => new TokenIR("SEMI", semi, true, 1),
+                "through a fragment" => new TokenIR("SEMI", new InlineFragmentIR("SEMICOLON", semi), false, 1),
+                "in another mode" => new TokenIR("SEMI", semi, false, 1, false, "Inner", none, "SEMI"),
+                "by a pattern" => new TokenIR("SEMI", new CharClassIR("[;]"), false, 1),
+                "by a pattern through a fragment" => new TokenIR("SEMI", new InlineFragmentIR("SEMIS", new OneOrMoreIR(semi)), false, 1),
+                "by a hidden pattern" => new TokenIR("SEMI", new CharClassIR("[;,]"), true, 1),
+                "only within longer text" => new TokenIR("SEMI", new SequenceIR(new List<ExpressionIR> { semi, new CharClassIR("[a-z]") }), false, 1),
+                "synthetically" => new TokenIR("__SYNTH_SEMI", semi, false, 1, true, "default", none, ";"),
+                "differently" => new TokenIR("SEMI", new StringLiteralIR(";;"), false, 1),
+                _ => new TokenIR("SEMI", semi, false, 1),
+            };
+            tokens.Add(token);
+        }
+
+        return tokens;
+    }
+}

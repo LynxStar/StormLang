@@ -1,0 +1,37 @@
+namespace Storm.IR;
+
+public sealed class TokenIR
+{
+    public string Name { get; }
+    public ExpressionIR Expression { get; }
+    public bool IsHidden { get; }
+    public int DeclarationIndex { get; }
+    public bool IsSynthetic { get; }
+    public string Mode { get; }
+    public ModeActionIR ModeAction { get; }
+    public string DisplayName { get; }
+
+    public TokenIR(string name, ExpressionIR expression, bool isHidden, int declarationIndex)
+    {
+        Name = name;
+        Expression = expression;
+        IsHidden = isHidden;
+        DeclarationIndex = declarationIndex;
+        IsSynthetic = false;
+        Mode = "default";
+        ModeAction = new NoModeActionIR();
+        DisplayName = name;
+    }
+
+    public TokenIR(string name, ExpressionIR expression, bool isHidden, int declarationIndex, bool isSynthetic, string mode, ModeActionIR modeAction, string? displayName)
+    {
+        Name = name;
+        Expression = expression;
+        IsHidden = isHidden;
+        DeclarationIndex = declarationIndex;
+        IsSynthetic = isSynthetic;
+        Mode = mode;
+        ModeAction = modeAction;
+        DisplayName = displayName ?? name;
+    }
+}

@@ -1,0 +1,321 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Emit;
+
+public sealed class RandomPatterns
+{
+    private readonly System.Random random;
+
+    public RandomPatterns(int seed)
+    {
+        random = new System.Random(seed);
+    }
+
+    public int Below(int limit)
+    {
+        return random.Next(limit);
+    }
+
+    public List<TokenIR> Tokens()
+    {
+        var tokens = new List<TokenIR>();
+        var count = 1 + Below(4);
+        while (tokens.Count < count)
+        {
+            tokens.Add(new TokenIR($"T{tokens.Count}", Expression(3), false, tokens.Count));
+        }
+
+        return tokens;
+    }
+
+    public ExpressionIR Expression(int depth)
+    {
+        var kind = Below(8);
+        if (depth == 0 || kind < 3)
+        {
+            return Leaf();
+        }
+
+        return kind switch
+        {
+            3 => new SequenceIR(Expressions(depth - 1)),
+            4 => new AlternationIR(Expressions(depth - 1)),
+            5 => new OptionalIR(Expression(depth - 1)),
+            6 => new ZeroOrMoreIR(Expression(depth - 1)),
+            _ => new OneOrMoreIR(Expression(depth - 1)),
+        };
+    }
+
+    private List<ExpressionIR> Expressions(int depth)
+    {
+        return new List<ExpressionIR> { Expression(depth), Expression(depth) };
+    }
+
+    private ExpressionIR Leaf()
+    {
+        return Below(8) switch
+        {
+            0 => new CharClassIR("[a-c]"),
+            1 => new CharClassIR("[^ab]"),
+            2 => new CharClassIR("[b0-9]"),
+            3 => new CharClassIR("[^\\n]"),
+            4 => new StringLiteralIR("ab"),
+            5 => new StringLiteralIR("c"),
+            6 => new StringLiteralIR("0"),
+            _ => new RegexLiteralIR("a+b?"),
+        };
+    }
+
+    public string Input()
+    {
+        var input = "";
+        var length = Below(9);
+        while (input.Length < length)
+        {
+            var at = Below(7);
+            input = input + TextOps.Slice("abc01 \n", at, at + 1);
+        }
+
+        return input;
+    }
+
+    public string Matching(ExpressionIR expression)
+    {
+        if (expression is StringLiteralIR literal)
+        {
+            return literal.Value;
+        }
+
+        if (expression is CharClassIR chars)
+        {
+            return $"{CharRanges.ParseClass(chars.Text).First().Lo}";
+        }
+
+        if (expression is SequenceIR sequence)
+        {
+            return Matching(sequence.Elements[0]) + Matching(sequence.Elements[1]);
+        }
+
+        if (expression is AlternationIR alternation)
+        {
+            return Matching(alternation.Alternatives[Below(2)]);
+        }
+
+        if (ExpressionTree.Inner(expression) is ExpressionIR inner)
+        {
+            return Matching(inner);
+        }
+
+        return "ab";
+    }
+}
+
+public sealed class AutomataTests
+{
+    private static Nfa Combined(List<TokenIR> tokens)
+    {
+        var built = new NfaBuilder().BuildCombined(tokens);
+        if (built is Nfa nfa)
+        {
+            return nfa;
+        }
+
+        Assert.Fail(Failures.Of(built));
+        return new Nfa(new NfaState(0));
+    }
+
+    private static int Accepted(Dfa dfa, string input)
+    {
+        var indexes = dfa.IndexById();
+        var state = dfa.StartStateId;
+        foreach (char c in input)
+        {
+            if (state >= 0)
+            {
+                state = dfa.States[indexes[state]].Next(c);
+            }
+        }
+
+        if (state < 0)
+        {
+            return -1;
+        }
+
+        return dfa.States[indexes[state]].AcceptingTokenIndex;
+    }
+
+    private static List<string> Inputs(RandomPatterns patterns, List<TokenIR> tokens)
+    {
+        var inputs = new List<string> { "" };
+        while (inputs.Count < 12)
+        {
+            inputs.Add(patterns.Input());
+            inputs.Add(patterns.Matching(tokens[patterns.Below(tokens.Count)].Expression));
+        }
+
+        return inputs;
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void ACombinedAutomatonAcceptsWhatTheEarliestTokenThatAcceptsAloneDoes()
+    {
+        for (var seed = 0; seed < 200; seed = seed + 1)
+        {
+            var patterns = new RandomPatterns(seed);
+            var tokens = patterns.Tokens();
+            var combined = Combined(tokens);
+            foreach (var input in Inputs(patterns, tokens))
+            {
+                var earliest = -1;
+                foreach (var token in tokens)
+                {
+                    if (earliest < 0)
+                    {
+                        earliest = Combined(new List<TokenIR> { token }).AcceptingToken(input);
+                    }
+                }
+
+                Assert.Equal(earliest, combined.AcceptingToken(input));
+            }
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void SubsetConstructionAndMinimizationKeepTheAcceptedToken()
+    {
+        for (var seed = 0; seed < 200; seed = seed + 1)
+        {
+            var patterns = new RandomPatterns(seed);
+            var tokens = patterns.Tokens();
+            var nfa = Combined(tokens);
+            var dfa = SubsetConstructor.Convert(nfa);
+            var minimized = DfaMinimizer.Minimize(dfa);
+            foreach (var input in Inputs(patterns, tokens))
+            {
+                Assert.Equal(nfa.AcceptingToken(input), Accepted(dfa, input));
+                Assert.Equal(nfa.AcceptingToken(input), Accepted(minimized, input));
+            }
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void MinimizingTwiceRemovesNoMoreStates()
+    {
+        for (var seed = 0; seed < 200; seed = seed + 1)
+        {
+            var dfa = SubsetConstructor.Convert(Combined(new RandomPatterns(seed).Tokens()));
+            var minimized = DfaMinimizer.Minimize(dfa);
+
+            Assert.True(minimized.States.Count <= dfa.States.Count);
+            Assert.Equal(minimized.States.Count, DfaMinimizer.Minimize(minimized).States.Count);
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void MinimizationMergesEquivalentStatesButNotThoseAcceptingDifferentTokens()
+    {
+        var a = new StringLiteralIR("ab");
+        var b = new StringLiteralIR("cb");
+        var together = new List<TokenIR> { new TokenIR("T", new AlternationIR(new List<ExpressionIR> { a, b }), false, 0) };
+        var apart = new List<TokenIR> { new TokenIR("A", a, false, 0), new TokenIR("B", b, false, 1) };
+
+        Assert.Equal(3, DfaMinimizer.Minimize(SubsetConstructor.Convert(Combined(together))).States.Count);
+        Assert.Equal(5, DfaMinimizer.Minimize(SubsetConstructor.Convert(Combined(apart))).States.Count);
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void RangesWithTheSameEndpointsAreOneSetElement()
+    {
+        var first = CharRanges.Between(97, 122);
+        var same = CharRanges.Between(97, 122);
+        var other = CharRanges.Between(97, 121);
+        var swappedKey = CharRanges.Between(0, 97);
+
+        Assert.True(first == same);
+        Assert.True(first != other);
+        Assert.Equal(3, new HashSet<long> { first.Key(), same.Key(), other.Key(), swappedKey.Key() }.Count);
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("[^a]", "0-96 98-65535")]
+    [InlineData("[^b-da-c]", "0-96 101-65535")]
+    [InlineData("[^\\0]", "1-65535")]
+    [InlineData("[a\\-z]", "97-97 45-45 122-122")]
+    public void AClassCoversTheWholeOfUtf16(string text, string expected)
+    {
+        Assert.Equal(expected, TextOps.Join(" ", CharRanges.ParseClass(text).Select(range => Bounds(range))));
+    }
+
+    private static string Bounds(CharRange range)
+    {
+        int lo = range.Lo;
+        int hi = range.Hi;
+        return $"{lo}-{hi}";
+    }
+
+    private static Dfa Automaton(string transitions)
+    {
+        var states = new List<DfaState>();
+        foreach (var line in Fixtures.Split(transitions, '/'))
+        {
+            var state = new DfaState(states.Count);
+            foreach (var edge in Fixtures.Split(line, ' '))
+            {
+                var parts = Fixtures.Split(edge, ',');
+                if (parts.Count == 3)
+                {
+                    var range = CharRanges.Between(System.Convert.ToInt32(parts[0]), System.Convert.ToInt32(parts[1]));
+                    state.Transitions.Add(new DfaTransition(range, System.Convert.ToInt32(parts[2])));
+                }
+            }
+
+            states.Add(state);
+        }
+
+        return new Dfa(0, states);
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("", 1, "0:0 65535:0")]
+    [InlineData("97,97,1/", 2, "97:0 98:1 0:1 65535:1")]
+    [InlineData("97,122,1/", 2, "97:0 122:0 96:1 123:1")]
+    [InlineData("97,122,1 48,57,2//", 3, "48:0 57:0 97:2 122:2 33:1")]
+    [InlineData("97,122,1/97,109,2 110,122,3//", 3, "97:0 109:0 110:1 122:1 0:2")]
+    [InlineData("65280,65535,1/", 2, "65280:0 65535:0 65279:1 0:1")]
+    [InlineData("97,97,1 99,99,1/", 2, "97:0 99:0 98:1")]
+    public void CharactersShareAClassWhereEveryStateTreatsThemAlike(string transitions, int count, string expected)
+    {
+        var classes = EquivalenceClassComputer.Compute(Automaton(transitions));
+
+        Assert.Equal(65536, classes.CharToClass.Count);
+        Assert.Equal(count, classes.ClassCount);
+        Assert.Equal(count, classes.CharToClass.Distinct().Count());
+        foreach (var pair in Fixtures.Split(expected, ' '))
+        {
+            var parts = Fixtures.Split(pair, ':');
+            Assert.Equal(System.Convert.ToInt32(parts[1]), classes.CharToClass[System.Convert.ToInt32(parts[0])]);
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void AUnifiedClassSeparatesWhatAnyOneModeSeparates()
+    {
+        var classes = EquivalenceClassComputer.Unify(new List<Dfa> { Automaton("97,122,1/"), Automaton("109,122,1/") });
+
+        Assert.Equal(3, classes.ClassCount);
+        Assert.NotEqual(classes.CharToClass[97], classes.CharToClass[109]);
+        Assert.NotEqual(classes.CharToClass[97], classes.CharToClass[0]);
+    }
+}

@@ -1,0 +1,48 @@
+storm-ir 1
+namespace =Unicode.Generated
+name =Unicode
+modes =default
+x regex =[\ff00-\ffff]+
+t =HIGH 0 0 0 0 =default none =HIGH
+x regex =[\d7ff-\e000]
+t =SURROGATE 1 0 1 0 =default none =SURROGATE
+x lit =\d83d\de00
+t =EMOJI 2 0 2 0 =default none =EMOJI
+x regex =[\005c0]
+t =NUL 3 0 3 0 =default none =NUL
+x regex =[\0370-\03ff]+
+t =GREEK 4 0 4 0 =default none =GREEK
+x lit =\212a
+t =KELVIN 5 0 5 0 =default none =KELVIN
+x regex =[\2028\2029\0085]
+t =LINE 6 0 6 0 =default none =LINE
+x regex =[^\005c0-\2030\2100-\ffff]
+t =REST 7 0 7 0 =default none =REST
+x regex =\005cW
+t =OTHER 8 0 8 0 =default none =OTHER
+r =Text 0 =Text
+r =Mark 0 =Mark
+x tok 4 -
+x tok 0 -
+x tok 5 -
+x tok 7 -
+x alt 10 11 12
+x zom 13
+x tok 6 -
+x opt 15
+x seq 9 14 16
+a 0 - 17 2 =first 9 =rest 14
+x tok 4 =\03a9
+a 1 =Omega 18 0
+x tok 2 -
+x tok 3 -
+x seq 19 20
+a 1 =Face 21 0
+x tok 8 =\00e9
+a 1 =Accent 22 0
+x tok 6 =\2028
+a 1 =Separator 23 0
+tokens 0 1 2 3 4 5 6 7 8
+rules 0 1
+memo
+traits

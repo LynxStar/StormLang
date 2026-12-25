@@ -1,0 +1,54 @@
+storm-ir 1
+namespace =Traits.Generated
+name =Traits
+modes =default
+x cls =[a-z]
+x oom 0
+t =IDENT 1 0 0 0 =default none =IDENT
+x lit =,
+t =COMMA 2 0 1 0 =default none =COMMA
+x lit =;
+t =SEMI 3 0 2 0 =default none =SEMI
+x lit =*
+t =STAR 4 0 3 0 =default none =STAR
+r =Item 0 =Item
+r =Both 0 =Both
+r =Kind 0 =Kind
+r =Partial 0 =Partial
+x tok 0 -
+a 0 - 5 0
+x tok 0 -
+x ref 0
+x zom 7
+x tok 2 -
+x seq 6 8 9
+a 1 - 10 2 =name 6 =items 8
+x tok 0 -
+x tok 2 -
+x seq 11 12
+a 2 =Short 13 1 =name 11
+x tok 0 -
+x tok 1 -
+x seq 14 15
+a 2 =Long 16 1 =name 14
+x tok 0 -
+x tok 1 -
+x seq 17 18
+a 3 =Bare 19 1 =name 17
+x tok 0 -
+x tok 3 -
+x opt 21
+x ref 0
+x seq 20 22 23
+a 3 =Full 24 3 =name 20 =mark 22 =tail 23
+tokens 0 1 2 3
+rules 0 1 2 3
+memo
+i =Named 0 =name =IDENT 1 0
+i =Listed 0 =items =Item 0 2
+i =Marked 0 =mark =STAR 1 1
+i =Whole 2 0 2 =tail =Item 0 0
+traits 0 1 2 3
+bind =Both 0 1
+bind =Kind 0
+bind =Partial.Full 3

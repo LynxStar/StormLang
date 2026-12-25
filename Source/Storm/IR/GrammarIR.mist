@@ -1,0 +1,24 @@
+using System.Collections.Generic;
+
+namespace Storm.IR;
+
+public sealed class GrammarIR
+{
+    public List<TokenIR> Tokens { get; }
+    public List<RuleIR> Rules { get; }
+    public List<string> Modes { get; }
+
+    public GrammarIR(List<TokenIR> tokens, List<RuleIR> rules)
+    {
+        Tokens = tokens;
+        Rules = rules;
+        Modes = new List<string> { "default" };
+    }
+
+    public GrammarIR(List<TokenIR> tokens, List<RuleIR> rules, List<string> modes)
+    {
+        Tokens = tokens;
+        Rules = rules;
+        Modes = modes;
+    }
+}

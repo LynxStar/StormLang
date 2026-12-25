@@ -1,0 +1,766 @@
+grammar Mist;
+import "tokens/tokens";
+import "rules/patterns";
+
+// ─── Parser Rules — Top Level ────────────────────────────────────────────────
+
+rule CompilationUnit = usings:UsingDeclaration* items:TopLevelItem*;
+
+@memo
+rule TopLevelItem
+    = namespaceDeclaration:NamespaceDeclaration  as NamespaceItem
+    | typeDeclaration:TypeDeclaration            as TypeItem
+    | extensionDeclaration:ExtensionBlockDeclaration as ExtensionItem
+    | withDeclaration:WithDeclaration            as WithItem
+    | usingDeclaration:UsingDeclaration          as UsingItem
+    | statement:Statement                        as StatementItem
+    ;
+
+rule UsingDeclaration = USING name:QualifiedIdentifier SEMICOLON;
+
+rule QualifiedIdentifier = IDENTIFIER (DOT IDENTIFIER)*;
+
+rule FileScopedNamespaceHeader = NAMESPACE name:QualifiedIdentifier SEMICOLON;
+
+rule NamespaceBodyItem
+    = typeDeclaration:TypeDeclaration              as NamespaceTypeItem
+    | extensionDeclaration:ExtensionBlockDeclaration as NamespaceExtensionItem
+    | header:FileScopedNamespaceHeader                as MisplacedFileScope
+    | namespaceDeclaration:NamespaceDeclaration    as NamespaceNamespaceItem
+    ;
+
+rule NamespaceDeclaration
+    = NAMESPACE name:QualifiedIdentifier SEMICOLON body:(!FileScopedNamespaceHeader NamespaceBodyItem)* as FileScopedNamespace
+    | NAMESPACE name:QualifiedIdentifier LEFT_BRACE body:NamespaceBodyItem* RIGHT_BRACE as BlockNamespace
+    ;
+
+rule TypeDeclaration
+    = typeBody:TypeBodyDeclaration as BodyType
+    | enumDeclaration:EnumDeclaration as EnumType
+    | inline TypeKeywordHead: {
+          newtypeDeclaration:NewtypeDeclaration as NewtypeType,
+          typeAliasDeclaration:TypeAliasDeclaration as TypeAliasType,
+      }
+    ;
+
+rule TypeAliasDeclaration : HasModifiers = modifiers:Modifier* TYPE name:IDENTIFIER typeParams:TypeParameterList? EQUAL type:RefinableTypeExpression
+    constraints:WhereClause*
+    SEMICOLON;
+
+rule RefinableTypeExpression = first:RefinableSingleTypeExpr (PIPE rest:RefinableSingleTypeExpr)*;
+
+rule RefinableSingleTypeExpr = type:SingleTypeRef refinement:RefinementPredicate?;
+
+rule RefinementPredicate
+    = AND first:UnaryPattern (AND rest:UnaryPattern)*   as CompoundRefinementPredicate
+    | predicate:AndPattern                              as SimpleRefinementPredicate
+    ;
+
+rule NewtypeDeclaration : HasModifiers = modifiers:Modifier* TYPE name:IDENTIFIER typeParams:TypeParameterList? EQUAL NEW sourceType:TypeReference SEMICOLON;
+
+rule TypeKeywordHead = modifiers:Modifier* TYPE name:IDENTIFIER typeParams:TypeParameterList? EQUAL;
+
+// ─── Parser Rules — Type Parameter and Type Argument Lists ───────────────────
+
+rule TypeParameterList = LESS_THAN TypeParameter (COMMA TypeParameter)* GREATER_THAN;
+
+rule TypeParameter
+    = PARAMS name:IDENTIFIER                                          as ParamsPackTypeParameter
+    | domainName:IDENTIFIER !NamedArrayLength arrayRank:ArrayRankSuffix COLON name:IDENTIFIER  as ExplicitPackTypeParameter
+    | name:IDENTIFIER COLON valueType:PrimitiveType           as DependentTypeParameter
+    | name:IDENTIFIER COLON constraintName:QualifiedIdentifier as NamedConstraintDependentTypeParameter
+    | projection:DISCIPLINE_SLOT? name:IDENTIFIER                as RegularTypeParameter
+    ;
+
+rule TypeArgumentList = LESS_THAN TypeArgument (COMMA TypeArgument)* GREATER_THAN;
+
+rule TypeArgument
+    = MINUS literal:INTEGER_LITERAL   as NegatedIntegerTypeArgument
+    | literal:INTEGER_LITERAL         as IntegerLiteralTypeArgument
+    | literal:HEX_LITERAL             as HexLiteralTypeArgument
+    | literal:BINARY_LITERAL          as BinaryLiteralTypeArgument
+    | TRUE                            as TrueLiteralTypeArgument
+    | FALSE                           as FalseLiteralTypeArgument
+    | literal:CHAR_LITERAL            as CharLiteralTypeArgument
+    | LEFT_BRACKET packElements:BracketedPackList? RIGHT_BRACKET as BracketedPackTypeArgument
+    | type:TypeReference !PIPE        as TypeReferenceTypeArgument
+    | (prefix:SingleTypeRef PIPE)* first:QualifiedAlternative (PIPE rest:StorageAlternative)* as QualifiedTypeArgument
+    ;
+
+rule QualifiedAlternative = !REF qualifier:OwnershipSpecifier referent:SingleTypeRef;
+rule StorageAlternative
+    = qualified:QualifiedAlternative as QualifiedStorage
+    | plain:SingleTypeRef            as PlainStorage
+    ;
+
+rule RecoveringTypeArgumentList = LESS_THAN RecoveringTypeArgument (COMMA RecoveringTypeArgument)* RIGHT_BRACE;
+rule RecoveringTypeArgument
+    = TypeArgument &TypeArgumentEnd          as ValidTypeArgument
+    | Expression &TypeArgumentEnd            as ExpressionTypeArgument
+    ;
+
+rule TypeArgumentEnd = COMMA | RIGHT_BRACE;
+
+rule BracketedPackList = TypeReference (COMMA TypeReference)*;
+
+// ─── Parser Rules — Constraint Clauses ───────────────────────────────────────
+
+rule WhereClause
+    = WHERE field:IDENTIFIER LEFT_BRACKET index:IDENTIFIER RIGHT_BRACKET IS VOID as EmptyStorageClause
+    | WHERE name:IDENTIFIER COLON constraints:ConstraintList  as GenericConstraintClause
+    | WHERE name:IDENTIFIER predicate:AndPattern              as AdhocRefinementConstraint
+    ;
+
+rule ConstraintList = Constraint (COMMA Constraint)*;
+
+rule Constraint
+    = CLASS                                                                    as ClassConstraint
+    | STRUCT                                                                   as StructConstraint
+    | STAMPABLE                                                                as StampableConstraint
+    | READONLY                                                                 as ReadonlyConstraint
+    | MUTABLE                                                                  as MutableConstraint
+    | OWNED                                                                    as OwnedConstraint
+    | LINEAR                                                                   as LinearConstraint
+    | AFFINE                                                                   as AffineConstraint
+    | RELEVANT                                                                 as RelevantConstraint
+    | NEW LEFT_PARENTHESIS paramTypes:ConstraintParameterTypeList? RIGHT_PARENTHESIS  as ConstructorConstraint
+    | DEFAULT                                                                  as DefaultConstraint
+    | type:TypeReference                                                       as TypeConstraint
+    ;
+
+rule ConstraintParameterTypeList = TypeReference (COMMA TypeReference)*;
+
+// ─── Parser Rules — Attributes ───────────────────────────────────────────────
+
+rule AttributeList = LEFT_BRACKET Attribute (COMMA Attribute)* RIGHT_BRACKET;
+
+rule Attribute = name:QualifiedIdentifier typeArgs:TypeArgumentList?
+    arguments:AttributeArguments?;
+
+rule AttributeArguments = LEFT_PARENTHESIS argList:AttributeArgumentList? RIGHT_PARENTHESIS;
+
+rule AttributeArgumentList = AttributeArgument (COMMA AttributeArgument)*;
+
+rule AttributeArgument
+    = name:IDENTIFIER EQUAL value:AttributeExpression  as NamedAttributeArgument
+    | value:AttributeExpression               as PositionalAttributeArgument
+    ;
+
+// Through Expression, a generic type literal such as `List<int>` reads as a relational comparison, so
+// ordered choice tries the type literal first and falls back to Expression.
+rule AttributeExpression
+    = name:QualifiedIdentifier typeArgs:TypeArgumentList  as GenericTypeLiteralExpression
+    | expr:Expression                                     as RegularExpression
+    ;
+
+// ─── Parser Rules — Type Declarations ────────────────────────────────────────
+
+rule TypeKeyword = CLASS as ClassKeyword | STRUCT as StructKeyword | ABSTRACT as AbstractKeyword;
+
+rule TypeBodyDeclaration : HasModifiers = attributes:AttributeList* modifiers:Modifier* projection:DISCIPLINE_SLOT? packed:PackedSpecifier? keyword:TypeKeyword name:IDENTIFIER
+    typeParams:TypeParameterList?
+    baseClause:(COLON baseList:BaseList)?
+    constraints:WhereClause*
+    LEFT_BRACE members:MemberDeclaration* RIGHT_BRACE;
+
+// Bases take a type position's nominal name forms, including a constructed enclosing type, plus a trailing
+// pack spread; no other type shape is a base.
+rule BaseTypeRef = name:QualifiedIdentifier enclosing:BaseTypeEnclosing?
+    typeArgs:TypeArgumentList? spread:ELLIPSIS?;
+
+rule BaseTypeEnclosing = outerArgs:TypeArgumentList DOT nested:QualifiedIdentifier;
+
+rule BaseList = first:BaseTypeRef (COMMA rest:BaseTypeRef)*;
+
+// ─── Parser Rules — Associated Type Slot Declarations ────────────────────────
+
+rule AssociatedTypeSlotDeclaration : HasModifiers = modifiers:Modifier* TYPE name:IDENTIFIER
+    typeParams:TypeParameterList?
+    constraintClause:(COLON constraints:ConstraintList slotWhereConstraints:WhereClause*)?
+    SEMICOLON;
+
+// ─── Parser Rules — Enum Declarations ────────────────────────────────────────
+
+rule EnumDeclaration : HasModifiers = attributes:AttributeList* modifiers:Modifier* packed:PackedSpecifier? ENUM name:IDENTIFIER
+    typeAnnotation:(COLON type:TypeReference)?
+    LEFT_BRACE members:EnumMemberList? RIGHT_BRACE;
+
+rule EnumMemberList = EnumMember (COMMA EnumMember)* COMMA?;
+
+rule EnumMember = isDefault:DEFAULT? name:(IDENTIFIER | DISCARD) skip:(COLON count:Expression)? value:(EQUAL Expression)?;
+
+// ─── Parser Rules — Extension Block Declaration ──────────────────────────────
+
+rule ExtensionBlockDeclaration = typeParams:TypeParameterList?
+    EXTENSION LEFT_PARENTHESIS receiverType:TypeReference receiverName:IDENTIFIER RIGHT_PARENTHESIS
+    LEFT_BRACE members:ExtensionMemberDeclaration* RIGHT_BRACE;
+
+rule ExtensionMemberDeclaration
+    = method:MethodDeclaration    as ExtensionMethodMember
+    | property:PropertyDeclaration as ExtensionPropertyMember
+    ;
+
+// ─── Parser Rules — With Declaration (Retroactive Conformance) ───────────────
+
+rule WithDeclaration = WITH typeName:IDENTIFIER COLON abstractName:IDENTIFIER abstractTypeArgs:TypeArgumentList?
+    LEFT_BRACE mappings:MemberMapping+ RIGHT_BRACE;
+
+rule MemberMapping = sourceName:IDENTIFIER AS targetName:IDENTIFIER SEMICOLON;
+
+// A name and arguments rather than a TypeReference, which reads `IA<1>.Size` as a nested type.
+rule ClosingQualifier = abstractName:IDENTIFIER abstractTypeArgs:TypeArgumentList? DOT;
+
+// ─── Parser Rules — Modifiers ────────────────────────────────────────────────
+
+rule Modifier
+    = PUBLIC     as PublicModifier
+    | PRIVATE    as PrivateModifier
+    | PROTECTED  as ProtectedModifier
+    | INTERNAL   as InternalModifier
+    | SEALED     as SealedModifier
+    | STATIC     as StaticModifier
+    | INTRINSIC  as IntrinsicModifier
+    | READONLY   as ReadonlyModifier
+    | PURE       as PureModifier
+    | LOCAL      as LocalModifier
+    | STAMPABLE  as StampableModifier
+    | OWNED      as OwnedModifier
+    | AFFINE     as AffineModifier
+    | LINEAR     as LinearModifier
+    | RELEVANT   as RelevantModifier
+    | ASYNC      as AsyncModifier
+    | REF        as RefModifier
+    ;
+
+// ─── Parser Rules — Ownership Specifiers ─────────────────────────────────────
+
+rule OwnershipSpecifier
+    = OWNED                as OwnedSpecifier
+    | FROZEN               as FrozenSpecifier
+    | &(READONLY REF | REF READONLY) first:(READONLY | REF) second:(READONLY | REF) as ReadonlyRefSpecifier
+    | BORROWED             as BorrowedSpecifier
+    | REF                  as RefSpecifier
+    ;
+
+rule MemberDeclaration
+    = constructor:ConstructorDeclaration as ConstructorMember
+    | method:MethodDeclaration           as MethodMember
+    | operator:OperatorDeclaration       as OperatorMember
+    | castOperator:CastOperatorDeclaration as CastOperatorMember
+    | property:PropertyDeclaration       as PropertyMember
+    | indexer:IndexerDeclaration         as IndexerMember
+    | defaultBlock:DefaultBlockDeclaration as DefaultBlockMember
+    | packedGroup:PackedGroupDeclaration as PackedGroupMember
+    | packedSkip:PackedSkipDeclaration as PackedSkipMember
+    | field:FieldDeclaration             as FieldMember
+    | nestedBody:TypeBodyDeclaration     as NestedBodyTypeMember
+    | nestedEnum:EnumDeclaration         as NestedEnumMember
+    | inline TypeKeywordMemberHead: {
+          nestedNewtype:NewtypeDeclaration             as NestedNewtypeMember,
+          nestedTypeAlias:TypeAliasDeclaration         as NestedTypeAliasMember,
+      }
+    | associatedType:AssociatedTypeSlotDeclaration as AssociatedTypeMember
+    ;
+
+rule TypeKeywordMemberHead = modifiers:Modifier* TYPE name:IDENTIFIER typeParams:TypeParameterList? EQUAL;
+
+// ─── Parser Rules — Default Block ───────────────────────────────────────────
+
+rule DefaultNestedOverride = fieldName:IDENTIFIER EQUAL value:Expression;
+
+rule DefaultFieldInitializer
+    = fieldName:IDENTIFIER EQUAL value:Expression                                          as DefaultFieldOverride
+    | fieldName:IDENTIFIER COLON typeName:TypeReference
+      (LEFT_BRACE nestedEntries:DefaultNestedOverride* RIGHT_BRACE)?                       as DefaultTypeBinding
+    ;
+
+rule DefaultBlockDeclaration = DEFAULT LEFT_BRACE entries:DefaultFieldInitializer* RIGHT_BRACE;
+
+// ─── Parser Rules — Members ─────────────────────────────────────────────────
+
+rule FieldDeclaration : HasModifiers = attributes:AttributeList*
+    modifiers:Modifier*
+    ownershipSpecifier:OwnershipSpecifier?
+    type:TypeReference
+    name:IDENTIFIER width:PackedWidth?
+    initializer:(EQUAL Expression)? SEMICOLON
+    ;
+
+rule PackedSpecifier = word:IDENTIFIER (LEFT_PARENTHESIS length:Expression RIGHT_PARENTHESIS)?;
+
+rule PackedGroupDeclaration = packed:PackedSpecifier LEFT_BRACE members:MemberDeclaration* RIGHT_BRACE;
+
+rule PackedSkipDeclaration = DISCARD COLON count:Expression SEMICOLON;
+
+rule PackedWidth = COLON bits:Expression;
+
+rule PropertyDeclaration
+    = attributes:AttributeList* modifiers:Modifier* type:TypeReference closing:ClosingQualifier? name:IDENTIFIER
+      LEFT_BRACE accessors:AccessorDeclaration+ RIGHT_BRACE
+      initializer:(EQUAL Expression SEMICOLON)?                    as BlockProperty : HasModifiers
+    | attributes:AttributeList* modifiers:Modifier* type:TypeReference closing:ClosingQualifier? name:IDENTIFIER
+      SUCH_THAT body:Expression SEMICOLON                          as ExpressionBodiedProperty : HasModifiers
+    ;
+
+rule AccessorDeclaration
+    = promise:AccessorPromise? accessorModifier:Modifier? GET SEMICOLON                                    as AutoGetAccessor
+    | promise:AccessorPromise? accessorModifier:Modifier? GET body:Block                                   as BlockGetAccessor
+    | promise:AccessorPromise? accessorModifier:Modifier? GET SUCH_THAT expression:Expression SEMICOLON    as ExpressionGetAccessor
+    | promise:AccessorPromise? accessorModifier:Modifier? SET SEMICOLON                                    as AutoSetAccessor
+    | promise:AccessorPromise? accessorModifier:Modifier? SET body:Block                                   as BlockSetAccessor
+    | promise:AccessorPromise? accessorModifier:Modifier? SET SUCH_THAT expression:Expression SEMICOLON    as ExpressionSetAccessor
+    | promise:AccessorPromise? accessorModifier:Modifier? INIT SEMICOLON                                   as AutoInitAccessor
+    | promise:AccessorPromise? accessorModifier:Modifier? INIT body:Block                                  as BlockInitAccessor
+    | promise:AccessorPromise? accessorModifier:Modifier? INIT SUCH_THAT expression:Expression SEMICOLON   as ExpressionInitAccessor
+    ;
+
+// The promise stands ahead of the accessibility (purity spec Req 1.5): `local readonly get;`,
+// `local private set;`. Written after it, as `private pure get;`, it is a parse error.
+rule AccessorPromise
+    = LOCAL READONLY as LocalReadonlyAccessorPromise
+    | LOCAL          as LocalAccessorPromise
+    | PURE           as PureAccessorPromise
+    ;
+
+rule IndexerDeclaration : HasModifiers = attributes:AttributeList* modifiers:Modifier* type:TypeReference THIS
+      LEFT_BRACKET parameters:ParameterList RIGHT_BRACKET
+      constraints:WhereClause*
+      body:IndexerBody;
+
+rule IndexerBody
+    = LEFT_BRACE accessors:AccessorDeclaration+ RIGHT_BRACE       as BlockIndexerBody
+    ;
+
+trait HasAttributes = attributes:AttributeList*;
+trait HasModifiers = modifiers:Modifier*;
+trait HasParameters = parameters:ParameterList?;
+trait HasBody = body:CallableBody;
+
+trait Delegate : HasAttributes, HasModifiers, HasParameters, HasBody;
+
+trait FullDelegate : Delegate =
+    withClauses:WithClause*
+    constraints:WhereClause*
+    ;
+
+rule ConstructorDeclaration : FullDelegate = attributes:AttributeList* modifiers:Modifier* name:IDENTIFIER LEFT_PARENTHESIS parameters:ParameterList? RIGHT_PARENTHESIS
+                              withClauses:WithClause*
+                              constraints:WhereClause*
+                              chain:ConstructorChain? body:CallableBody;
+
+rule ConstructorChain
+    = COLON THIS LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS  as ThisChain
+    | COLON BASE LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS  as BaseChain
+    ;
+
+rule ReturnLoan = BORROW LEFT_PARENTHESIS source:(IDENTIFIER | THIS) RIGHT_PARENTHESIS;
+
+rule MethodDeclaration : FullDelegate = attributes:AttributeList* modifiers:Modifier* loan:ReturnLoan? returnOwnership:OwnershipSpecifier? returnType:TypeReference closing:ClosingQualifier? name:IDENTIFIER
+                         typeParams:TypeParameterList?
+                         LEFT_PARENTHESIS parameters:ParameterList? RIGHT_PARENTHESIS
+                         withClauses:WithClause*
+                         constraints:WhereClause*
+                         body:CallableBody;
+
+rule CallableBody
+    = block:Block as CallableBlockBody
+    | SEMICOLON   as CallableNoBody
+    ;
+
+rule OperatorDeclaration : Delegate = attributes:AttributeList*
+                           modifiers:Modifier*
+                           returnType:TypeReference
+                           OPERATOR
+                           symbol:OperatorSymbol typeParams:TypeParameterList?
+                           LEFT_PARENTHESIS parameters:ParameterList? RIGHT_PARENTHESIS
+                           constraints:WhereClause*
+                           body:CallableBody;
+
+rule CastOperatorDeclaration : Delegate = attributes:AttributeList*
+                               modifiers:Modifier*
+                               castKind:CastOperatorKind
+                               OPERATOR
+                               targetType:TypeReference
+                               LEFT_PARENTHESIS parameters:ParameterList? RIGHT_PARENTHESIS
+                               body:CallableBody;
+
+rule CastOperatorKind
+    = IMPLICIT as ImplicitCast
+    | EXPLICIT as ExplicitCast
+    ;
+
+rule OperatorSymbol
+    = PLUS                  as PlusOp
+    | MINUS                 as MinusOp
+    | STAR                  as StarOp
+    | SLASH                 as SlashOp
+    | MODULO                as ModuloOp
+    | EQUAL_EQUAL           as EqualEqualOp
+    | NOT_EQUAL             as NotEqualOp
+    | LESS_THAN_OR_EQUAL    as LessThanOrEqualOp
+    | GREATER_THAN_OR_EQUAL as GreaterThanOrEqualOp
+    | LESS_THAN             as LessThanOp
+    | GREATER_THAN          as GreaterThanOp
+    | LOGICAL_AND           as LogicalAndOp
+    | LOGICAL_OR            as LogicalOrOp
+    | EXCLAMATION           as ExclamationOp
+    ;
+
+rule ParameterList = Parameter (COMMA Parameter)*;
+rule Parameter
+    = attributes:AttributeList*
+    paramsModifier:PARAMS?
+    modifier:READONLY?
+    refModifier:REF?
+    ownershipSpecifier:ParameterOwnershipSpecifier?
+    type:TypeReference
+    name:(IDENTIFIER | DISCARD)
+    ;
+
+// A rule of the parameter's own, so that `borrowed ref` lends a slot only where a caller has one to lend.
+rule ParameterOwnershipSpecifier
+    = BORROWED REF                  as SlotBorrowSpecifier
+    | !(REF READONLY) specifier:OwnershipSpecifier as WrittenOwnershipSpecifier
+    ;
+
+rule ArgumentList = Argument (COMMA Argument)*;
+rule Argument = REF expression:Expression as RefArgument | expression:Expression as ValueArgument;
+
+// Its own rule so the array literal can make it optional, giving `[]` and `[a, b]` one node.
+rule ArrayElementList = first:Expression (COMMA Expression)* COMMA?;
+
+// ─── Parser Rules — Type References ─────────────────────────────────────────
+
+rule ArrayRankSuffix
+    = LEFT_BRACKET size:INTEGER_LITERAL RIGHT_BRACKET as SizedArrayRank
+    | LEFT_BRACKET length:QualifiedIdentifier RIGHT_BRACKET as NamedSizedArrayRank
+    | LEFT_BRACKET RIGHT_BRACKET as UnsizedArrayRank
+    ;
+
+// A type sized by a name is spelled as an element read, `a[i]`, so where a type and an expression are
+// both tried -- a cast, the type arguments of a call -- the element read keeps the tokens it had.
+rule IndexRead
+    = LEFT_PARENTHESIS IndexRead RIGHT_PARENTHESIS
+    | LEFT_PARENTHESIS TypeReference RIGHT_PARENTHESIS LEFT_BRACKET QualifiedIdentifier RIGHT_BRACKET
+    | QualifiedIdentifier TypeArgumentList DOT QualifiedIdentifier LEFT_BRACKET QualifiedIdentifier RIGHT_BRACKET
+    | QualifiedIdentifier LEFT_BRACKET QualifiedIdentifier RIGHT_BRACKET
+    ;
+
+rule ParenthesizedIndexRead = LEFT_PARENTHESIS IndexRead RIGHT_PARENTHESIS;
+
+rule IndexReadArgument = LESS_THAN IndexReadArguments;
+
+rule IndexReadArguments
+    = IndexRead (COMMA | GREATER_THAN)
+    | TypeArgument COMMA IndexReadArguments
+    ;
+
+rule NamedArrayLength = LEFT_BRACKET QualifiedIdentifier RIGHT_BRACKET;
+
+rule ResultlessFunctionType
+    = PURE? FUNC !LESS_THAN                            as BareKeywordFunctionType
+    | PURE? FUNC LESS_THAN GREATER_THAN                as EmptyKeywordFunctionType
+    | PURE? "Func" LESS_THAN close:GREATER_THAN              as EmptyNamedFunctionType
+    | PURE? "Standard" DOT "Func" LESS_THAN close:GREATER_THAN as EmptyQualifiedFunctionType
+    ;
+
+// TypeReference without ArrayRankSuffix, so the brackets in `new int[3]` are always the size, never a
+// sized element type.
+rule ElementTypeRef
+    = pure:PURE? primitiveType:PrimitiveType as PrimitiveElementTypeRef
+    | UNKNOWN as UnknownElementTypeRef
+    | ResultlessFunctionType as ResultlessFuncElementTypeRef
+    | pure:PURE? name:QualifiedIdentifier typeArgs:TypeArgumentList? as NamedElementTypeRef
+    | pure:PURE? FUNC typeArgs:TypeArgumentList as FuncElementTypeRef
+    | &TupleTypeStart tuple:SingleTypeRef as TupleElementTypeRef
+    | &UnionTypeStart LEFT_PARENTHESIS union:TypeReference RIGHT_PARENTHESIS as UnionElementTypeRef
+    ;
+
+rule TupleTypeStart = LEFT_PARENTHESIS TupleTypeElement COMMA;
+
+rule UnionTypeStart = LEFT_PARENTHESIS SingleTypeRef PIPE;
+
+@memo
+rule TypeReference = first:SingleTypeRef (PIPE rest:SingleTypeRef)*;
+
+rule SingleTypeRef
+    = pure:PURE? primitiveType:PrimitiveType arrayRank:ArrayRankSuffix? optional:QUESTION?  as PrimitiveSingleTypeRef
+    | VOID as VoidSingleTypeRef
+    | UNKNOWN as UnknownSingleTypeRef
+    | name:QualifiedIdentifier ELLIPSIS as SpreadSingleTypeRef
+    // A nested type through an instantiation, `Box<int>.Wrapper`. Ahead of the named form because
+    // that one takes the arguments and stops, leaving `.Wrapper` unread; this one commits only when
+    // `>` is followed by `.`, which no named reference can be, so it takes nothing from it.
+    | outer:QualifiedIdentifier outerArgs:TypeArgumentList DOT nested:QualifiedIdentifier typeArgs:TypeArgumentList? arrayRank:ArrayRankSuffix? optional:QUESTION? as NestedGenericSingleTypeRef
+    | ResultlessFunctionType arrayRank:ArrayRankSuffix? QUESTION? as ResultlessFuncSingleTypeRef
+    | pure:PURE? name:QualifiedIdentifier typeArgs:TypeArgumentList? arrayRank:ArrayRankSuffix? optional:QUESTION? as NamedSingleTypeRef
+    | LEFT_PARENTHESIS inner:TypeReference RIGHT_PARENTHESIS arrayRank:ArrayRankSuffix? optional:QUESTION? as ParenthesizedTypeRef
+    | LEFT_PARENTHESIS first:TupleTypeElement COMMA rest:TupleTypeElement (COMMA additional:TupleTypeElement)* RIGHT_PARENTHESIS as TupleSingleTypeRef
+    | pure:PURE? FUNC typeArgs:TypeArgumentList arrayRank:ArrayRankSuffix? optional:QUESTION? as FuncSingleTypeRef
+    ;
+
+rule TupleTypeElement = type:TypeReference name:IDENTIFIER?;
+
+rule PrimitiveType
+    = INT as IntType | UINT as UintType | LONG as LongType | ULONG as UlongType
+    | SHORT as ShortType | USHORT as UshortType | BYTE as ByteType | SBYTE as SbyteType
+    | FLOAT as FloatType | DOUBLE as DoubleType | DECIMAL as DecimalType
+    | BOOL as BoolType | CHAR as CharType | STRING as StringType
+    | REGEX as RegexType
+    ;
+
+// ─── Parser Rules — Statements ──────────────────────────────────────────────
+
+rule Block = LEFT_BRACE statements:Statement* RIGHT_BRACE;
+
+@memo
+rule Statement
+    = localFunction:LocalFunctionDeclaration              as LocalFunctionDeclarationStatement
+    | variableDeclaration:VariableDeclarationStatement   as VariableDeclarationStatement
+    | returnStatement:ReturnStatement                     as ReturnStatement
+    | ifStatement:IfStatement                             as IfStatement
+    | whileStatement:WhileStatement                       as WhileStatement
+    | forStatement:ForStatement                           as ForStatement
+    | foreachStatement:ForeachStatement                   as ForeachStatement
+    | breakStatement:BreakStatement                       as BreakStatement
+    | readonlyBlock:ReadonlyBlockStatement                as ReadonlyBlockStatement
+    | withVarDeclaration:WithVarDeclarationStatement         as WithVarDeclarationStatement
+    | withTypedDeclaration:WithTypedDeclarationStatement     as WithTypedDeclarationStatement
+    | withDiscardDeclaration:WithDiscardDeclarationStatement as WithDiscardDeclarationStatement
+    | withPushStatement:WithPushStatement                    as WithPushStatement
+    | withVarBlockStatement:WithVarBlockStatement            as WithVarBlockStatement
+    | withBlockStatement:WithBlockStatement                  as WithBlockStatement
+    | blockStatement:Block                                   as BlockStatement
+    | uninitializedVariable:UninitializedVariableDeclaration as UninitializedVariableStatement
+    | refRebind:RefRebindStatement                          as RefRebindStatement
+    | expressionStatement:ExpressionStatement             as ExpressionStatement
+    | takeDeclaration:TakeDeclarationStatement            as TakeDeclarationStatement
+    | exchange:ExchangeStatement                          as ExchangeStatement
+    ;
+
+// Tried FIRST because no other statement matches this whole rule: a declaration follows its name with
+// `=`, `:=` or `;`, and a cast of a call, `(T)F();`, ends without a block.
+rule LocalFunctionDeclaration : HasModifiers
+    = modifiers:Modifier* returnType:TypeReference name:IDENTIFIER typeParams:TypeParameterList?
+      LEFT_PARENTHESIS parameters:ParameterList? RIGHT_PARENTHESIS
+      constraints:WhereClause*
+      body:Block
+    ;
+
+// Tried ahead of ExpressionStatement so `List<int> s;` declares rather than reading as the
+// comparison chain `List < int > s`. The one statement both alternatives accept that must stay an
+// expression is a cast, `(ulong)a;`, which CastStatementPrefix refuses here.
+rule UninitializedVariableDeclaration = !CastStatementPrefix ownershipSpecifier:OwnershipSpecifier? type:TypeReference name:IDENTIFIER SEMICOLON;
+
+rule CastStatementPrefix = LEFT_PARENTHESIS type:TypeReference RIGHT_PARENTHESIS name:IDENTIFIER;
+
+rule ReadonlyBlockStatement = READONLY body:Block;
+
+rule VariableDeclarationStatement
+    = (readonlyModifier:READONLY !REF)? ownershipSpecifier:OwnershipSpecifier? type:TypeReference name:(IDENTIFIER | DISCARD) EQUAL initializer:Expression SEMICOLON  as TypedVariableDeclaration
+    | readonlyModifier:READONLY? VAR LEFT_PARENTHESIS firstName:IDENTIFIER (COMMA restNames:IDENTIFIER)* RIGHT_PARENTHESIS EQUAL initializer:Expression SEMICOLON  as VarTupleDeconstruction
+    | (readonlyModifier:READONLY !REF)? ownershipSpecifier:OwnershipSpecifier? VAR name:(IDENTIFIER | DISCARD) EQUAL initializer:Expression SEMICOLON     as InferredVariableDeclaration
+    | readonlyModifier:READONLY? LEFT_PARENTHESIS first:TupleDeconstructionElement COMMA rest:TupleDeconstructionElement (COMMA additional:TupleDeconstructionElement)* RIGHT_PARENTHESIS EQUAL initializer:Expression SEMICOLON  as TypedTupleDeconstruction
+    ;
+
+rule TupleDeconstructionElement = type:TypeReference name:IDENTIFIER;
+
+rule ReturnStatement
+    = RETURN refKeyword:REF? value:Expression? SEMICOLON
+    ;
+
+rule IfStatement
+    = IF LEFT_PARENTHESIS condition:Expression RIGHT_PARENTHESIS thenBranch:Block
+      elseBranch:ElseClause?
+    ;
+
+rule ElseClause
+    = ELSE elseIf:IfStatement   as ElseIf
+    | ELSE elseBlock:Block      as ElseBlock
+    ;
+
+rule WhileStatement = WHILE LEFT_PARENTHESIS condition:Expression RIGHT_PARENTHESIS body:Block;
+
+rule ForStatement = FOR LEFT_PARENTHESIS initializer:ForInitializer? SEMICOLON condition:Expression? SEMICOLON iterator:Expression? RIGHT_PARENTHESIS body:Block;
+
+rule ForInitializer
+    = variableDeclaration:TypeReference name:(IDENTIFIER | DISCARD) EQUAL initializer:Expression  as ForInitializerVariableDeclaration
+    | varDeclaration:VAR name:(IDENTIFIER | DISCARD) EQUAL initializer:Expression                 as ForInitializerVarDeclaration
+    | type:TypeReference name:(IDENTIFIER | DISCARD) COLON_EQUAL source:VoidCoalescing             as ForInitializerTypedTake
+    | VAR name:(IDENTIFIER | DISCARD) COLON_EQUAL source:VoidCoalescing                            as ForInitializerInferredTake
+    | expression:Expression                                                            as ForInitializerExpression
+    ;
+
+rule ForeachStatement
+    = FOREACH LEFT_PARENTHESIS type:TypeReference name:(IDENTIFIER | DISCARD) IN collection:Expression RIGHT_PARENTHESIS body:Block  as TypedForeach
+    | FOREACH LEFT_PARENTHESIS VAR name:(IDENTIFIER | DISCARD) IN collection:Expression RIGHT_PARENTHESIS body:Block                 as VarForeach
+    ;
+
+rule BreakStatement = BREAK SEMICOLON;
+
+rule RefRebindStatement = REF name:RefRebindName EQUAL REF source:Expression SEMICOLON;
+
+rule RefRebindName = identifier:IDENTIFIER;
+
+rule ExpressionStatement = discard:DiscardPrefix? expression:Expression SEMICOLON;
+
+rule DiscardPrefix = DISCARD EQUAL;
+
+// Both are tried after ExpressionStatement, which no exchange satisfies, so an ordinary statement
+// never pays for parsing its operands a second time.
+rule TakeDeclarationStatement
+    = readonlyModifier:READONLY? !(REF READONLY) ownershipSpecifier:OwnershipSpecifier? type:TypeReference name:(IDENTIFIER | DISCARD) COLON_EQUAL source:VoidCoalescing SEMICOLON  as TypedTakeDeclaration
+    | readonlyModifier:READONLY? !(REF READONLY) ownershipSpecifier:OwnershipSpecifier? VAR name:(IDENTIFIER | DISCARD) COLON_EQUAL source:VoidCoalescing SEMICOLON             as InferredTakeDeclaration
+    ;
+
+rule ExchangeStatement = left:VoidCoalescing operator:(COLON_EQUAL_COLON | COLON_EQUAL) right:VoidCoalescing SEMICOLON;
+
+// ─── Parser Rules — Context Statements ──────────────────────────────────────
+
+rule WithVarDeclarationStatement = WITH VAR name:IDENTIFIER EQUAL initializer:Expression SEMICOLON;
+rule WithTypedDeclarationStatement = WITH type:TypeReference name:IDENTIFIER EQUAL initializer:Expression SEMICOLON;
+rule WithDiscardDeclarationStatement = WITH type:TypeReference DISCARD EQUAL initializer:Expression SEMICOLON;
+rule WithPushStatement = WITH value:Expression SEMICOLON;
+rule WithBlockStatement = WITH LEFT_PARENTHESIS expression:Expression RIGHT_PARENTHESIS body:Block;
+rule WithVarBlockStatement = WITH LEFT_PARENTHESIS VAR name:IDENTIFIER EQUAL initializer:Expression RIGHT_PARENTHESIS body:Block;
+
+// ─── Parser Rules — With Clause (Method Signature Context Bindings + This-Tier) ─
+
+rule WithClause
+    = WITH DISCIPLINE_SLOT LEFT_PARENTHESIS parameter:IDENTIFIER RIGHT_PARENTHESIS as ProjectedCaptureClause
+    | WITH READONLY REF LEFT_PARENTHESIS parameter:IDENTIFIER RIGHT_PARENTHESIS as LiveCaptureClause
+    | WITH captureKind:(IDENTIFIER | FROZEN) LEFT_PARENTHESIS parameter:IDENTIFIER RIGHT_PARENTHESIS as ReceiverCaptureClause
+    | WITH !(REF READONLY) tier:OwnershipSpecifier  as ThisTierWithClause
+    | WITH type:TypeReference name:IDENTIFIER as ContextWithClause
+    ;
+
+// ─── Parser Rules — Expressions (Precedence Climbing) ───────────────────────
+// Precedence is structural, from loosest to tightest binding:
+//   Lambda < Assignment < VoidCoalescing < LogicalOr < LogicalAnd < Equality
+//   < Relational < BitwiseOr < BitwiseXor < BitwiseAnd < Shift < Additive < Multiplicative < Range < Unary < Postfix < Primary
+// Expression tries LambdaExpression first; it matches only a parameter list followed by `=>`, so a
+// lambda binds looser than every operator including `=`, and anything else backtracks to Assignment.
+
+@memo
+rule Expression
+    = lambda:LambdaExpression  as LambdaForm
+    | assignment:Assignment    as AssignmentForm
+    ;
+
+// The value is a full Expression so a lambda is reachable on the right, and assignment is right-associative.
+rule Assignment = target:VoidCoalescing (operator:(EQUAL | EQUAL_COLON | QUESTION_QUESTION_EQUAL | PLUS_EQUAL | MINUS_EQUAL
+                                                   | STAR_EQUAL | SLASH_EQUAL | PERCENT_EQUAL | AMPERSAND_EQUAL | PIPE_EQUAL | CARET_EQUAL | LEFT_SHIFT_EQUAL | RIGHT_SHIFT_EQUAL) value:Expression)?;
+
+rule VoidCoalescing = left:LogicalOr (QUESTION_QUESTION right:LogicalOr)*;
+
+rule LogicalOr  = left:LogicalAnd (LOGICAL_OR right:LogicalAnd)*;
+rule LogicalAnd = left:Equality   (LOGICAL_AND right:Equality)*;
+rule Equality   = left:Relational (operator:(EQUAL_EQUAL | NOT_EQUAL) right:Relational)*;
+rule Relational
+    = left:BitwiseOr IS pattern:Pattern                                          as IsExpression
+    | left:BitwiseOr AS targetType:TypeReference                                 as AsExpression
+    | left:BitwiseOr (operator:(LESS_THAN | GREATER_THAN | LESS_THAN_OR_EQUAL
+                              | GREATER_THAN_OR_EQUAL) right:BitwiseOr)*         as RelationalComparison
+    ;
+rule BitwiseOr = left:BitwiseXor (PIPE right:BitwiseXor)*;
+rule BitwiseXor = left:BitwiseAnd (CARET right:BitwiseAnd)*;
+rule BitwiseAnd = left:Shift (AMPERSAND right:Shift)*;
+rule Shift = left:Additive (operator:ShiftOperator right:Additive)*;
+rule ShiftOperator
+    = first:LESS_THAN second:LESS_THAN as LeftShift
+    | first:GREATER_THAN second:GREATER_THAN as RightShift
+    ;
+rule Additive   = left:Multiplicative (operator:(PLUS | MINUS) right:Multiplicative)*;
+rule Multiplicative = left:Range (operator:(STAR | SLASH | MODULO) right:Range)*;
+
+rule Range
+    = start:Unary? DOTDOT end:Unary?   as RangeExpression
+    | operand:Unary                    as NonRange
+    ;
+
+@memo
+rule Unary
+    = !ParenthesizedIndexRead LEFT_PARENTHESIS targetType:TypeReference RIGHT_PARENTHESIS operand:Unary  as CastExpression
+    // An `async` lambda is taken by Expression's LambdaExpression alternative before Unary is reached;
+    // a non-lambda such as `async foo()` falls through to the ASYNC alternatives here.
+    | primary:Postfix              as PostfixExpression
+    | ASYNC hint:IDENTIFIER body:Block                                            as AsyncHintBlockExpression
+    | ASYNC body:Block                                                            as AsyncBlockExpression
+    | ASYNC operand:Unary                                                         as AsyncExpression
+    | AWAIT operand:Unary                                                         as AwaitExpression
+    | TILDE operand:Unary          as BitwiseNot
+    | EXCLAMATION operand:Unary    as LogicalNot
+    | operator:(PLUS_PLUS | MINUS_MINUS) operand:Unary  as PrefixIncrement
+    | MINUS operand:Unary          as Negate
+    | CARET operand:Unary          as FromEndExpression
+    ;
+
+@memo
+rule Postfix = target:Primary suffix:PostfixSuffix*;
+
+rule PostfixSuffix
+    = QUESTION_DOT name:IDENTIFIER !IndexReadArgument typeArgs:TypeArgumentList? LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS  as OptionalMethodCallSuffix
+    | QUESTION_DOT name:IDENTIFIER                                                as OptionalMemberAccessSuffix
+    | DOT name:IDENTIFIER !IndexReadArgument typeArgs:TypeArgumentList? LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS  as MethodCallSuffix
+    // A generic method named as a VALUE with its type arguments stated, `Api.Same<int>` with no call.
+    // Committed to only where `>` is followed by a token that ends an expression, which no comparison
+    // chain can be -- `>` needs a right operand -- so `Use(a.b < c, d > e)` stays two comparisons. `>`
+    // itself is NOT in the set: `Box<Span<T, unknown>> b;` would read its inner list as one of these.
+    | DOT name:IDENTIFIER typeArgs:TypeArgumentList &(SEMICOLON | COMMA | RIGHT_PARENTHESIS | RIGHT_BRACKET | RIGHT_BRACE)  as GenericMethodGroupSuffix
+    | DOT name:IDENTIFIER                                                         as MemberAccessSuffix
+    | LEFT_BRACKET index:Expression RIGHT_BRACKET                                 as IndexSuffix
+    | LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS                       as InvocationSuffix
+    | SWITCH LEFT_BRACE arms:SwitchArmList? RIGHT_BRACE                           as SwitchExpressionSuffix
+    | EXCLAMATION                                                                 as PropagationSuffix
+    | operator:(PLUS_PLUS | MINUS_MINUS)                                          as IncrementSuffix
+    | ELLIPSIS                                                                    as SpreadSuffix
+    ;
+
+rule SwitchArmList = SwitchArm (COMMA SwitchArm)* COMMA?;
+
+rule SwitchArm = pattern:Pattern guard:WhenGuard? SUCH_THAT result:Expression;
+
+// Bounded to VoidCoalescing so a lambda or assignment in the guard cannot consume the arm's `=>`.
+rule WhenGuard = WHEN condition:VoidCoalescing;
+
+@memo
+rule Primary
+    = integerLiteral:INTEGER_LITERAL                                               as IntegerLiteralExpression
+    | hexLiteral:HEX_LITERAL                                                       as HexLiteralExpression
+    | binaryLiteral:BINARY_LITERAL                                                 as BinaryLiteralExpression
+    | floatLiteral:FLOAT_LITERAL                                                   as FloatLiteralExpression
+    | stringLiteral:STRING_LITERAL                                                 as StringLiteralExpression
+    | regexLiteral:REGEX_LITERAL                                                   as RegexLiteralExpression
+    | interpolatedString:InterpolatedString                                        as InterpolatedStringExpression
+    | charLiteral:CHAR_LITERAL                                                     as CharLiteralExpression
+    | TRUE                                                                         as TrueLiteralExpression
+    | FALSE                                                                        as FalseLiteralExpression
+    | THIS                                                                         as ThisExpression
+    | FIELD                                                                        as FieldKeywordExpression
+    | NEW type:ElementTypeRef LEFT_BRACKET size:Expression RIGHT_BRACKET            as ArrayCreationExpression
+    | STACKALLOC type:ElementTypeRef LEFT_BRACKET size:Expression RIGHT_BRACKET     as StackallocExpression
+    | NEW type:QualifiedIdentifier typeArgs:TypeArgumentList? LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS initializer:PropertyInitializerBlock? as ObjectCreationExpression
+    | NEW type:QualifiedIdentifier typeArgs:TypeArgumentList? initializer:PropertyInitializerBlock as ObjectCreationExpressionNoArgs
+    | NEW LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS initializer:PropertyInitializerBlock? as TargetTypedNewExpression
+    | NEW LEFT_BRACE properties:AnonymousPropertyList RIGHT_BRACE as AnonymousTypeExpression
+    | NEW initializer:PropertyInitializerBlock as TargetTypedNewExpressionNoArgs
+    | LEFT_PARENTHESIS first:TupleLiteralElement COMMA rest:TupleLiteralElement (COMMA additional:TupleLiteralElement)* RIGHT_PARENTHESIS as TupleLiteralExpression
+    | LEFT_PARENTHESIS inner:Expression RIGHT_PARENTHESIS                          as ParenthesizedExpression
+    | DEFAULT LEFT_PARENTHESIS type:TypeReference RIGHT_PARENTHESIS               as DefaultExpression
+    | DEFAULT                                                                      as DefaultLiteralExpression
+    | LEFT_BRACKET elements:ArrayElementList? RIGHT_BRACKET                         as ArrayLiteralExpression
+    | name:IDENTIFIER !IndexReadArgument typeArgs:TypeArgumentList LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS as GenericInvocationExpression
+    | type:QualifiedIdentifier typeArgs:TypeArgumentList DOT member:IDENTIFIER !IndexReadArgument methodTypeArgs:TypeArgumentList LEFT_PARENTHESIS arguments:ArgumentList? RIGHT_PARENTHESIS as GenericTypeMethodCallExpression
+    // A member named through a constructed generic, `Task<int>.WhenAll(...)`. Committed to only when
+    // `>` is followed by `.name`, which no comparison chain can be, so `a < b > .c` is never read as
+    // one -- the same token that disambiguates the two readings in C#.
+    | type:QualifiedIdentifier typeArgs:TypeArgumentList DOT member:IDENTIFIER   as GenericTypeMemberAccessExpression
+    | name:IDENTIFIER typeArgs:TypeArgumentList &(SEMICOLON | COMMA | RIGHT_PARENTHESIS | RIGHT_BRACKET | RIGHT_BRACE)  as GenericNameExpression
+    | name:IDENTIFIER                                                              as IdentifierExpression
+    | typeRef:TypeReference                                                        as TypeLiteralExpression
+    ;
+
+rule TupleLiteralElement
+    = name:IDENTIFIER COLON value:Expression  as NamedTupleLiteralElement
+    | value:Expression                         as UnnamedTupleLiteralElement
+    ;

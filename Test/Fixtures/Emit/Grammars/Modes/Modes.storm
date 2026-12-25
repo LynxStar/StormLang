@@ -1,0 +1,17 @@
+grammar Modes;
+hidden token WS = `[ \t\r\n]+`;
+token IDENT = `[a-zA-Z_][a-zA-Z0-9_]*`;
+token NUMBER = `\d+(\.\d+)?`;
+token LBRACE = "{" => push default;
+token RBRACE = "}" => pop;
+token INTERP_START = "$\"" => push Interpolation;
+mode Interpolation {
+    token INTERP_TEXT = `[^"\\{]+`;
+    token INTERP_ESCAPE = `\\.`;
+    token INTERP_OPEN = "{" => push default;
+    token INTERP_END = "\"" => pop;
+}
+mode Unused {
+}
+rule Part = text:INTERP_TEXT as Text | INTERP_ESCAPE as Escape | INTERP_OPEN hole:Expr RBRACE as Hole;
+rule Expr = name:IDENT as Name | value:NUMBER as Number | INTERP_START parts:Part* INTERP_END as Interpolated;

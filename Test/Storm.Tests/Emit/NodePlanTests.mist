@@ -1,0 +1,114 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Emit;
+
+public sealed class NodePlanTests
+{
+    [Fact]
+    [Trait("Tier", "1")]
+    public void ARepeatedSequenceOfTwoCapturesIsOneGroupHoldingOnlyItsOwnLabels()
+    {
+        var groups = AnonymousGroups.Detect(Shape.Alternative("a:Elem (op:(LT | GT) right:Elem)*"));
+        var group = Assert.Single(groups, candidate => true);
+
+        Assert.Equal(0, group.Index);
+        Assert.Equal("ZeroOrMoreIR", ExpressionTree.NameOf(group.Wrapper));
+        Assert.Equal("op right", TextOps.Join(" ", group.Labels.Select(label => label.Label)));
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("name:IDENT Elem?", "Name=name Elem=Elem")]
+    [InlineData("name:IDENT (COMMA Elem)?", "Name=name Elem=Elem")]
+    [InlineData("first:Elem (LT (COMMA rest:Elem)* GT)?", "First=first Elems+=rest GT=GT")]
+    [InlineData("first:Elem (COMMA Elem?)*", "First=first COMMAs+=COMMA Elems+=Elem")]
+    [InlineData("first:Elem (COMMA (LT Elem GT))*", "First=first COMMAs+=COMMA Elems+=Elem")]
+    [InlineData("first:Elem (COMMA more:Elem?)*", "First=first COMMAs+=COMMA More+=Elem")]
+    [InlineData("name:IDENT held:(COMMA inner:Elem)?", "Name=name Inner=inner Held=inner")]
+    [InlineData("name:IDENT held:(COMMA Elem)?", "Name=name Held=Elem")]
+    [InlineData("held:(inner:Elem)?", "Inner=inner Held=inner")]
+    [InlineData("name:IDENT (COMMA inner:Elem)?", "Name=name Inner=inner Elem=inner")]
+    [InlineData("name:IDENT (inner:Elem)?", "Name=name Inner=inner Elem=inner")]
+    public void EachPropertyIsFilledByTheElementItHolds(string shape, string filled)
+    {
+        var names = new Dictionary<ExpressionIR, string>();
+        var alternative = Shape.Alternative(shape, names);
+        var rule = new RuleIR("Item", new List<RuleAlternativeIR> { alternative });
+
+        Assert.Equal(filled, Filled(NodePlanner.Slots(rule, alternative, "ItemNode"), names));
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("name:IDENT Elem?", "name:IDENT held:(COMMA Elem)?", "Name=name Held=Elem")]
+    [InlineData("LT held:(COMMA inner:Elem)?", "GT held:(COMMA inner:Elem)?", "GT=GT Inner=inner Held=inner")]
+    [InlineData("LT held:(COMMA inner:Elem)?", "GT held:(COMMA Elem)?", "GT=GT Held=Elem")]
+    [InlineData("inner:Elem LT held:Elem?", "GT held:(COMMA inner:Elem)?", "GT=GT Inner=inner Held=inner")]
+    [InlineData("first:Elem (COMMA rest:Elem)* GT", "LT rest:Elem", "LT=LT Rest=rest")]
+    [InlineData("rest:Elem GT", "LT (COMMA rest:Elem)+", "LT=LT Elems+=rest")]
+    [InlineData("LT held:(COMMA inner:Elem)?", "GT held:(COMMA other:Elem)?", "GT=GT Other=other Held=other")]
+    [InlineData("LT held:(COMMA first:Elem second:Elem)?", "GT held:(COMMA first:Elem second:Elem)?", "GT=GT Group0=group Held=first")]
+    [InlineData("first:Elem", "second:Elem", "Second=second")]
+    public void EachUnnamedAlternativeFillsAllItsCapturesAndForwardingAliases(string firstShape, string laterShape, string filled)
+    {
+        var names = new Dictionary<ExpressionIR, string>();
+        var later = Shape.Alternative(laterShape, names);
+        var rule = new RuleIR("Item", new List<RuleAlternativeIR> { Shape.Alternative(firstShape), later });
+
+        Assert.Equal(filled, Filled(NodePlanner.Slots(rule, later, "ItemNode"), names));
+    }
+
+    private static string Filled(List<NodeSlot> slots, Dictionary<ExpressionIR, string> names)
+    {
+        return TextOps.Join(" ", slots.Select(slot => Filled(slot, names)));
+    }
+
+    private static string Filled(NodeSlot slot, Dictionary<ExpressionIR, string> names)
+    {
+        var source = "group";
+        if (names.ContainsKey(slot.Source))
+        {
+            source = names[slot.Source];
+        }
+
+        if (slot.Appends)
+        {
+            return $"{slot.Name}+={source}";
+        }
+
+        return $"{slot.Name}={source}";
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("held:(SEMI | Args)", "The labelled alternation 'held' in rule 'Item' must be a choice between single tokens: give any other choice a rule of its own")]
+    [InlineData("(SEMI | Args)", "An unlabelled alternation in rule 'Item' must be a choice between single tokens: give any other choice a rule of its own")]
+    [InlineData("(key:IDENT held:(SEMI | Args))*", "The labelled alternation 'held' in rule 'Item' must be a choice between single tokens: give any other choice a rule of its own")]
+    [InlineData("held:(COMMA SEMI)", "The label 'held' in rule 'Item' is on a group with no ?, * or +: label an element inside it instead")]
+    [InlineData("(key:IDENT (COMMA Args)? value:IDENT)*", "Rule 'Item' parses an unlabelled 'Args' inside a repeated or optional group, where no field of the group keeps its node: label it")]
+    [InlineData("SP", "Rule 'Item' names the hidden token 'SP', which the parser never sees")]
+    [InlineData("held:(COMMA (SEMI | LP) RP)?", "")]
+    [InlineData("first:Args (LP (COMMA rest:Args)* RP)?", "")]
+    [InlineData("(key:IDENT COMMA? value:IDENT)*", "")]
+    [InlineData("first:Args (COMMA (LP Args RP))*", "")]
+    [InlineData("Args?", "")]
+    public void OnlyAShapeNoPropertyCanHoldOrNoParserCanMatchIsRefused(string shape, string refusal)
+    {
+        Assert.Equal(refusal, TextOps.Join("|", UnemittableShapes.Find("Item", Shape.Alternative("name:IDENT " + shape))));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void AnElementOnlyATokenMayHoldIsRefusedInARule()
+    {
+        var elements = new List<ExpressionIR> { new CharClassIR("[a]"), new RegexLiteralIR("a"), new InlineFragmentIR("F", new StringLiteralIR("a")) };
+        var alternative = new RuleAlternativeIR(void, new List<FieldLabelIR>(), new SequenceIR(elements));
+
+        Assert.Equal("Rule 'R' uses a character class where the parser cannot match it|Rule 'R' uses a regular expression where the parser cannot match it"
+            + "|Rule 'R' uses a fragment where the parser cannot match it", TextOps.Join("|", UnemittableShapes.Find("R", alternative)));
+    }
+}

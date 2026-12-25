@@ -1,0 +1,49 @@
+storm-ir 1
+namespace =Modes.Generated
+name =Modes
+modes =default =Interpolation =Unused
+x regex =[\0020\005ct\005cr\005cn]+
+t =WS 0 1 0 0 =default none =WS
+x regex =[a-zA-Z_][a-zA-Z0-9_]*
+t =IDENT 1 0 1 0 =default none =IDENT
+x regex =\005cd+(\005c.\005cd+)?
+t =NUMBER 2 0 2 0 =default none =NUMBER
+x lit ={
+t =LBRACE 3 0 3 0 =default push=default =LBRACE
+x lit =}
+t =RBRACE 4 0 4 0 =default pop =RBRACE
+x lit =$"
+t =INTERP_START 5 0 5 0 =default push=Interpolation =INTERP_START
+x regex =[^"\005c\005c{]+
+t =INTERP_TEXT 6 0 6 0 =Interpolation none =INTERP_TEXT
+x regex =\005c\005c.
+t =INTERP_ESCAPE 7 0 7 0 =Interpolation none =INTERP_ESCAPE
+x lit ={
+t =INTERP_OPEN 8 0 8 0 =Interpolation push=default =INTERP_OPEN
+x lit ="
+t =INTERP_END 9 0 9 0 =Interpolation pop =INTERP_END
+r =Part 0 =Part
+r =Expr 0 =Expr
+x tok 6 -
+a 0 =Text 10 1 =text 10
+x tok 7 -
+a 0 =Escape 11 0
+x tok 8 -
+x ref 1
+x tok 4 -
+x seq 12 13 14
+a 0 =Hole 15 1 =hole 13
+x tok 1 -
+a 1 =Name 16 1 =name 16
+x tok 2 -
+a 1 =Number 17 1 =value 17
+x tok 5 -
+x ref 0
+x zom 19
+x tok 9 -
+x seq 18 20 21
+a 1 =Interpolated 22 1 =parts 20
+tokens 0 1 2 3 4 5 6 7 8 9
+rules 0 1
+memo =Part =Expr
+traits

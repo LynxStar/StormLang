@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Emit;
+
+public sealed class NodeChildrenTests
+{
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("first:Elem / second:Elem", "switch (__StormAlternative) { case 0: yield return First; yield break; case 1: yield return Second; yield break; }")]
+    [InlineData("(a:Elem b:Elem)* SEMI / LT (c:Elem d:Elem)*", "switch (__StormAlternative) { case 0: foreach (var groupItem in Group0) { yield return groupItem.A; yield return groupItem.B; } yield break; case 1: foreach (var groupItem in Group0Alternative2) { yield return groupItem.C; yield return groupItem.D; } yield break; }")]
+    [InlineData("(a:Elem b:Elem)* SEMI / LT (b:Elem a:Elem)*", "switch (__StormAlternative) { case 0: foreach (var groupItem in Group0) { yield return groupItem.A; yield return groupItem.B; } yield break; case 1: foreach (var groupItem in Group0Alternative2) { yield return groupItem.B; yield return groupItem.A; } yield break; }")]
+    [InlineData("Elem second:Elem", "yield return Elem; yield return Second;")]
+    [InlineData("x:Elem (COMMA a:Elem b:Elem)* SEMI y:Elem", "yield return X; foreach (var groupItem in Group0) { yield return groupItem.A; yield return groupItem.B; } yield return Y;")]
+    [InlineData("name:IDENT held:(COMMA inner:Elem)?", "if (Inner != null) { yield return Inner; }")]
+    [InlineData("name:IDENT held:(COMMA Elem)?", "if (Held != null) { yield return Held; }")]
+    [InlineData("held:(inner:Elem)?", "if (Inner != null) { yield return Inner; }")]
+    [InlineData("name:IDENT (COMMA inner:Elem)?", "if (Inner != null) { yield return Inner; }")]
+    [InlineData("name:IDENT (inner:Elem)?", "if (Inner != null) { yield return Inner; }")]
+    [InlineData("held:(COMMA inner:Elem)*", "foreach (var child in Held) { yield return child; }")]
+    [InlineData("(COMMA held:(LT inner:Elem GT)?)*", "foreach (var child in Inner) { yield return child; }")]
+    [InlineData("name:IDENT held:(COMMA first:Elem second:Elem)?", "if (Group0 != null) { yield return Group0.Value.First; yield return Group0.Value.Second; }")]
+    [InlineData("name:IDENT held:(COMMA Elem second:Elem)?", "if (Group0 != null) { yield return Group0.Value.Elem; yield return Group0.Value.Second; }")]
+    [InlineData("held:(COMMA first:Elem second:Elem)*", "foreach (var groupItem in Group0) { yield return groupItem.First; yield return groupItem.Second; }")]
+    [InlineData("name:IDENT held:(COMMA first:Elem rest:Elem*)?", "if (Group0 != null) { yield return Group0.Value.First; if (!Group0.Value.Rest.IsDefault) { foreach (var child in Group0.Value.Rest) { yield return child; } } }")]
+    [InlineData("(first:Elem more:Elem? rest:Elem*)*", "foreach (var groupItem in Group0) { yield return groupItem.First; if (groupItem.More != null) { yield return groupItem.More; } if (!groupItem.Rest.IsDefault) { foreach (var child in groupItem.Rest) { yield return child; } } }")]
+    [InlineData("head:IDENT (key:IDENT (LT value:Elem GT)? SEMI)*", "foreach (var groupItem in Group0) { if (groupItem.Group0 != null) { yield return groupItem.Group0.Value.Value; } }")]
+    [InlineData("(first:Elem (COMMA rest:Elem)*)*", "foreach (var groupItem in Group0) { yield return groupItem.First; if (!groupItem.Group0.IsDefault) { foreach (var groupItem1 in groupItem.Group0) { yield return groupItem1.Rest; } } }")]
+    [InlineData("head:Elem (key:IDENT COMMA? value:IDENT)*", "yield return Head;")]
+    [InlineData("a:Elem COMMA / SEMI", "switch (__StormAlternative) { case 0: yield return A; yield break; case 1: yield break; }")]
+    [InlineData("a:Elem COMMA / a:Elem SEMI", "switch (__StormAlternative) { case 0: yield return A; yield break; case 1: yield return A; yield break; }")]
+    [InlineData("a:Elem COMMA / SEMI (COMMA a:Elem)*", "switch (__StormAlternative) { case 0: yield return A; yield break; case 1: foreach (var child in Elems) { yield return child; } yield break; }")]
+    [InlineData("a:Elem COMMA / SEMI (COMMA a:Elem)+", "switch (__StormAlternative) { case 0: yield return A; yield break; case 1: foreach (var child in Elems) { yield return child; } yield break; }")]
+    public void ChildrenYieldsEachNodeTheNodeHoldsOnce(string shape, string children)
+    {
+        Assert.Equal(children, ChildrenOfItem(Ast(shape, false)));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void ADirectCaptureInALaterAlternativeTakesPrecedenceOverAnObsoleteGroupShim()
+    {
+        var ast = Ast("(a:Elem b:Elem)* SEMI / a:Elem COMMA", true);
+
+        Assert.Single(Fixtures.Split(ast, '\n'), line => line.Contains(" A { get; set; }"));
+        Assert.DoesNotContain(" A =>", ast);
+        Assert.Contains(" B =>", ast);
+        Assert.Contains("yield return A;", ast);
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShimsAndTheirLinqImportAppearOnlyWhenAskedFor(bool withShims)
+    {
+        var ast = Ast("(a:Elem b:Elem)* SEMI", withShims);
+
+        Assert.Equal(withShims, ast.Contains("[Obsolete("));
+        Assert.Equal(withShims, ast.Contains("using System.Linq;"));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void AContextBuiltWithoutTheFlagEmitsShims()
+    {
+        Assert.True(new EmissionContext("N", "G", new GrammarIR(new List<TokenIR>(), new List<RuleIR>())).EmitObsoleteShims);
+    }
+
+    private static string Ast(string shape, bool withShims)
+    {
+        var grammar = new GrammarIR(new List<TokenIR>(), new List<RuleIR> { Shape.Rule("Elem"), Shape.Item(shape) });
+        return AstEmitter.EmitAstNodes(new EmissionContext("N", "G", grammar, Storm.Analyze.MemoizationPlan.Empty(), new List<TraitIR>(), new Dictionary<string, List<TraitIR>>(), withShims));
+    }
+
+    private static string Unindented(string line)
+    {
+        var start = 0;
+        while (start < line.Length && line[start] == ' ')
+        {
+            start = start + 1;
+        }
+
+        return TextOps.Slice(line, start, line.Length);
+    }
+
+    private static string ChildrenOfItem(string ast)
+    {
+        var body = new List<string>();
+        var isInItem = false;
+        var depth = -1;
+        foreach (var line in Fixtures.Split(ast, '\n').Select(text => Unindented(text)))
+        {
+            isInItem = isInItem || line.Contains("sealed class ItemNode ");
+            if (isInItem && line.Contains(" Children()"))
+            {
+                depth = 0;
+            }
+            else if (depth >= 0)
+            {
+                if (line == "}")
+                {
+                    depth = depth - 1;
+                }
+
+                if (depth > 0)
+                {
+                    body.Add(line);
+                }
+                else if (body.Count > 0)
+                {
+                    return TextOps.Join(" ", body);
+                }
+
+                if (line == "{")
+                {
+                    depth = depth + 1;
+                }
+            }
+        }
+
+        return "";
+    }
+}

@@ -1,0 +1,133 @@
+using System.Collections.Generic;
+using System.Text;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public static class Names
+{
+    public static string PascalCase(string name)
+    {
+        if (name.Length == 0)
+        {
+            return "Value";
+        }
+
+        return $"{TextOps.ToUpper(name[0])}{TextOps.Slice(name, 1, name.Length)}";
+    }
+
+    public static string CamelCase(string name)
+    {
+        if (name.Length == 0)
+        {
+            return name;
+        }
+
+        return $"{TextOps.ToLower(name[0])}{TextOps.Slice(name, 1, name.Length)}";
+    }
+
+    public static string Unique(string name, HashSet<string> used)
+    {
+        var candidate = name;
+        var suffix = 2;
+        while (!used.Add(candidate))
+        {
+            candidate = $"{name}{suffix}";
+            suffix = suffix + 1;
+        }
+
+        return candidate;
+    }
+
+    public static string NodeOf(RuleIR rule)
+    {
+        return rule.Name + "Node";
+    }
+
+    public static string TokenOf(TokenRefIR reference)
+    {
+        if (reference.Text is string text)
+        {
+            return SyntheticToken(text);
+        }
+
+        return reference.Token.Name;
+    }
+
+    public static string Identifier(string name)
+    {
+        var identifier = new StringBuilder();
+        foreach (char c in name)
+        {
+            if (TextOps.IsLetterOrDigit(c) || c == '_')
+            {
+                identifier.Append(c);
+            }
+            else
+            {
+                identifier.Append('_');
+            }
+        }
+
+        var text = identifier.ToString() ?? "";
+        if (text.Length == 0 || TextOps.IsDigit(text[0]))
+        {
+            return "_" + text;
+        }
+
+        return text;
+    }
+
+    // The name lowering gives a literal no declared token spells; a capture of any literal is named the same way.
+    public static string SyntheticToken(string literal)
+    {
+        var name = new StringBuilder("__SYNTH_");
+        foreach (char c in literal)
+        {
+            if (TextOps.IsLetterOrDigit(c) || c == '_')
+            {
+                name.Append(c);
+            }
+            else
+            {
+                name.Append(OperatorName(c));
+            }
+        }
+
+        return name.ToString() ?? "";
+    }
+
+    private static string OperatorName(char c)
+    {
+        return c switch
+        {
+            '+' => "PLUS",
+            '-' => "MINUS",
+            '*' => "STAR",
+            '/' => "SLASH",
+            '=' => "EQ",
+            '<' => "LT",
+            '>' => "GT",
+            '!' => "BANG",
+            '&' => "AMP",
+            '|' => "PIPE",
+            '(' => "LPAREN",
+            ')' => "RPAREN",
+            '{' => "LBRACE",
+            '}' => "RBRACE",
+            '[' => "LBRACKET",
+            ']' => "RBRACKET",
+            '.' => "DOT",
+            ',' => "COMMA",
+            ':' => "COLON",
+            ';' => "SEMI",
+            '?' => "QUESTION",
+            '@' => "AT",
+            '#' => "HASH",
+            '%' => "PERCENT",
+            '^' => "CARET",
+            '~' => "TILDE",
+            _ => "U" + TextOps.Hex(c, 4, true),
+        };
+    }
+}

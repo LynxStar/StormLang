@@ -1,0 +1,342 @@
+using System.Collections.Generic;
+using System.Text;
+using Storm.Analyze;
+using Storm.Emit;
+using Storm.Frontend;
+using Storm.IR;
+
+namespace Storm.Tests.Emit;
+
+// A temporary adapter: it reads the lowered grammars C# Storm recorded in Test/Fixtures/Emit, in the format its README
+// describes. Remove it once lowering to the IR exists in Mist.
+public sealed class EmissionSnapshot
+{
+    private readonly List<ExpressionIR> expressions;
+    private readonly List<TokenIR> tokens;
+    private readonly List<RuleIR> rules;
+    private readonly List<TraitIR> traits;
+    private readonly Dictionary<string, List<TraitIR>> bindings;
+    private List<string> fields;
+    private int at;
+    private string space;
+    private string name;
+    private List<string> modes;
+    private List<string> memoized;
+    private List<TokenIR> grammarTokens;
+    private List<RuleIR> grammarRules;
+    private List<TraitIR> grammarTraits;
+
+    private EmissionSnapshot()
+    {
+        expressions = new List<ExpressionIR>();
+        tokens = new List<TokenIR>();
+        rules = new List<RuleIR>();
+        traits = new List<TraitIR>();
+        bindings = new Dictionary<string, List<TraitIR>>();
+        fields = new List<string>();
+        at = 0;
+        space = "";
+        name = "";
+        modes = new List<string>();
+        memoized = new List<string>();
+        grammarTokens = new List<TokenIR>();
+        grammarRules = new List<RuleIR>();
+        grammarTraits = new List<TraitIR>();
+    }
+
+    public static EmissionSnapshot Read(List<string> lines)
+    {
+        var snapshot = new EmissionSnapshot();
+        foreach (var line in lines)
+        {
+            snapshot.fields = Fixtures.Split(line, ' ');
+            snapshot.at = 1;
+            snapshot.Definition(snapshot.fields[0]);
+        }
+
+        return snapshot;
+    }
+
+    public EmissionContext Context(bool withShims, bool withMemoization)
+    {
+        var plan = MemoizationPlan.Empty();
+        if (withMemoization)
+        {
+            plan = new MemoizationPlan(memoized);
+        }
+
+        return new EmissionContext(space, name, new GrammarIR(grammarTokens, grammarRules, modes), plan, grammarTraits, bindings, withShims);
+    }
+
+    private void Definition(string kind)
+    {
+        if (kind == "x")
+        {
+            expressions.Add(Expression(Next()));
+        }
+        else if (kind == "t")
+        {
+            tokens.Add(Token());
+        }
+        else if (kind == "r")
+        {
+            rules.Add(new RuleIR(Text(), new List<RuleAlternativeIR>(), Flag(), Text()));
+        }
+        else if (kind == "a")
+        {
+            var rule = rules[Number()];
+            var alternativeName = OptionalText();
+            var body = expressions[Number()];
+            rule.Alternatives.Add(new RuleAlternativeIR(alternativeName, Labels(), body));
+        }
+        else if (kind == "i")
+        {
+            traits.Add(Declared());
+        }
+        else if (kind == "bind")
+        {
+            var key = Text();
+            bindings[key] = Traits();
+        }
+        else
+        {
+            Heading(kind);
+        }
+    }
+
+    private void Heading(string kind)
+    {
+        if (kind == "namespace")
+        {
+            space = Text();
+        }
+        else if (kind == "name")
+        {
+            name = Text();
+        }
+        else if (kind == "modes")
+        {
+            modes = Texts();
+        }
+        else if (kind == "memo")
+        {
+            memoized = Texts();
+        }
+        else if (kind == "tokens")
+        {
+            while (HasMore())
+            {
+                grammarTokens.Add(tokens[Number()]);
+            }
+        }
+        else if (kind == "rules")
+        {
+            while (HasMore())
+            {
+                grammarRules.Add(rules[Number()]);
+            }
+        }
+        else if (kind == "traits")
+        {
+            grammarTraits = Traits();
+        }
+    }
+
+    private ExpressionIR Expression(string kind)
+    {
+        return kind switch
+        {
+            "seq" => new SequenceIR(Expressions()),
+            "alt" => new AlternationIR(Expressions()),
+            "opt" => new OptionalIR(expressions[Number()]),
+            "zom" => new ZeroOrMoreIR(expressions[Number()]),
+            "oom" => new OneOrMoreIR(expressions[Number()]),
+            "pred" => Predicate(),
+            "lit" => new StringLiteralIR(Text()),
+            "cls" => new CharClassIR(Text()),
+            "regex" => new RegexLiteralIR(Text()),
+            "tok" => new TokenRefIR(tokens[Number()], OptionalText()),
+            "ref" => new RuleRefIR(rules[Number()]),
+            "frag" => new InlineFragmentIR(Text(), expressions[Number()]),
+            _ => InlineBlock(),
+        };
+    }
+
+    private PredicateIR Predicate()
+    {
+        var isNegated = Flag();
+        return new PredicateIR(expressions[Number()], isNegated);
+    }
+
+    private InlineBlockIR InlineBlock()
+    {
+        var prefix = rules[Number()];
+        var elements = new List<ExpressionIR>();
+        var elementCount = Number();
+        while (elements.Count < elementCount)
+        {
+            elements.Add(expressions[Number()]);
+        }
+
+        var labels = Labels();
+        var arms = new List<InlineArmIR>();
+        var armCount = Number();
+        while (arms.Count < armCount)
+        {
+            arms.Add(new InlineArmIR(Text(), OptionalText(), rules[Number()], expressions[Number()], Labels()));
+        }
+
+        return new InlineBlockIR(prefix, elements, labels, arms);
+    }
+
+    private TokenIR Token()
+    {
+        return new TokenIR(Text(), expressions[Number()], Flag(), Number(), Flag(), Text(), Action(Next()), Text());
+    }
+
+    private static ModeActionIR Action(string action)
+    {
+        if (action == "pop")
+        {
+            return new PopModeIR();
+        }
+
+        if (action == "none")
+        {
+            return new NoModeActionIR();
+        }
+
+        return new PushModeIR(Unescape(TextOps.Slice(action, 5, action.Length)));
+    }
+
+    private TraitIR Declared()
+    {
+        var traitName = Text();
+        var composed = new List<TraitIR>();
+        var composedCount = Number();
+        while (composed.Count < composedCount)
+        {
+            composed.Add(traits[Number()]);
+        }
+
+        var members = new List<TraitFieldIR>();
+        while (HasMore())
+        {
+            members.Add(new TraitFieldIR(Text(), Text(), Flag(), Cardinality(Number())));
+        }
+
+        return new TraitIR(traitName, members, composed);
+    }
+
+    private static StormFieldCardinality Cardinality(int value)
+    {
+        return value switch
+        {
+            0 => StormFieldCardinality.One,
+            1 => StormFieldCardinality.Optional,
+            2 => StormFieldCardinality.ZeroOrMore,
+            _ => StormFieldCardinality.OneOrMore,
+        };
+    }
+
+    private List<FieldLabelIR> Labels()
+    {
+        var labels = new List<FieldLabelIR>();
+        var count = Number();
+        while (labels.Count < count)
+        {
+            labels.Add(new FieldLabelIR(Text(), expressions[Number()]));
+        }
+
+        return labels;
+    }
+
+    private List<ExpressionIR> Expressions()
+    {
+        var found = new List<ExpressionIR>();
+        while (HasMore())
+        {
+            found.Add(expressions[Number()]);
+        }
+
+        return found;
+    }
+
+    private List<TraitIR> Traits()
+    {
+        var found = new List<TraitIR>();
+        while (HasMore())
+        {
+            found.Add(traits[Number()]);
+        }
+
+        return found;
+    }
+
+    private List<string> Texts()
+    {
+        var found = new List<string>();
+        while (HasMore())
+        {
+            found.Add(Text());
+        }
+
+        return found;
+    }
+
+    private bool HasMore()
+    {
+        return at < fields.Count;
+    }
+
+    private string Next()
+    {
+        at = at + 1;
+        return fields[at - 1];
+    }
+
+    private int Number()
+    {
+        return System.Convert.ToInt32(Next());
+    }
+
+    private bool Flag()
+    {
+        return Next() == "1";
+    }
+
+    private string Text()
+    {
+        return OptionalText() ?? "";
+    }
+
+    private string? OptionalText()
+    {
+        var encoded = Next();
+        if (encoded == "-")
+        {
+            return void;
+        }
+
+        return Unescape(TextOps.Slice(encoded, 1, encoded.Length));
+    }
+
+    public static string Unescape(string encoded)
+    {
+        var text = new StringBuilder();
+        for (var i = 0; i < encoded.Length; i = i + 1)
+        {
+            if (encoded[i] == '\\')
+            {
+                text.Append(System.Convert.ToChar(System.Convert.ToInt32(TextOps.Slice(encoded, i + 1, i + 5), 16)));
+                i = i + 4;
+            }
+            else
+            {
+                text.Append(encoded[i]);
+            }
+        }
+
+        return text.ToString() ?? "";
+    }
+}

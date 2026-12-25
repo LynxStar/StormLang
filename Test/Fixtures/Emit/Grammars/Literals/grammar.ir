@@ -1,0 +1,55 @@
+storm-ir 1
+namespace =Literals.Generated
+name =Literals
+modes =default
+x cls =[a-z]
+x oom 0
+t =IDENT 1 0 0 0 =default none =IDENT
+x regex ="[^"]*"
+t =QUOTED 2 0 1 0 =default none =QUOTED
+x regex =[^a-z;"\005cn]+
+t =ANY 3 0 2 0 =default none =ANY
+x lit =;
+t =SEMI 4 0 3 0 =default none =SEMI
+r =Word 0 =Word
+r =Item 0 =Item
+r =Choice 0 =Choice
+r =Let 0 =Let
+r =Pun 0 =Pun
+r =Quoted 0 =Quoted
+r =Tab 0 =Tab
+x tok 0 =if
+a 0 - 5 1 =keyword 5
+x tok 0 -
+x tok 3 -
+x seq 6 7
+a 1 - 8 1 =name 6
+x tok 0 =if
+x tok 0 =of
+x tok 3 -
+x alt 9 10 11
+a 2 - 12 1 =op 12
+x tok 0 =let
+x tok 3 -
+x tok 0 -
+x seq 13 14 15
+a 3 - 16 0
+x tok 2 =+
+x tok 2 =+=
+x tok 0 -
+x seq 18 19
+x zom 20
+x seq 17 21
+a 4 - 22 0
+x tok 1 ="a"
+x tok 2 =\005c
+x seq 23 24
+a 5 - 25 0
+x tok 2 =\0009
+x tok 0 -
+x seq 26 27
+a 6 - 28 0
+tokens 0 1 2 3
+rules 0 1 2 3 4 5 6
+memo
+traits

@@ -1,0 +1,175 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class ParserSlot
+{
+    public string Target { get; }
+    public string Local { get; }
+    public CaptureType Type { get; }
+
+    private readonly string builderSuffix;
+
+    public ParserSlot(string target, string variable, CaptureType captured, string builderSuffix)
+    {
+        Target = target;
+        Local = variable;
+        Type = captured;
+        this.builderSuffix = builderSuffix;
+    }
+
+    public bool IsBuilt => Type.IsList;
+
+    public string Builder => Local + builderSuffix;
+
+    public string Value()
+    {
+        if (IsBuilt)
+        {
+            return $"{Builder}.ToImmutable()";
+        }
+
+        return Local;
+    }
+
+    public string Declaration()
+    {
+        if (IsBuilt)
+        {
+            return $"var {Builder} = ImmutableArray.CreateBuilder<{Type.Element}>();";
+        }
+
+        if (Type.IsOptional)
+        {
+            return $"{CSharpText.TypeName(Type)} {Local} = null;";
+        }
+
+        return $"{CSharpText.TypeName(Type)} {Local} = default;";
+    }
+
+    public List<string> Locals()
+    {
+        if (IsBuilt)
+        {
+            return new List<string> { Local, Builder };
+        }
+
+        return new List<string> { Local };
+    }
+}
+
+public sealed class ParserFeed
+{
+    public ParserSlot Slot { get; }
+    public bool Appends { get; }
+
+    public ParserFeed(ParserSlot slot, bool appends)
+    {
+        Slot = slot;
+        Appends = appends;
+    }
+}
+
+public sealed class GroupPlan
+{
+    public string StructName { get; }
+    public string Prefix { get; }
+    public List<FieldLabelIR> Labels { get; }
+    public List<GroupField> Fields { get; }
+
+    // A nested struct's fields are named after its simple name, and its values are built through its qualified one.
+    public GroupPlan(string simpleName, string structName, string prefix, SequenceIR sequence, List<FieldLabelIR> labels)
+    {
+        StructName = structName;
+        Prefix = prefix;
+        Labels = labels;
+        Fields = AnonymousGroups.Fields(simpleName, sequence, labels);
+    }
+}
+
+public sealed class ParserFrame
+{
+    private readonly ParserFrame? parent;
+    private readonly Dictionary<ExpressionIR, List<ParserFeed>> feeds;
+
+    public List<ParserSlot> Slots { get; }
+    public Dictionary<ExpressionIR, List<GroupPlan>> Groups { get; }
+
+    public ParserFrame(ParserFrame? parent)
+    {
+        this.parent = parent;
+        feeds = new Dictionary<ExpressionIR, List<ParserFeed>>();
+        Slots = new List<ParserSlot>();
+        Groups = new Dictionary<ExpressionIR, List<GroupPlan>>();
+    }
+
+    public void Feed(ExpressionIR source, ParserSlot slot, bool appends)
+    {
+        if (!feeds.ContainsKey(source))
+        {
+            feeds[source] = new List<ParserFeed>();
+        }
+
+        feeds[source].Add(new ParserFeed(slot, appends));
+    }
+
+    public void AddGroup(ExpressionIR sequence, GroupPlan plan)
+    {
+        if (!Groups.ContainsKey(sequence))
+        {
+            Groups[sequence] = new List<GroupPlan>();
+        }
+
+        Groups[sequence].Add(plan);
+    }
+
+    public List<ParserFeed> FeedsOf(ExpressionIR source)
+    {
+        var found = new List<ParserFeed>();
+        if (feeds.ContainsKey(source))
+        {
+            found.AddRange(feeds[source]);
+        }
+
+        if (parent is ParserFrame outer)
+        {
+            found.AddRange(outer.FeedsOf(source));
+        }
+
+        return found;
+    }
+
+    public List<string> Locals()
+    {
+        return Slots.SelectMany(slot => slot.Locals()).ToList();
+    }
+
+    public List<ParserSlot> FedBelow(List<ExpressionIR> roots)
+    {
+        var slots = new List<ParserSlot>();
+        foreach (var root in roots)
+        {
+            CollectFed(root, slots);
+        }
+
+        return slots;
+    }
+
+    private void CollectFed(ExpressionIR expression, List<ParserSlot> slots)
+    {
+        foreach (var feed in FeedsOf(expression))
+        {
+            if (!slots.Contains(feed.Slot))
+            {
+                slots.Add(feed.Slot);
+            }
+        }
+
+        foreach (var child in ExpressionTree.ConjoinedChildren(expression))
+        {
+            CollectFed(child, slots);
+        }
+    }
+}

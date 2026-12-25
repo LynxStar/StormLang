@@ -1,0 +1,84 @@
+storm-ir 1
+namespace =Predicates.Generated
+name =Predicates
+modes =default
+x cls =[a-z]
+x oom 0
+t =IDENT 1 0 0 0 =default none =IDENT
+x lit =<
+t =LT 2 0 1 0 =default none =LT
+x lit =>
+t =GT 3 0 2 0 =default none =GT
+x lit =;
+t =SEMI 4 0 3 0 =default none =SEMI
+x lit =,
+t =COMMA 5 0 4 0 =default none =COMMA
+x lit =(
+t =LP 6 0 5 0 =default none =LP
+x cls =[\0020]
+x oom 7
+t =WS 8 1 6 0 =default none =WS
+r =Args 0 =Args
+r =Item 0 =Item
+r =Ahead 0 =Ahead
+r =Without 0 =Without
+r =Pair 0 =Pair
+r =Word 0 =Word
+r =Start 0 =Start
+x tok 1 -
+x tok 0 -
+x tok 2 -
+x seq 9 10 11
+a 0 - 12 0
+x tok 0 -
+x ref 0
+x tok 3 -
+x tok 4 -
+x alt 15 16
+x pred 0 17
+x seq 13 14 18
+a 1 =Stated 19 2 =name 13 =args 14
+x tok 0 -
+x tok 5 -
+x pred 1 21
+x seq 20 22
+a 1 =Plain 23 1 =name 20
+x tok 0 -
+a 1 =Called 24 1 =name 24
+x tok 0 -
+x ref 0
+x pred 0 26
+x ref 0
+x seq 25 27 28
+a 2 - 29 2 =name 25 =rest 28
+x tok 0 -
+x ref 0
+x pred 1 31
+x seq 30 32
+a 3 - 33 1 =name 30
+x tok 0 -
+x tok 1 -
+x tok 2 -
+x alt 35 36
+x seq 34 37
+x pred 0 38
+x tok 0 -
+x tok 1 -
+x tok 2 -
+x alt 41 42
+x seq 39 40 43
+a 4 - 44 2 =name 40 =op 43
+x tok 0 =if
+x pred 0 45
+x tok 0 -
+x seq 46 47
+a 5 - 48 0
+x tok 0 =end
+x pred 1 49
+x ref 1
+x seq 50 51
+a 6 - 52 0
+tokens 0 1 2 3 4 5 6
+rules 0 1 2 3 4 5 6
+memo
+traits

@@ -1,0 +1,106 @@
+using System.Collections.Generic;
+
+namespace Storm.Emit;
+
+// The parts of a generated lexer that no grammar changes.
+public static class LexerSource
+{
+    public static List<string> Start()
+    {
+        return new List<string>
+        {
+            "var tokens = ImmutableArray.CreateBuilder<Token>();",
+            "var input = source.Contents;",
+            "var pos = 0;",
+            "var line = 1;",
+            "var col = 1;",
+            "var modeStack = new System.Collections.Generic.Stack<int>();",
+            "modeStack.Push(Mode_default);",
+        };
+    }
+
+    public static List<string> Scan()
+    {
+        return new List<string>
+        {
+            "var state = startState;",
+            "var lastAcceptKind = -1;",
+            "var lastAcceptPos = pos;",
+            "var scanPos = pos;",
+            "",
+            "if (acceptTable[state] >= 0)",
+            "{",
+            "    lastAcceptKind = acceptTable[state];",
+            "    lastAcceptPos = scanPos;",
+            "}",
+            "",
+            "while (scanPos < input.Length)",
+            "{",
+            "    var ch = input[scanPos];",
+            "    var cls = _charClass[(int)ch];",
+            "    var next = transTable[state, cls];",
+            "",
+            "    if (next < 0)",
+            "    {",
+            "        break;",
+            "    }",
+            "",
+            "    state = next;",
+            "    scanPos++;",
+            "",
+            "    if (acceptTable[state] >= 0)",
+            "    {",
+            "        lastAcceptKind = acceptTable[state];",
+            "        lastAcceptPos = scanPos;",
+            "    }",
+            "}",
+            "",
+            "if (lastAcceptKind >= 0 && lastAcceptPos > pos)",
+            "{",
+            "    var length = lastAcceptPos - pos;",
+            "    var span = new SourceSpan(pos, length);",
+            "    var lexeme = input.Substring(pos, length);",
+            "    var startPos = new LinePosition(line, col);",
+            "    for (var i = pos; i < lastAcceptPos; i++)",
+            "    {",
+            "        if (input[i] == '\\n')",
+            "        {",
+            "            line++;",
+            "            col = 1;",
+            "        }",
+            "        else",
+            "        {",
+            "            col++;",
+            "        }",
+            "    }",
+            "    var endPos = new LinePosition(line, col);",
+            "    var channel = IsHidden(lastAcceptKind) ? TokenChannel.Hidden : TokenChannel.Default;",
+            "    tokens.Add(new Token(lastAcceptKind, span, startPos, endPos, channel, lexeme));",
+            "    pos = lastAcceptPos;",
+        };
+    }
+
+    public static List<string> Reject()
+    {
+        return new List<string>
+        {
+            "var ch = input[pos];",
+            "var startPos = new LinePosition(line, col);",
+            "if (ch == '\\n') { line++; col = 1; } else { col++; }",
+            "var endPos = new LinePosition(line, col);",
+            "diagnostics.Add($\"Unexpected character '{ch}'\", source.Path, startPos.Line, startPos.Column);",
+            "tokens.Add(new Token((int)TokenKind.Error, new SourceSpan(pos, 1), startPos, endPos, TokenChannel.Default, ch.ToString()));",
+            "pos++;",
+        };
+    }
+
+    public static List<string> Finish()
+    {
+        return new List<string>
+        {
+            "var eofPos = new LinePosition(line, col);",
+            "tokens.Add(new Token((int)TokenKind.EndOfFile, new SourceSpan(pos, 0), eofPos, eofPos, TokenChannel.Default, \"\"));",
+            "return new TokenStream(source, tokens.ToImmutable());",
+        };
+    }
+}

@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace Storm.Emit;
+
+public static class CSharpText
+{
+    public static string TypeName(CaptureType captured)
+    {
+        return captured.Count switch
+        {
+            CaptureCount.Many => $"ImmutableArray<{captured.Element}>",
+            CaptureCount.Optional => $"{captured.Element}?",
+            _ => captured.Element,
+        };
+    }
+
+    public static string Initializer(CaptureType captured)
+    {
+        if (captured.IsList)
+        {
+            return $" = {TypeName(captured)}.Empty;";
+        }
+
+        if (captured.IsOptional)
+        {
+            return "";
+        }
+
+        if (captured.IsNode)
+        {
+            return " = default!;";
+        }
+
+        return " = default;";
+    }
+
+    // The quoting Roslyn's SymbolDisplay applies: a control, unassigned, separator or unpaired surrogate is escaped.
+    public static string Quote(string text)
+    {
+        var quoted = new StringBuilder("\"");
+        for (var i = 0; i < text.Length; i = i + 1)
+        {
+            var c = text[i];
+            if (i + 1 < text.Length && IsWithin(c, 55296, 56319) && IsWithin(text[i + 1], 56320, 57343))
+            {
+                if (IsUnprintable(CharUnicodeInfo.GetUnicodeCategory(text, i)))
+                {
+                    int high = c;
+                    int low = text[i + 1];
+                    quoted.Append("\\U").Append(TextOps.Hex((high - 55296) * 1024 + low - 56320 + 65536, 8, false));
+                }
+                else
+                {
+                    quoted.Append(c).Append(text[i + 1]);
+                }
+
+                i = i + 1;
+            }
+            else
+            {
+                quoted.Append(QuoteUnit(c));
+            }
+        }
+
+        return quoted.Append("\"").ToString() ?? "";
+    }
+
+    private static string QuoteUnit(char c)
+    {
+        int code = c;
+        var named = code switch
+        {
+            0 => "\\0",
+            7 => "\\a",
+            8 => "\\b",
+            9 => "\\t",
+            10 => "\\n",
+            11 => "\\v",
+            12 => "\\f",
+            13 => "\\r",
+            34 => "\\\"",
+            92 => "\\\\",
+            _ => "",
+        };
+        if (named.Length > 0)
+        {
+            return named;
+        }
+
+        if (IsUnprintable(CharUnicodeInfo.GetUnicodeCategory(c)))
+        {
+            return "\\u" + TextOps.Hex(code, 4, false);
+        }
+
+        return $"{c}";
+    }
+
+    private static bool IsWithin(int code, int lo, int hi)
+    {
+        return code >= lo && code <= hi;
+    }
+
+    private static bool IsUnprintable(UnicodeCategory category)
+    {
+        return category == UnicodeCategory.Control || category == UnicodeCategory.OtherNotAssigned || category == UnicodeCategory.ParagraphSeparator
+            || category == UnicodeCategory.LineSeparator || category == UnicodeCategory.Surrogate;
+    }
+}

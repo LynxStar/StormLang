@@ -1,0 +1,187 @@
+using System.Collections.Generic;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class NfaBuilder
+{
+    private readonly EmissionErrors errors;
+    private int nextStateId;
+
+    public NfaBuilder()
+    {
+        errors = new EmissionErrors();
+        nextStateId = 0;
+    }
+
+    public NfaFragment | EmissionError BuildFragment(ExpressionIR expression)
+    {
+        var fragment = Fragment(expression);
+        if (errors.First is EmissionError error)
+        {
+            return error;
+        }
+
+        return fragment;
+    }
+
+    public Nfa | EmissionError Build(ExpressionIR expression)
+    {
+        var fragment = Fragment(expression);
+        if (errors.First is EmissionError error)
+        {
+            return error;
+        }
+
+        return new Nfa(fragment.Start);
+    }
+
+    public Nfa | EmissionError BuildCombined(List<TokenIR> tokens)
+    {
+        var start = NewState();
+        foreach (var token in tokens)
+        {
+            var fragment = Fragment(token.Expression);
+            fragment.Accept.AcceptingTokenIndex = token.DeclarationIndex;
+            Link(start, fragment.Start);
+        }
+
+        if (errors.First is EmissionError error)
+        {
+            return error;
+        }
+
+        return new Nfa(start);
+    }
+
+    private NfaState NewState()
+    {
+        var state = new NfaState(nextStateId);
+        nextStateId = nextStateId + 1;
+        return state;
+    }
+
+    private static void Link(NfaState origin, NfaState target)
+    {
+        origin.Transitions.Add(new NfaTransition(target));
+    }
+
+    private NfaFragment Fragment(ExpressionIR expression)
+    {
+        return expression switch
+        {
+            StringLiteralIR literal => Literal(literal.Value),
+            CharClassIR charClass => Class(CharRanges.ParseClass(charClass.Text)),
+            SequenceIR sequence => Sequence(sequence.Elements),
+            AlternationIR alternation => Alternation(alternation.Alternatives),
+            OptionalIR optional => Quantified(optional.Inner, true, false),
+            ZeroOrMoreIR zeroOrMore => Quantified(zeroOrMore.Inner, true, true),
+            OneOrMoreIR oneOrMore => Quantified(oneOrMore.Inner, false, true),
+            InlineFragmentIR fragment => Fragment(fragment.Body),
+            TokenRefIR reference => Fragment(reference.Token.Expression),
+            RegexLiteralIR embedded => Pattern(embedded.Pattern),
+            _ => Unsupported(expression),
+        };
+    }
+
+    private NfaFragment Literal(string text)
+    {
+        var start = NewState();
+        var current = start;
+        for (var i = 0; i < text.Length; i = i + 1)
+        {
+            var next = NewState();
+            CharRange[] single = [new CharRange(text[i])];
+            current.Transitions.Add(new NfaTransition(single, next));
+            current = next;
+        }
+
+        return new NfaFragment(start, current);
+    }
+
+    private NfaFragment Class(CharRange[] ranges)
+    {
+        var start = NewState();
+        var accept = NewState();
+        start.Transitions.Add(new NfaTransition(ranges, accept));
+        return new NfaFragment(start, accept);
+    }
+
+    private NfaFragment Sequence(List<ExpressionIR> elements)
+    {
+        if (elements.Count == 0)
+        {
+            var start = NewState();
+            var accept = NewState();
+            Link(start, accept);
+            return new NfaFragment(start, accept);
+        }
+
+        var first = Fragment(elements[0]);
+        var last = first;
+        for (var i = 1; i < elements.Count; i = i + 1)
+        {
+            var next = Fragment(elements[i]);
+            Link(last.Accept, next.Start);
+            last = next;
+        }
+
+        return new NfaFragment(first.Start, last.Accept);
+    }
+
+    private NfaFragment Alternation(List<ExpressionIR> alternatives)
+    {
+        var start = NewState();
+        var accept = NewState();
+        foreach (var alternative in alternatives)
+        {
+            var fragment = Fragment(alternative);
+            Link(start, fragment.Start);
+            Link(fragment.Accept, accept);
+        }
+
+        return new NfaFragment(start, accept);
+    }
+
+    private NfaFragment Quantified(ExpressionIR body, bool skips, bool repeats)
+    {
+        var inner = Fragment(body);
+        var start = NewState();
+        var accept = NewState();
+        Link(start, inner.Start);
+        if (skips)
+        {
+            Link(start, accept);
+        }
+
+        if (repeats)
+        {
+            Link(inner.Accept, inner.Start);
+        }
+
+        Link(inner.Accept, accept);
+        return new NfaFragment(start, accept);
+    }
+
+    private NfaFragment Pattern(string pattern)
+    {
+        var parsed = RegexParser.Parse(pattern);
+        if (parsed is EmissionError error)
+        {
+            errors.Report(error);
+        }
+
+        if (parsed is ExpressionIR expression)
+        {
+            return Fragment(expression);
+        }
+
+        return Literal("");
+    }
+
+    private NfaFragment Unsupported(ExpressionIR expression)
+    {
+        errors.Report(EmissionErrorKind.UnsupportedExpression, $"Unsupported ExpressionIR type: {ExpressionTree.NameOf(expression)}");
+        return Literal("");
+    }
+}

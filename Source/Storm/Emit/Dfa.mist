@@ -1,0 +1,87 @@
+using System.Collections.Generic;
+
+namespace Storm.Emit;
+
+public sealed class DfaTransition
+{
+    public CharRange Range { get; }
+    public int TargetStateId { get; }
+
+    public DfaTransition(CharRange range, int targetStateId)
+    {
+        Range = range;
+        TargetStateId = targetStateId;
+    }
+}
+
+public sealed class DfaState
+{
+    public int Id { get; }
+    public List<DfaTransition> Transitions { get; }
+    public int AcceptingTokenIndex { get; set; }
+
+    public DfaState(int id)
+    {
+        Id = id;
+        Transitions = new List<DfaTransition>();
+        AcceptingTokenIndex = -1;
+    }
+
+    public DfaState(int id, int acceptingTokenIndex)
+    {
+        Id = id;
+        Transitions = new List<DfaTransition>();
+        AcceptingTokenIndex = acceptingTokenIndex;
+    }
+
+    // The state a character leads to, or -1 where the state has no transition on it.
+    public int Next(char c)
+    {
+        foreach (var transition in Transitions)
+        {
+            if (transition.Range.Contains(c))
+            {
+                return transition.TargetStateId;
+            }
+        }
+
+        return -1;
+    }
+}
+
+public sealed class Dfa
+{
+    public int StartStateId { get; }
+    public List<DfaState> States { get; }
+
+    public Dfa(int startStateId, List<DfaState> states)
+    {
+        StartStateId = startStateId;
+        States = states;
+    }
+
+    public List<CharRange> TransitionRanges()
+    {
+        var ranges = new List<CharRange>();
+        foreach (var state in States)
+        {
+            foreach (var transition in state.Transitions)
+            {
+                ranges.Add(transition.Range);
+            }
+        }
+
+        return ranges;
+    }
+
+    public Dictionary<int, int> IndexById()
+    {
+        var indexes = new Dictionary<int, int>();
+        for (var i = 0; i < States.Count; i = i + 1)
+        {
+            indexes[States[i].Id] = i;
+        }
+
+        return indexes;
+    }
+}

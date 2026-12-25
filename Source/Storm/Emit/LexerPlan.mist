@@ -1,0 +1,99 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+// One mode's automaton as flat tables: Transitions holds a row of ClassCount targets per state, with -1 for none.
+public sealed class ModeTable
+{
+    public string Mode { get; }
+    public int StartState { get; }
+    public int StateCount { get; }
+    public int ClassCount { get; }
+    public List<int> Transitions { get; }
+    public List<int> Accepting { get; }
+
+    public ModeTable(string mode, Dfa dfa, EquivalenceClasses classes)
+    {
+        Mode = mode;
+        StartState = dfa.StartStateId;
+        StateCount = dfa.States.Count;
+        ClassCount = classes.ClassCount;
+        Accepting = dfa.States.Select(state => state.AcceptingTokenIndex).ToList();
+
+        var transitions = Enumerable.Repeat(-1, StateCount * ClassCount).ToList();
+        var indexes = dfa.IndexById();
+        for (var row = 0; row < dfa.States.Count; row = row + 1)
+        {
+            foreach (var transition in dfa.States[row].Transitions)
+            {
+                int hi = transition.Range.Hi;
+                for (int c = transition.Range.Lo; c <= hi; c = c + 1)
+                {
+                    transitions[row * ClassCount + classes.CharToClass[c]] = indexes[transition.TargetStateId];
+                }
+            }
+        }
+
+        Transitions = transitions;
+    }
+}
+
+public sealed class LexerPlan
+{
+    public List<TokenIR> Tokens { get; }
+    public List<string> Modes { get; }
+    public List<int> CharToClass { get; }
+    public List<ModeTable> Tables { get; }
+
+    private LexerPlan(List<TokenIR> tokens, List<string> modes, List<int> charToClass, List<ModeTable> tables)
+    {
+        Tokens = tokens;
+        Modes = modes;
+        CharToClass = charToClass;
+        Tables = tables;
+    }
+
+    public static LexerPlan | EmissionError Build(GrammarIR grammar)
+    {
+        var tokens = grammar.Tokens.OrderBy(token => token.DeclarationIndex).ToList();
+        var builder = new NfaBuilder();
+        var automata = new List<Dfa>();
+        foreach (var mode in grammar.Modes)
+        {
+            var inMode = tokens.Where(token => token.Mode == mode).ToList();
+            if (inMode.Count == 0)
+            {
+                automata.Add(new Dfa(0, new List<DfaState> { new DfaState(0) }));
+            }
+            else
+            {
+                var combined = builder.BuildCombined(inMode);
+                if (combined is EmissionError error)
+                {
+                    return error;
+                }
+
+                if (combined is Nfa nfa)
+                {
+                    automata.Add(DfaMinimizer.Minimize(SubsetConstructor.Convert(nfa)));
+                }
+            }
+        }
+
+        var classes = EquivalenceClassComputer.Unify(automata);
+        var tables = new List<ModeTable>();
+        for (var i = 0; i < automata.Count; i = i + 1)
+        {
+            tables.Add(new ModeTable(grammar.Modes[i], automata[i], classes));
+        }
+
+        return new LexerPlan(tokens, grammar.Modes, classes.CharToClass, tables);
+    }
+
+    public int ModeIndexOf(TokenIR token)
+    {
+        return System.Math.Max(0, Modes.LastIndexOf(token.Mode));
+    }
+}
