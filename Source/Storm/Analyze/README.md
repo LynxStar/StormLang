@@ -22,7 +22,8 @@ Two properties of the C# analysis are kept because the plans must agree:
 | Tests | Tier | Covers |
 | --- | --- | --- |
 | `Test/Storm.Tests/Analyze/MemoizationAnalysisTests` | 2 | The cases of `MemoizationAnalysisPassTests`, the two properties above, 50,000-rule chains and deep bodies |
-| `Test/Storm.Tests/Analyze/MemoizationPlanProperties` | 2 | `MultiCallerCandidatePropertyTests`, `StormCandidateUnionPropertyTests` and `StormDenseIdAssignmentPropertyTests` as exact plans of 500 random grammars, checked against reachability; `StormMemoPropagationPropertyTests` over 200 lowered grammars |
+| `Test/Storm.Tests/Analyze/MemoizationPlanProperties` | 2 | `MultiCallerCandidatePropertyTests`, `StormCandidateUnionPropertyTests` and `StormDenseIdAssignmentPropertyTests` as exact plans of 500 random direct-IR grammars, checked against reachability |
+| `Test/Storm.Tests/Lowering/MemoPropagationProperties` | 2 | `StormMemoPropagationPropertyTests`: rule count and `IsMemo` propagation over 200 hand-built grammars, without running analysis |
 | `Test/Storm.Tests/Lowering/SourceLoweringTests` | 4 | The computed plan and both parsers, memoized and with an empty plan, of each [emission fixture](../../../Test/Fixtures/Emit/README.md), including the full Mist grammar, against the C# recording |
 
 `MemoizationTransparencyPropertyTests` stays in C#, where the emitted parser can be compiled and run. It also runs the `Memoization` fixture with its computed plan and with an empty one and compares trees, positions and diagnostics. The Mist suite emits the same bytes for both parsers of that fixture.
