@@ -1,0 +1,28 @@
+grammar Memoization;
+token NUM = [0-9]+;
+token IDENT = [a-z]+;
+token LPAREN = "(";
+token RPAREN = ")";
+token COMMA = ",";
+token PLUS = "+";
+token STAR = "*";
+token SEMI = ";";
+rule Start = Expr;
+rule Expr = NUM as Lit | IDENT LPAREN List? RPAREN as Call | IDENT as Var | LPAREN Expr RPAREN as Grouped;
+rule List = Expr (COMMA Expr)*;
+rule Statement = Target PLUS Start as Add | Target STAR Once as Scale;
+rule Target = IDENT;
+rule Once = NUM;
+rule Ring = LPAREN Back;
+rule Back = SEMI Ring;
+rule Repeat = PLUS Middle;
+rule Middle = SEMI | STAR Repeat+;
+rule Choice = STAR Choice (NUM | IDENT);
+rule Barred = LPAREN !Barred IDENT;
+rule Ahead = LPAREN (!Ahead IDENT)? RPAREN;
+@memo
+rule Noted = SEMI;
+rule Head = name:IDENT;
+rule HeadCall = name:IDENT LPAREN argument:Pick? RPAREN;
+rule HeadPair = name:IDENT COMMA other:Once;
+rule Pick = inline Head: { call:HeadCall as CallArm, pair:HeadPair as PairArm };

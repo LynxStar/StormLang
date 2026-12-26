@@ -356,4 +356,46 @@ public class MemoizationTransparencyPropertyTests
                 $"memoized={memoDiagCount}, plain={plainDiagCount}.");
         });
     }
+
+    /// <summary>
+    /// The Mist suite computes the same plan for this fixture and emits the same parser bytes, so what holds here holds for its output.
+    /// </summary>
+    [Fact]
+    [Trait("Tier", "4")]
+    public void ComputedPlanOfTheSharedFixture_IsTransparent()
+    {
+        var production = EmissionFixtureTests.Production("Memoization");
+        Assert.Equal(["Expr", "List", "Target", "Repeat", "Middle", "Ahead", "Noted"], production.Memoization.MemoizedRuleNames);
+        var plain = new EmissionContext(production.ConsumerNamespace, production.GrammarName, production.Grammar, MemoizationPlan.Empty, production.Traits, production.RuleTraitBindings, false);
+        var memoizedAsm = GeneratedParserFidelityTests.CompileContext(production, "FixtureMemoized");
+        var plainAsm = GeneratedParserFidelityTests.CompileContext(plain, "FixturePlain");
+
+        string[] inputs = ["", "7", "foo", "foo()", "foo(1,bar(x),(2))", "((x))", "foo(1,", "foo(,)", "(1", "1)", "x+f(1)", "x*7", "x*", "x+", "+;", "+*+;", "+*+*+;+;", "+*", "()", "((x)", "(x)", ";", "@", "foo(@)", "x(x,7)", "x,7", "x(x("];
+        string[] rules = ["Start", "Expr", "List", "Statement", "Repeat", "Middle", "Ahead", "Noted", "Pick"];
+        var parsed = new HashSet<string>();
+        var refused = new HashSet<string>();
+        foreach(var rule in rules)
+        {
+            foreach(var input in inputs)
+            {
+                var expected = Observe(plainAsm, rule, input);
+                Assert.Equal($"{rule} [{input}] {expected}", $"{rule} [{input}] {Observe(memoizedAsm, rule, input)}");
+                _ = (expected.StartsWith("none", StringComparison.Ordinal) ? refused : parsed).Add(rule);
+            }
+        }
+
+        Assert.Equal(rules.Length, parsed.Count);
+        Assert.Equal(rules.Length, refused.Count);
+    }
+
+    private static string Observe(Assembly asm, string rule, string input)
+    {
+        var (tokens, diagnostics) = Lex(asm, "Memoization.Generated", "Memoization", input);
+        var parser = asm.GetType("Memoization.Generated.MemoizationParser")!;
+        var node = parser.GetMethod("Parse" + rule)!.Invoke(null, [tokens, diagnostics]);
+        var entries = (System.Collections.IEnumerable)diagnostics.GetType().GetProperty("Entries")!.GetValue(diagnostics)!;
+        var positions = new[] { "LastPosition", "FarthestPosition" }.Select(name => parser.GetProperty(name)!.GetValue(null));
+
+        return (node is null ? "none" : StructuralKey(node)) + " at " + string.Join("/", positions) + " | " + string.Join(" | ", entries.Cast<dynamic>().Select(entry => $"{entry.FilePath}:{entry.Line}:{entry.Column} {entry.Message}"));
+    }
 }

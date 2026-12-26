@@ -1,0 +1,201 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Analyze;
+using Storm.Diagnostics;
+using Storm.Emit;
+using Storm.IR;
+using Storm.Tests.Emit;
+using Xunit;
+
+namespace Storm.Tests.Analyze;
+
+[Trait("Tier", "2")]
+public sealed class MemoizationAnalysisTests
+{
+    [Theory]
+    [InlineData("List = LT Argument (COMMA Argument)* GT; Argument = IDENT / Reference; Reference = Single (SEMI Single)*; Single = IDENT List? / IDENT", "List Argument Reference Single")]
+    [InlineData("Expr = Term (COMMA Term)*; Term = Factor (SEMI Factor)*; Factor = Primary; Primary = IDENT / LP Expr RP", "Expr Term Factor Primary")]
+    [InlineData("Own = IDENT (COMMA Own)*", "Own")]
+    [InlineData("Own = IDENT Own?", "Own")]
+    [InlineData("Own = IDENT Own+", "Own")]
+    [InlineData("Own = IDENT / LP Own RP", "Own")]
+    [InlineData("Group = LP Items RP / IDENT; Items = Group (COMMA Group)*", "Group Items")]
+    [InlineData("Alpha = IDENT (COMMA Alpha)*; Bridge = IDENT; Beta = IDENT (COMMA Beta)*", "Alpha Beta")]
+    [InlineData("Own = LP (COMMA (SEMI (Own | IDENT)))* RP", "Own")]
+    public void EveryRuleOfABacktrackingCycleIsMemoized(string rules, string expected)
+    {
+        Assert.Equal(expected, PlanInput.Plan(Rules(rules)));
+    }
+
+    [Theory]
+    [InlineData("Start = LP Back RP; Back = IDENT Start")]
+    [InlineData("Own = LP Own RP")]
+    [InlineData("Own = LP (Own | IDENT) RP")]
+    [InlineData("Start = Item (COMMA Item)*; Item = IDENT?")]
+    [InlineData("Start = Item? / IDENT; Item = LP Start2 RP; Start2 = IDENT")]
+    [InlineData("Ring = LP Back; Back = SEMI Ring Tail; Tail = IDENT?")]
+    [InlineData("Outside = Ring?; Ring = LP Back; Back = SEMI Ring")]
+    public void ACycleWithoutItsOwnBacktrackingOrNoCycleSelectsNothing(string rules)
+    {
+        Assert.Equal("", PlanInput.Plan(Rules(rules)));
+    }
+
+    [Theory]
+    [InlineData("Parent = IDENT Shared / LP Shared; Shared = IDENT", "Shared")]
+    [InlineData("Parent = IDENT (COMMA (Shared | LP))* / Shared?; Shared = IDENT", "Shared")]
+    [InlineData("Parent = IDENT Once / LP; Once = IDENT / LP", "")]
+    [InlineData("Parent = Twice COMMA Twice; Twice = IDENT / LP", "")]
+    [InlineData("Parent = Twice COMMA Twice / LP; Twice = IDENT", "")]
+    [InlineData("Parent = (Twice | LP Twice); Twice = IDENT", "")]
+    [InlineData("First = Once COMMA / LP; Second = Once SEMI / RP; Once = IDENT", "")]
+    [InlineData("First = Common LP / Common RP; Second = Common Other / IDENT Other; Common = IDENT; Other = IDENT", "Common Other")]
+    [InlineData("Start = Expr; Expr = Term COMMA Term / Term; Term = IDENT / LP", "Term")]
+    public void ARuleIsSharedOnlyByDistinctAlternativesOfOneParent(string rules, string expected)
+    {
+        Assert.Equal(expected, PlanInput.Plan(Rules(rules)));
+    }
+
+    [Theory]
+    [InlineData("Start = Noted; @Noted = IDENT", "Noted")]
+    [InlineData("Parent = IDENT Noted / LP Noted; @Noted = IDENT / LP", "Noted")]
+    [InlineData("Parent = IDENT Shared / LP Shared; Shared = IDENT; Cycle = IDENT (COMMA Cycle)*; Plain = IDENT; @Noted = IDENT", "Shared Cycle Noted")]
+    public void CandidatesFromEverySourceMergeOnceInDeclarationOrder(string rules, string expected)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        var plan = MemoizationAnalysisPass.Run(PlanInput.Grammar(Rules(rules)), diagnostics);
+
+        Assert.Equal(expected, PlanInput.Names(plan));
+        Assert.Equal(plan.Count, plan.RuleIds.Count);
+        for (var i = 0; i < plan.Count; i = i + 1)
+        {
+            Assert.Equal(i, plan.RuleIds[plan.MemoizedRuleNames[i]]);
+        }
+
+        Assert.Empty((System.Collections.IEnumerable)diagnostics);
+    }
+
+    [Fact]
+    public void OnlyAnAnnotatedUnsafeRuleIsReported()
+    {
+        var token = new TokenRefIR(Shape.Token("IDENT"));
+        var body = new RuleAlternativeIR(void, new List<FieldLabelIR>(), token);
+        var annotated = new RuleIR("lib_Unsafe", new List<RuleAlternativeIR>(), true, "lib.Unsafe");
+        var shared = new RuleIR("Shared", new List<RuleAlternativeIR>());
+        var kept = new RuleIR("Kept", new List<RuleAlternativeIR> { body }, true, void);
+        var last = new RuleIR("Last", new List<RuleAlternativeIR>(), true, void);
+        var use = new RuleAlternativeIR(void, new List<FieldLabelIR>(), new RuleRefIR(shared));
+        var parent = new RuleIR("Parent", new List<RuleAlternativeIR> { use, use });
+        var grammar = new GrammarIR(new List<TokenIR>(), new List<RuleIR> { annotated, shared, kept, last, parent });
+        var earlier = new StormDiagnostic("EARLIER", StormDiagnosticSeverity.Error, "", void, 1, 1);
+        var diagnostics = new List<StormDiagnostic> { earlier };
+
+        var plan = MemoizationAnalysisPass.Run(grammar, diagnostics);
+
+        Assert.Equal("Kept", PlanInput.Names(plan));
+        Assert.Equal(0, plan.RuleIds["Kept"]);
+        Assert.Equal(3, diagnostics.Count);
+        Assert.Same(earlier, diagnostics[0]);
+        Assert.Equal("'@memo' on rule 'lib.Unsafe' ignored: rule is not speculative-safe", diagnostics[1].Message);
+        Assert.Equal("'@memo' on rule 'Last' ignored: rule is not speculative-safe", diagnostics[2].Message);
+        foreach (var warning in diagnostics.Skip(1))
+        {
+            Assert.Equal("STORM0016", warning.Id);
+            Assert.Equal(StormDiagnosticSeverity.Warning, warning.Severity);
+            Assert.True(warning.FilePath is void);
+            Assert.Equal(0, warning.Line);
+            Assert.Equal(0, warning.Column);
+        }
+
+        Assert.Equal("Kept", PlanInput.Names(MemoizationAnalysisPass.Run(grammar)));
+    }
+
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "Own")]
+    public void APredicateCarriesReferencesButHidesBacktracking(bool isOptional, string expected)
+    {
+        var own = new RuleIR("Own", new List<RuleAlternativeIR>());
+        ExpressionIR body = new PredicateIR(new SequenceIR(new List<ExpressionIR> { new RuleRefIR(own), new OptionalIR(new RuleRefIR(own)) }), true);
+        if (isOptional)
+        {
+            body = new OptionalIR(body);
+        }
+
+        own.Alternatives.Add(new RuleAlternativeIR(void, new List<FieldLabelIR>(), body));
+
+        Assert.Equal(expected, PlanInput.Names(MemoizationAnalysisPass.Run(new GrammarIR(new List<TokenIR>(), new List<RuleIR> { own }))));
+    }
+
+    [Fact]
+    public void AnInlineFragmentIsReadAndAnInlineBlockIsNot()
+    {
+        var fragment = new RuleIR("Fragment", new List<RuleAlternativeIR>());
+        fragment.Alternatives.Add(new RuleAlternativeIR(void, new List<FieldLabelIR>(), new InlineFragmentIR("F", new OptionalIR(new RuleRefIR(fragment)))));
+        var block = new RuleIR("Block", new List<RuleAlternativeIR>());
+        var arm = new InlineArmIR("Arm", void, block, new OptionalIR(new RuleRefIR(block)), new List<FieldLabelIR>());
+        block.Alternatives.Add(new RuleAlternativeIR(void, new List<FieldLabelIR>(),
+            new InlineBlockIR(block, new List<ExpressionIR> { new RuleRefIR(block) }, new List<FieldLabelIR>(), new List<InlineArmIR> { arm })));
+
+        Assert.Equal("Fragment", PlanInput.Names(MemoizationAnalysisPass.Run(new GrammarIR(new List<TokenIR>(), new List<RuleIR> { fragment, block }))));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALongChainOfRulesNeedsNoCallStack(bool isClosed)
+    {
+        var count = 50000;
+        var rules = new List<RuleIR>();
+        for (var i = 0; i < count; i = i + 1)
+        {
+            rules.Add(new RuleIR($"R{i}", new List<RuleAlternativeIR>()));
+        }
+
+        for (var i = 0; i < count; i = i + 1)
+        {
+            ExpressionIR body = new TokenRefIR(Shape.Token("IDENT"));
+            if (i + 1 < count)
+            {
+                body = new RuleRefIR(rules[i + 1]);
+            }
+            else if (isClosed)
+            {
+                body = new OptionalIR(new RuleRefIR(rules[0]));
+            }
+
+            rules[i].Alternatives.Add(new RuleAlternativeIR(void, new List<FieldLabelIR>(), body));
+        }
+
+        var plan = MemoizationAnalysisPass.Run(new GrammarIR(new List<TokenIR>(), rules));
+
+        if (isClosed)
+        {
+            Assert.Equal(count, plan.Count);
+            Assert.Equal(count - 1, plan.RuleIds[$"R{count - 1}"]);
+        }
+        else
+        {
+            Assert.Equal(0, plan.Count);
+        }
+    }
+
+    [Fact]
+    public void ADeeplyNestedBodyNeedsNoCallStack()
+    {
+        var own = new RuleIR("Own", new List<RuleAlternativeIR>());
+        ExpressionIR body = new OptionalIR(new RuleRefIR(own));
+        for (var i = 0; i < 50000; i = i + 1)
+        {
+            body = new SequenceIR(new List<ExpressionIR> { body });
+        }
+
+        own.Alternatives.Add(new RuleAlternativeIR(void, new List<FieldLabelIR>(), body));
+
+        Assert.Equal("Own", PlanInput.Names(MemoizationAnalysisPass.Run(new GrammarIR(new List<TokenIR>(), new List<RuleIR> { own }))));
+    }
+
+    private static List<string> Rules(string text)
+    {
+        return Fixtures.Split(" " + text, ';').Select(rule => TextOps.Slice(rule, 1, rule.Length)).ToList();
+    }
+}

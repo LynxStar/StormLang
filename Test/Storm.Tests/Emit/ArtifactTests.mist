@@ -13,6 +13,7 @@ public sealed class ArtifactTests
     [Trait("Tier", "3")]
     [InlineData("Lists")]
     [InlineData("Literals")]
+    [InlineData("Memoization")]
     [InlineData("Mist")]
     [InlineData("Modes")]
     [InlineData("Nodes")]

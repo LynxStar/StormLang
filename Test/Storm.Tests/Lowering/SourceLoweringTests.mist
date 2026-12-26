@@ -21,8 +21,10 @@ public class SourceLoweringTests
     [InlineData("LoweredTraits")]
     [InlineData("Lists")]
     [InlineData("Literals")]
+    [InlineData("Memoization")]
     [InlineData("Mist")]
     [InlineData("Modes")]
+    [InlineData("Nodes")]
     [InlineData("Predicates")]
     [InlineData("Shapes")]
     [InlineData("Small")]
@@ -56,9 +58,14 @@ public class SourceLoweringTests
         Assert.True(lowered.Succeeded, TextOps.Join("\n", lowered.Diagnostics.Select(d => d.Message)));
         var grammar = Assert.IsType<GrammarIR>(lowered.Grammar);
         var traits = TraitIRBuilder.Build(storm);
-        var context = new EmissionContext(name + ".Generated", name, grammar, MemoizationPlan.Empty(), traits.Traits, traits.RuleTraitBindings, false);
-        var comparison = EmissionSnapshot.Read(Fixtures.Lines("Grammars/" + name + "/grammar.ir")).Context(false, false);
+        var warnings = new List<StormDiagnostic>();
+        var plan = MemoizationAnalysisPass.Run(grammar, warnings);
+        Assert.Empty((System.Collections.IEnumerable)warnings);
+        var context = new EmissionContext(name + ".Generated", name, grammar, plan, traits.Traits, traits.RuleTraitBindings, false);
+        var comparison = EmissionSnapshot.Read(Fixtures.Lines("Grammars/" + name + "/grammar.ir")).Context(false, true);
         IRComparison.Equal(comparison, context);
+        Assert.Equal(comparison.Memoization.MemoizedRuleNames, plan.MemoizedRuleNames);
+        Assert.Equal(comparison.Memoization.RuleIds, plan.RuleIds);
         var result = StormEmitter.Emit(context);
         Assert.True(result is EmittedArtifacts, Failures.Of(result));
         if(result is EmittedArtifacts emitted)
@@ -67,8 +74,15 @@ public class SourceLoweringTests
             Assert.Contains(Fingerprint("runtime", emitted.Runtime), recorded);
             Assert.Contains(Fingerprint("ast", emitted.Ast), recorded);
             Assert.Contains(Fingerprint("lexer", emitted.Lexer), recorded);
-            Assert.Contains(Fingerprint("parser-unmemoized", emitted.Parser), recorded);
-            var shims = new EmissionContext(context.ConsumerNamespace, name, grammar, MemoizationPlan.Empty(), traits.Traits, traits.RuleTraitBindings, true);
+            Assert.Contains(Fingerprint("parser", emitted.Parser), recorded);
+            var plain = ParserEmitter.Emit(new EmissionContext(context.ConsumerNamespace, name, grammar, MemoizationPlan.Empty(), traits.Traits, traits.RuleTraitBindings, false));
+            Assert.True(plain is string, Failures.Of(plain));
+            if(plain is string unmemoized)
+            {
+                Assert.Contains(Fingerprint("parser-unmemoized", unmemoized), recorded);
+                Assert.Equal(plan.Count == 0, unmemoized == emitted.Parser);
+            }
+            var shims = new EmissionContext(context.ConsumerNamespace, name, grammar, plan, traits.Traits, traits.RuleTraitBindings, true);
             Assert.Contains(Fingerprint("ast-shims", AstEmitter.EmitAstNodes(shims)), recorded);
         }
     }

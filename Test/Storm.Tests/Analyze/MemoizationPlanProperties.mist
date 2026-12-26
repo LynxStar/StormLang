@@ -1,0 +1,155 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Analyze;
+using Storm.Emit;
+using Xunit;
+
+namespace Storm.Tests.Analyze;
+
+[Trait("Tier", "2")]
+public sealed class MemoizationPlanProperties
+{
+    [Fact]
+    public void APlanIsTheReachabilityDefinitionOfItsCandidatesInDeclarationOrder()
+    {
+        var random = new System.Random(1067);
+        var selected = 0;
+        var passedOver = 0;
+        for (var run = 0; run < 500; run = run + 1)
+        {
+            var grammar = new RandomRules(random);
+            var expected = grammar.Expected();
+            var ir = PlanInput.Grammar(grammar.Texts);
+            var plan = MemoizationAnalysisPass.Run(ir);
+
+            Assert.Equal(TextOps.Join("\n", grammar.Texts) + "\n" + TextOps.Join(" ", expected), TextOps.Join("\n", grammar.Texts) + "\n" + PlanInput.Names(plan));
+            Assert.Equal(PlanInput.Names(plan), PlanInput.Names(MemoizationAnalysisPass.Run(ir)));
+            Assert.Equal(expected.Count, plan.RuleIds.Count);
+            for (var i = 0; i < expected.Count; i = i + 1)
+            {
+                Assert.Equal(i, plan.RuleIds[expected[i]]);
+            }
+
+            selected = selected + expected.Count;
+            passedOver = passedOver + grammar.Texts.Count - expected.Count;
+        }
+
+        Assert.True(selected > 500, $"{selected}");
+        Assert.True(passedOver > 500, $"{passedOver}");
+    }
+}
+
+public sealed class RandomRules
+{
+    public List<string> Texts { get; }
+    private readonly List<bool> isCandidate;
+    private readonly List<bool> backtracks;
+    private readonly List<HashSet<int>> reached;
+
+    public RandomRules(System.Random random)
+    {
+        Texts = new List<string>();
+        isCandidate = new List<bool>();
+        backtracks = new List<bool>();
+        reached = new List<HashSet<int>>();
+        var count = random.Next(1, 10);
+        for (var i = 0; i < count; i = i + 1)
+        {
+            isCandidate.Add(false);
+            backtracks.Add(false);
+            reached.Add(new HashSet<int>());
+        }
+
+        for (var i = 0; i < count; i = i + 1)
+        {
+            Add(random, i, count);
+        }
+
+        for (var middle = 0; middle < count; middle = middle + 1)
+        {
+            for (var from = 0; from < count; from = from + 1)
+            {
+                if (reached[from].Contains(middle))
+                {
+                    reached[from].UnionWith(reached[middle].ToList());
+                }
+            }
+        }
+    }
+
+    public List<string> Expected()
+    {
+        var names = new List<string>();
+        for (var i = 0; i < Texts.Count; i = i + 1)
+        {
+            var isOnBacktrackingCycle = false;
+            for (var other = 0; other < Texts.Count; other = other + 1)
+            {
+                isOnBacktrackingCycle = isOnBacktrackingCycle || (backtracks[other] && reached[i].Contains(other) && reached[other].Contains(i));
+            }
+
+            if (isCandidate[i] || isOnBacktrackingCycle)
+            {
+                names.Add($"R{i}");
+            }
+        }
+
+        return names;
+    }
+
+    private void Add(System.Random random, int rule, int count)
+    {
+        var text = $"R{rule} = ";
+        if (random.Next(10) == 0)
+        {
+            text = "@" + text;
+            isCandidate[rule] = true;
+        }
+
+        var alternatives = 1;
+        if (random.Next(4) == 0)
+        {
+            alternatives = random.Next(2, 4);
+            backtracks[rule] = true;
+        }
+
+        var seen = new HashSet<int>();
+        for (var alternative = 0; alternative < alternatives; alternative = alternative + 1)
+        {
+            if (alternative > 0)
+            {
+                text += " / ";
+            }
+
+            text += "IDENT";
+            var own = new HashSet<int>();
+            var references = random.Next(3);
+            for (var i = 0; i < references; i = i + 1)
+            {
+                var target = random.Next(count);
+                var form = random.Next(8);
+                backtracks[rule] = backtracks[rule] || form < 3;
+                text += form switch
+                {
+                    0 => $" R{target}?",
+                    1 => $" (COMMA R{target})*",
+                    2 => $" (LP (R{target} | GT))+",
+                    3 => $" (LT | SEMI R{target})",
+                    _ => $" R{target}",
+                };
+                _ = own.Add(target);
+            }
+
+            foreach (var target in own)
+            {
+                _ = reached[rule].Add(target);
+                if (!seen.Add(target))
+                {
+                    isCandidate[target] = true;
+                }
+            }
+        }
+
+        Texts.Add(text);
+    }
+}
