@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Storm.Runtime;
 
 namespace Pair.Generated;
@@ -16,7 +17,8 @@ public class SmallParser
         {
             return void;
         }
-        var root = new ListNode(new ElemNode(tokens[0]));
+        var first = new ElemNode(tokens[0]);
+        var rest = ImmutableArray.CreateBuilder<ElemNode>();
         LastPosition = 1;
         FarthestPosition = 1;
         while (tokens[LastPosition].Kind == TokenKind.COMMA)
@@ -27,10 +29,12 @@ public class SmallParser
             {
                 break;
             }
-            root.Append(new ElemNode(next));
+            rest.Add(new ElemNode(next));
             LastPosition += 2;
             FarthestPosition = LastPosition;
         }
-        return root;
+        var start = first.Span.Start;
+        var span = new SourceSpan(start, tokens[LastPosition - 1].Span.End - start);
+        return new ListNode(first, rest.ToImmutable(), span);
     }
 }

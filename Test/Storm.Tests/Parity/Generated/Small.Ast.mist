@@ -1,46 +1,28 @@
+using System.Collections.Immutable;
 using Storm.Runtime;
 
 namespace Pair.Generated;
 
-public class ElemNode
+public class ElemNode : SyntaxNode
 {
-    public Token Name;
+    public Token Name { get; set; }
 
     public ElemNode(Token token)
     {
         Name = token;
+        Span = token.Span;
     }
 }
 
-public class ListNode
+public class ListNode : SyntaxNode
 {
-    public ElemNode First;
-    public System.Collections.Generic.List<ElemNode> Elems;
-    public int Start;
-    public int Length;
+    public ElemNode First { get; set; }
+    public ImmutableArray<ElemNode> Elems { get; set; }
 
-    public ListNode(ElemNode first)
+    public ListNode(ElemNode first, ImmutableArray<ElemNode> rest, SourceSpan span)
     {
-        Elems = new System.Collections.Generic.List<ElemNode>();
         First = first;
-        Start = first.Name.Start;
-        Length = first.Name.Lexeme.Length;
-    }
-
-    public void Append(ElemNode child)
-    {
-        Elems.Add(child);
-        Length = child.Name.Start + child.Name.Lexeme.Length - Start;
-    }
-
-    public System.Collections.Generic.List<ElemNode> Children()
-    {
-        var children = new System.Collections.Generic.List<ElemNode>();
-        children.Add(First);
-        foreach (ElemNode child in Elems)
-        {
-            children.Add(child);
-        }
-        return children;
+        Elems = rest;
+        Span = span;
     }
 }

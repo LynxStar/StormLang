@@ -1,0 +1,230 @@
+namespace Storm.Output;
+
+// Mist dispatches concrete types statically, so the base SyntaxNode reads every planned node's slots itself.
+public class RuntimeRenderer
+{
+    public static void Write(MistWriter w, ListPlan plan)
+    {
+        Support(w);
+        w.Line("");
+        w.Open("public class SyntaxNode");
+        w.Line("public SourceSpan Span { get; set; }");
+        w.Line("public SyntaxNode? Parent { get; set; }");
+        w.Line("public " + OriginName(plan.OriginType) + "? Origin { get; set; }");
+        w.Line("public ImmutableArray<Token> LeadingHiddenTokens { get; set; } = ImmutableArray<Token>.Empty;");
+        w.Line("public ImmutableArray<Token> TrailingHiddenTokens { get; set; } = ImmutableArray<Token>.Empty;");
+        w.Line("");
+        Children(w, plan);
+        w.Line("");
+        w.Open("public void SetParentLinks()");
+        w.Open("foreach (SyntaxNode child in Children())");
+        w.Line("child.Parent = this;");
+        w.Line("child.SetParentLinks();");
+        w.Close();
+        w.Close();
+        w.Close();
+    }
+
+    private static string OriginName(string name)
+    {
+        if (name == "object")
+        {
+            return "System.Object";
+        }
+        return new System.Text.StringBuilder(name).Replace("global::", "").ToString() ?? "";
+    }
+
+    private static void Children(MistWriter w, ListPlan plan)
+    {
+        w.Open("public Standard.IEnumerable<SyntaxNode> Children()");
+        w.Line("var children = new System.Collections.Generic.List<SyntaxNode>();");
+        foreach (NodeSlots node in plan.Nodes())
+        {
+            if (node.Children.Count > 0)
+            {
+                w.Open("if (this is " + plan.Scope + "." + node.Name + " node)");
+                foreach (Slot slot in node.Children)
+                {
+                    if (slot.Appends)
+                    {
+                        w.Open("foreach (" + plan.Scope + "." + slot.Element + " child in node." + slot.Name + ")");
+                        w.Line("children.Add(child);");
+                        w.Close();
+                    }
+                    else
+                    {
+                        w.Line("children.Add(node." + slot.Name + ");");
+                    }
+                }
+                w.Close();
+            }
+        }
+        w.Line("return children;");
+        w.Close();
+    }
+
+    private static void Support(MistWriter w)
+    {
+        w.Line("public enum TokenChannel : int");
+        w.Line("{");
+        w.Line("    default Default = 0,");
+        w.Line("    Hidden = 1,");
+        w.Line("}");
+        w.Line("");
+        w.Line("public readonly struct SourceSpan");
+        w.Line("{");
+        w.Line("    public int Start { get; }");
+        w.Line("    public int Length { get; }");
+        w.Line("    public int End => Start + Length;");
+        w.Line("");
+        w.Line("    public SourceSpan(int start, int length)");
+        w.Line("    {");
+        w.Line("        Start = start;");
+        w.Line("        Length = length;");
+        w.Line("    }");
+        w.Line("");
+        w.Line("    default { }");
+        w.Line("}");
+        w.Line("");
+        w.Line("public readonly struct LinePosition");
+        w.Line("{");
+        w.Line("    public int Line { get; }");
+        w.Line("    public int Column { get; }");
+        w.Line("");
+        w.Line("    public LinePosition(int line, int column)");
+        w.Line("    {");
+        w.Line("        Line = line;");
+        w.Line("        Column = column;");
+        w.Line("    }");
+        w.Line("");
+        w.Line("    default { }");
+        w.Line("}");
+        w.Line("");
+        w.Line("public readonly struct Token");
+        w.Line("{");
+        w.Line("    public int Kind { get; }");
+        w.Line("    public SourceSpan Span { get; }");
+        w.Line("    public LinePosition Start { get; }");
+        w.Line("    public LinePosition End { get; }");
+        w.Line("    public TokenChannel Channel { get; }");
+        w.Line("    public string Lexeme { get; }");
+        w.Line("");
+        w.Line("    public Token(int kind, SourceSpan span, LinePosition start, LinePosition end, TokenChannel channel, string lexeme)");
+        w.Line("    {");
+        w.Line("        Kind = kind;");
+        w.Line("        Span = span;");
+        w.Line("        Start = start;");
+        w.Line("        End = end;");
+        w.Line("        Channel = channel;");
+        w.Line("        Lexeme = lexeme;");
+        w.Line("    }");
+        w.Line("");
+        w.Line("    default { }");
+        w.Line("}");
+        w.Line("");
+        w.Line("public class SourceText");
+        w.Line("{");
+        w.Line("    public string Path { get; }");
+        w.Line("    public string Contents { get; }");
+        w.Line("");
+        w.Line("    public SourceText(string path, string contents)");
+        w.Line("    {");
+        w.Line("        Path = path;");
+        w.Line("        Contents = contents;");
+        w.Line("    }");
+        w.Line("}");
+        w.Line("");
+        w.Line("public readonly struct DiagnosticEntry");
+        w.Line("{");
+        w.Line("    public string Message { get; }");
+        w.Line("    public string? FilePath { get; }");
+        w.Line("    public int Line { get; }");
+        w.Line("    public int Column { get; }");
+        w.Line("");
+        w.Line("    public DiagnosticEntry(string message, string? filePath, int line, int column)");
+        w.Line("    {");
+        w.Line("        Message = message;");
+        w.Line("        FilePath = filePath;");
+        w.Line("        Line = line;");
+        w.Line("        Column = column;");
+        w.Line("    }");
+        w.Line("}");
+        w.Line("");
+        w.Line("public class DiagnosticBag");
+        w.Line("{");
+        w.Line("    private readonly System.Collections.Generic.List<DiagnosticEntry> _entries;");
+        w.Line("");
+        w.Line("    public DiagnosticBag()");
+        w.Line("    {");
+        w.Line("        _entries = new System.Collections.Generic.List<DiagnosticEntry>();");
+        w.Line("    }");
+        w.Line("");
+        w.Line("    public void Add(string message, string? filePath, int line, int column)");
+        w.Line("    {");
+        w.Line("        _entries.Add(new DiagnosticEntry(message, filePath, line, column));");
+        w.Line("    }");
+        w.Line("");
+        w.Line("    public void Add(string message)");
+        w.Line("    {");
+        w.Line("        _entries.Add(new DiagnosticEntry(message, void, 0, 0));");
+        w.Line("    }");
+        w.Line("");
+        w.Line("    public bool HasErrors => _entries.Count > 0;");
+        w.Line("    public int Count => _entries.Count;");
+        w.Line("    public System.Collections.Generic.IReadOnlyList<DiagnosticEntry> Entries => _entries;");
+        w.Line("");
+        w.Line("    public System.Collections.Generic.IReadOnlyList<string> Messages");
+        w.Line("    {");
+        w.Line("        get");
+        w.Line("        {");
+        w.Line("            var messages = new System.Collections.Generic.List<string>();");
+        w.Line("            foreach (DiagnosticEntry entry in _entries)");
+        w.Line("            {");
+        w.Line("                messages.Add(entry.Message);");
+        w.Line("            }");
+        w.Line("            return messages;");
+        w.Line("        }");
+        w.Line("    }");
+        w.Line("");
+        w.Line("    public void TruncateTo(int count)");
+        w.Line("    {");
+        w.Line("        if (count >= 0 && count < _entries.Count)");
+        w.Line("        {");
+        w.Line("            _entries.RemoveRange(count, _entries.Count - count);");
+        w.Line("        }");
+        w.Line("    }");
+        w.Line("}");
+        w.Line("");
+        w.Line("public class StormRuntimeDiagnostic");
+        w.Line("{");
+        w.Line("    public string Message { get; }");
+        w.Line("");
+        w.Line("    public StormRuntimeDiagnostic(string message)");
+        w.Line("    {");
+        w.Line("        Message = message;");
+        w.Line("    }");
+        w.Line("}");
+        w.Line("");
+        w.Line("public class TokenStream");
+        w.Line("{");
+        w.Line("    public SourceText Source { get; }");
+        w.Line("    public ImmutableArray<Token> AllTokens { get; }");
+        w.Line("    public ImmutableArray<Token> DefaultChannelTokens { get; }");
+        w.Line("");
+        w.Line("    public TokenStream(SourceText source, ImmutableArray<Token> tokens)");
+        w.Line("    {");
+        w.Line("        Source = source;");
+        w.Line("        AllTokens = tokens;");
+        w.Line("        var visible = ImmutableArray.CreateBuilder<Token>();");
+        w.Line("        foreach (Token token in tokens)");
+        w.Line("        {");
+        w.Line("            if (token.Channel == TokenChannel.Default)");
+        w.Line("            {");
+        w.Line("                visible.Add(token);");
+        w.Line("            }");
+        w.Line("        }");
+        w.Line("        DefaultChannelTokens = visible.ToImmutable();");
+        w.Line("    }");
+        w.Line("}");
+    }
+}

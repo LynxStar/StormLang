@@ -1,30 +1,32 @@
 using Xunit;
 using Pair.Generated;
 using Storm.Runtime;
+using System.Linq;
 
 public class ParityTests
 {
     public static string Observe(string input)
     {
-        var stream = SmallLexer.Lex("input", input);
+        var bag = new DiagnosticBag();
+        var stream = SmallLexer.Lex(new SourceText("input", input), bag);
         var parser = new SmallParser();
         var node = parser.ParseList(stream);
         var trace = "";
         foreach (Token token in stream.AllTokens)
         {
             var name = TokenKind.Name(token.Kind);
-            trace += $"{name}={token.Kind}:{token.Lexeme}@{token.Start}/{token.Lexeme.Length}:{token.Channel}|";
+            trace += $"{name}={token.Kind}:{token.Lexeme}@{token.Span.Start}/{token.Span.Length}:{token.Channel}|";
         }
-        foreach (DiagnosticEntry entry in stream.Diagnostics)
+        foreach (DiagnosticEntry entry in bag.Entries)
         {
             trace += $"{entry.FilePath}:{entry.Line}:{entry.Column} {entry.Message}|";
         }
         trace += $"{parser.LastPosition}/{parser.FarthestPosition}";
         if (node is ListNode root)
         {
-            trace += $" ListNode@{root.Start}/{root.Length}";
-            var children = root.Children();
-            Assert.Equal(root.Elems.Count + 1, children.Count);
+            trace += $" ListNode@{root.Span.Start}/{root.Span.Length}";
+            var children = root.Children().ToList();
+            Assert.Equal(root.Elems.Length + 1, children.Count);
             Assert.Same(root.First, children[0]);
             var index = 1;
             foreach (ElemNode elem in root.Elems)
@@ -32,9 +34,9 @@ public class ParityTests
                 Assert.Same(elem, children[index]);
                 index += 1;
             }
-            foreach (ElemNode child in children)
+            foreach (ElemNode child in children.OfType<ElemNode>())
             {
-                trace += $" ElemNode:{child.Name.Lexeme}@{child.Name.Start}/{child.Name.Lexeme.Length}";
+                trace += $" ElemNode:{child.Name.Lexeme}@{child.Span.Start}/{child.Span.Length}";
             }
         }
         return trace;
@@ -61,10 +63,10 @@ public class ParityTests
         while (count <= 32)
         {
             var parser = new SmallParser();
-            var node = parser.ParseList(SmallLexer.Lex("input", input + ","));
+            var node = parser.ParseList(SmallLexer.Lex(new SourceText("input", input + ","), new DiagnosticBag()));
             if (node is ListNode root)
             {
-                Assert.Equal(count, root.Children().Count);
+                Assert.Equal(count, root.Children().Count());
                 Assert.Equal(input.Length, parser.LastPosition);
                 Assert.Equal(input.Length + 1, parser.FarthestPosition);
             }

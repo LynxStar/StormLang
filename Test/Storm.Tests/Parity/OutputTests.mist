@@ -87,4 +87,32 @@ public class OutputTests
         plan.Tail.Appends = false;
         Assert.Empty(MistRenderer.Render(plan).Files);
     }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("object", "System.Object")]
+    [InlineData("Example.Origin", "Example.Origin")]
+    [InlineData("global::Example.Origin", "Example.Origin")]
+    public void TheRuntimeDeclaresTheConsumerOriginType(string origin, string declared)
+    {
+        var plan = Fixture();
+        plan.OriginType = origin;
+        Assert.Contains("public " + declared + "? Origin { get; set; }", MistRenderer.Render(plan).Files["Storm.Runtime.mist"]);
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void RuntimeTraversalNamesThePlannedNodesAndSlots()
+    {
+        var plan = Fixture();
+        plan.Scope = "Other.Space";
+        plan.Root = "Row";
+        plan.Head.Name = "Lead";
+        plan.Tail.Name = "Rest";
+        var runtime = MistRenderer.Render(plan).Files["Storm.Runtime.mist"];
+        Assert.Contains("if (this is Other.Space.RowNode node)", runtime);
+        Assert.Contains("children.Add(node.Lead);", runtime);
+        Assert.Contains("foreach (Other.Space.ElemNode child in node.Rest)", runtime);
+        Assert.DoesNotContain("this is Other.Space.ElemNode", runtime);
+    }
 }

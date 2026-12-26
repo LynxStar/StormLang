@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Storm.Runtime;
 
 namespace Pair.Generated;
@@ -24,9 +25,10 @@ public class TokenKind
 
 public class SmallLexer
 {
-    public static TokenStream Lex(string path, string input)
+    public static TokenStream Lex(SourceText source, DiagnosticBag diagnostics)
     {
-        var stream = new TokenStream();
+        var input = source.Contents;
+        var tokens = ImmutableArray.CreateBuilder<Token>();
         var pos = 0;
         var line = 1;
         var column = 1;
@@ -35,7 +37,7 @@ public class SmallLexer
             var start = pos;
             var text = "";
             var kind = TokenKind.Error;
-            var channel = "Default";
+            var channel = TokenChannel.Default;
             while (pos < input.Length && input[pos] >= 'a' && input[pos] <= 'z')
             {
                 text += $"{input[pos]}";
@@ -57,7 +59,7 @@ public class SmallLexer
                     pos += 1;
                 }
                 kind = TokenKind.WS;
-                channel = "Hidden";
+                channel = TokenChannel.Hidden;
             }
             else
             {
@@ -68,19 +70,21 @@ public class SmallLexer
                 }
                 else
                 {
-                    stream.Diagnostics.Add(new DiagnosticEntry("Unexpected character '" + text + "'", path, line, column));
+                    diagnostics.Add("Unexpected character '" + text + "'", source.Path, line, column);
                 }
                 pos += 1;
             }
-            stream.Add(new Token(kind, channel, text, start));
+            var from = new LinePosition(line, column);
             column += pos - start;
             if (text == "\n")
             {
                 line += 1;
                 column = 1;
             }
+            tokens.Add(new Token(kind, new SourceSpan(start, pos - start), from, new LinePosition(line, column), channel, text));
         }
-        stream.Add(new Token(TokenKind.EndOfFile, "Default", "", pos));
-        return stream;
+        var end = new LinePosition(line, column);
+        tokens.Add(new Token(TokenKind.EndOfFile, new SourceSpan(pos, 0), end, end, TokenChannel.Default, ""));
+        return new TokenStream(source, tokens.ToImmutable());
     }
 }

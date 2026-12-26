@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 using Storm.SourceGenerator.Emit;
 using Storm.SourceGenerator.IR;
 
@@ -137,5 +138,101 @@ public sealed class PairedOutputTests
 
         Assert.NotEmpty(rows);
         Assert.Equal(File.ReadAllLines(Fixture("observations.txt")), rows);
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void RuntimeSurfaceAgreesWithSharedMembers()
+    {
+        var assembly = GeneratedParserFidelityTests.CompileContext(Context(), "PairedRuntimeSurface");
+        var rows = new List<string>();
+        foreach(var type in assembly.GetTypes().Where(t => t.IsPublic && t.Namespace == "Storm.Runtime").OrderBy(t => t.Name, StringComparer.Ordinal))
+        {
+            rows.Add($"{type.Name} value={type.IsValueType}");
+            var members = new List<string>();
+            foreach(var property in type.GetProperties())
+            {
+                members.Add($"{property.Name}: {property.PropertyType} write={property.CanWrite}");
+            }
+
+            foreach(var constructor in type.GetConstructors().Where(c => c.GetParameters().Length > 0))
+            {
+                members.Add($"new({string.Join(", ", constructor.GetParameters().Select(p => p.ToString()))})");
+            }
+
+            foreach(var method in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(m => !m.IsSpecialName))
+            {
+                members.Add(method.ToString()!);
+            }
+
+            if(type.IsEnum)
+            {
+                members.AddRange(Enum.GetNames(type).Select(name => $"{name}={(int)Enum.Parse(type, name)}"));
+            }
+
+            members.Sort(StringComparer.Ordinal);
+            rows.AddRange(members.Select(member => "  " + member));
+        }
+
+        Assert.Equal(File.ReadAllLines(Fixture("runtime-api.txt")), rows);
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void RuntimeBehaviorAgreesWithSharedObservations()
+    {
+        var assembly = GeneratedParserFidelityTests.CompileContext(Context(), "PairedRuntime");
+        var lexer = assembly.GetType("Pair.Generated.SmallLexer")!;
+        var parser = assembly.GetType("Pair.Generated.SmallParser")!;
+        var rows = new List<string>();
+        foreach(var input in File.ReadAllLines(Fixture("runtime.txt")).Where((_, index) => index % 2 == 0))
+        {
+            var text = input.Replace("\\r", "\r").Replace("\\n", "\n").Replace("\\t", "\t");
+            var source = Activator.CreateInstance(assembly.GetType("Storm.Runtime.SourceText")!, "input", text)!;
+            dynamic bag = Activator.CreateInstance(assembly.GetType("Storm.Runtime.DiagnosticBag")!)!;
+            dynamic stream = lexer.GetMethod("Lex")!.Invoke(null, [source, bag])!;
+            var node = parser.GetMethod("ParseList")!.Invoke(null, [stream, bag]);
+            var trace = "all";
+            foreach(var token in stream.AllTokens)
+            {
+                trace += $" {token.Span.Start}+{token.Span.Length}={token.Span.End}@{token.Start.Line}:{token.Start.Column}-{token.End.Line}:{token.End.Column}";
+            }
+
+            trace += " | default";
+            foreach(var token in stream.DefaultChannelTokens)
+            {
+                trace += $" {token.Span.Start}";
+            }
+
+            trace += " | errors";
+            foreach(var entry in bag.Entries)
+            {
+                trace += $" {entry.FilePath}:{entry.Line}:{entry.Column}";
+            }
+
+            trace += " | cuts";
+            foreach(var cut in new[] { -1, (int)bag.Count + 1, (int)bag.Count, 1, 0 })
+            {
+                bag.TruncateTo(cut);
+                trace += $" {bag.Count}/{bag.Messages.Count}/{bag.HasErrors}";
+            }
+
+            trace += " | tree";
+            if(node != null)
+            {
+                dynamic root = node;
+                root.SetParentLinks();
+                trace += $" {node.GetType().Name}@{root.Span.Start}+{root.Span.Length} root={root.Parent == null}";
+                foreach(var child in root.Children())
+                {
+                    trace += $" {child.GetType().Name}@{child.Span.Start}+{child.Span.Length} linked={ReferenceEquals(child.Parent, node)}";
+                }
+            }
+
+            rows.AddRange([input, trace]);
+        }
+
+        Assert.NotEmpty(rows);
+        Assert.Equal(File.ReadAllLines(Fixture("runtime.txt")), rows);
     }
 }

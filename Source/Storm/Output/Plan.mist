@@ -42,6 +42,18 @@ public class Slot
     }
 }
 
+public class NodeSlots
+{
+    public string Name;
+    public System.Collections.Generic.List<Slot> Children;
+
+    public NodeSlots(string name)
+    {
+        Name = name;
+        Children = new System.Collections.Generic.List<Slot>();
+    }
+}
+
 public class ListPlan
 {
     public string Scope;
@@ -56,6 +68,7 @@ public class ListPlan
     public Slot Head;
     public Slot Tail;
     public System.Collections.Generic.List<RuleShape> Checks;
+    public string OriginType;
 
     public ListPlan(string scope, string grammar, LexicalSymbol keyword, LexicalSymbol word,
         LexicalSymbol separator, LexicalSymbol spaces, string leaf, Slot capture,
@@ -73,6 +86,19 @@ public class ListPlan
         Head = head;
         Tail = tail;
         Checks = new System.Collections.Generic.List<RuleShape>();
+        OriginType = "object";
+    }
+
+    public System.Collections.Generic.List<NodeSlots> Nodes()
+    {
+        var leaf = new NodeSlots(Leaf + "Node");
+        var root = new NodeSlots(Root + "Node");
+        root.Children.Add(Head);
+        root.Children.Add(Tail);
+        var nodes = new System.Collections.Generic.List<NodeSlots>();
+        nodes.Add(leaf);
+        nodes.Add(root);
+        return nodes;
     }
 
     public System.Collections.Generic.List<Artifact> Manifest()

@@ -1,0 +1,54 @@
+DiagnosticBag value=False
+  Count: System.Int32 write=False
+  Entries: System.Collections.Generic.IReadOnlyList`1[Storm.Runtime.DiagnosticEntry] write=False
+  HasErrors: System.Boolean write=False
+  Messages: System.Collections.Generic.IReadOnlyList`1[System.String] write=False
+  Void Add(System.String)
+  Void Add(System.String, System.String, Int32, Int32)
+  Void TruncateTo(Int32)
+DiagnosticEntry value=True
+  Column: System.Int32 write=False
+  FilePath: System.String write=False
+  Line: System.Int32 write=False
+  Message: System.String write=False
+  new(System.String message, System.String filePath, Int32 line, Int32 column)
+LinePosition value=True
+  Column: System.Int32 write=False
+  Line: System.Int32 write=False
+  new(Int32 line, Int32 column)
+SourceSpan value=True
+  End: System.Int32 write=False
+  Length: System.Int32 write=False
+  Start: System.Int32 write=False
+  new(Int32 start, Int32 length)
+SourceText value=False
+  Contents: System.String write=False
+  Path: System.String write=False
+  new(System.String path, System.String contents)
+StormRuntimeDiagnostic value=False
+  Message: System.String write=False
+  new(System.String message)
+SyntaxNode value=False
+  LeadingHiddenTokens: System.Collections.Immutable.ImmutableArray`1[Storm.Runtime.Token] write=True
+  Origin: System.Object write=True
+  Parent: Storm.Runtime.SyntaxNode write=True
+  Span: Storm.Runtime.SourceSpan write=True
+  System.Collections.Generic.IEnumerable`1[Storm.Runtime.SyntaxNode] Children()
+  TrailingHiddenTokens: System.Collections.Immutable.ImmutableArray`1[Storm.Runtime.Token] write=True
+  Void SetParentLinks()
+Token value=True
+  Channel: Storm.Runtime.TokenChannel write=False
+  End: Storm.Runtime.LinePosition write=False
+  Kind: System.Int32 write=False
+  Lexeme: System.String write=False
+  Span: Storm.Runtime.SourceSpan write=False
+  Start: Storm.Runtime.LinePosition write=False
+  new(Int32 kind, Storm.Runtime.SourceSpan span, Storm.Runtime.LinePosition start, Storm.Runtime.LinePosition end, Storm.Runtime.TokenChannel channel, System.String lexeme)
+TokenChannel value=True
+  Default=0
+  Hidden=1
+TokenStream value=False
+  AllTokens: System.Collections.Immutable.ImmutableArray`1[Storm.Runtime.Token] write=False
+  DefaultChannelTokens: System.Collections.Immutable.ImmutableArray`1[Storm.Runtime.Token] write=False
+  Source: Storm.Runtime.SourceText write=False
+  new(Storm.Runtime.SourceText source, System.Collections.Immutable.ImmutableArray`1[Storm.Runtime.Token] tokens)

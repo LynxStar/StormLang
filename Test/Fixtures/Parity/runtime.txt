@@ -1,0 +1,24 @@
+
+all 0+0=0@1:1-1:1 | default 0 | errors | cuts 0/0/False 0/0/False 0/0/False 0/0/False 0/0/False | tree
+a,b
+all 0+1=1@1:1-1:2 1+1=2@1:2-1:3 2+1=3@1:3-1:4 3+0=3@1:4-1:4 | default 0 1 2 3 | errors | cuts 0/0/False 0/0/False 0/0/False 0/0/False 0/0/False | tree ListNode@0+3 root=True ElemNode@0+1 linked=True ElemNode@2+1 linked=True
+ab,  cd
+all 0+2=2@1:1-1:3 2+1=3@1:3-1:4 3+2=5@1:4-1:6 5+2=7@1:6-1:8 7+0=7@1:8-1:8 | default 0 2 5 7 | errors | cuts 0/0/False 0/0/False 0/0/False 0/0/False 0/0/False | tree ListNode@0+7 root=True ElemNode@0+2 linked=True ElemNode@5+2 linked=True
+é,a
+all 0+1=1@1:1-1:2 1+1=2@1:2-1:3 2+1=3@1:3-1:4 3+0=3@1:4-1:4 | default 0 1 2 3 | errors input:1:1 | cuts 1/1/True 1/1/True 1/1/True 1/1/True 0/0/False | tree
+😀a
+all 0+1=1@1:1-1:2 1+1=2@1:2-1:3 2+1=3@1:3-1:4 3+0=3@1:4-1:4 | default 0 1 2 3 | errors input:1:1 input:1:2 | cuts 2/2/True 2/2/True 2/2/True 1/1/True 0/0/False | tree
+a,😀b
+all 0+1=1@1:1-1:2 1+1=2@1:2-1:3 2+1=3@1:3-1:4 3+1=4@1:4-1:5 4+1=5@1:5-1:6 5+0=5@1:6-1:6 | default 0 1 2 3 4 5 | errors input:1:3 input:1:4 | cuts 2/2/True 2/2/True 2/2/True 1/1/True 0/0/False | tree ListNode@0+1 root=True ElemNode@0+1 linked=True
+a,b\n😀,c
+all 0+1=1@1:1-1:2 1+1=2@1:2-1:3 2+1=3@1:3-1:4 3+1=4@1:4-2:1 4+1=5@2:1-2:2 5+1=6@2:2-2:3 6+1=7@2:3-2:4 7+1=8@2:4-2:5 8+0=8@2:5-2:5 | default 0 1 2 3 4 5 6 7 8 | errors input:1:4 input:2:1 input:2:2 | cuts 3/3/True 3/3/True 3/3/True 1/1/True 0/0/False | tree ListNode@0+3 root=True ElemNode@0+1 linked=True ElemNode@2+1 linked=True
+\n\n!a
+all 0+1=1@1:1-2:1 1+1=2@2:1-3:1 2+1=3@3:1-3:2 3+1=4@3:2-3:3 4+0=4@3:3-3:3 | default 0 1 2 3 4 | errors input:1:1 input:2:1 input:3:1 | cuts 3/3/True 3/3/True 3/3/True 1/1/True 0/0/False | tree
+a\r\nb
+all 0+1=1@1:1-1:2 1+1=2@1:2-1:3 2+1=3@1:3-2:1 3+1=4@2:1-2:2 4+0=4@2:2-2:2 | default 0 1 2 3 4 | errors input:1:2 input:1:3 | cuts 2/2/True 2/2/True 2/2/True 1/1/True 0/0/False | tree ListNode@0+1 root=True ElemNode@0+1 linked=True
+\ta,\n
+all 0+1=1@1:1-1:2 1+1=2@1:2-1:3 2+1=3@1:3-1:4 3+1=4@1:4-2:1 4+0=4@2:1-2:1 | default 0 1 2 3 4 | errors input:1:1 input:1:4 | cuts 2/2/True 2/2/True 2/2/True 1/1/True 0/0/False | tree
+a , b  ,c !
+all 0+1=1@1:1-1:2 1+1=2@1:2-1:3 2+1=3@1:3-1:4 3+1=4@1:4-1:5 4+1=5@1:5-1:6 5+2=7@1:6-1:8 7+1=8@1:8-1:9 8+1=9@1:9-1:10 9+1=10@1:10-1:11 10+1=11@1:11-1:12 11+0=11@1:12-1:12 | default 0 2 4 7 8 10 11 | errors input:1:11 | cuts 1/1/True 1/1/True 1/1/True 1/1/True 0/0/False | tree ListNode@0+9 root=True ElemNode@0+1 linked=True ElemNode@4+1 linked=True ElemNode@8+1 linked=True
+if,a\n if
+all 0+2=2@1:1-1:3 2+1=3@1:3-1:4 3+1=4@1:4-1:5 4+1=5@1:5-2:1 5+1=6@2:1-2:2 6+2=8@2:2-2:4 8+0=8@2:4-2:4 | default 0 2 3 4 6 8 | errors input:1:5 | cuts 1/1/True 1/1/True 1/1/True 1/1/True 0/0/False | tree
