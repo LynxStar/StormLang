@@ -148,4 +148,16 @@ public class RuntimeTests
             Assert.False(child.Children().Any());
         }
     }
+
+    [Fact]
+    public void LinkingSkipsNullChildrenAndStillReachesTheirSiblings()
+    {
+        var unset = ImmutableArray.CreateBuilder<ElemNode>();
+        unset.Count = 1;
+        var last = new ElemNode(At(0, TokenChannel.Default));
+        var root = new ListNode(unset.First(), ImmutableArray.Create(unset.First(), last), new SourceSpan(0, 1));
+        Assert.Equal(3, root.Children().Count());
+        root.SetParentLinks();
+        Assert.Same(root, last.Parent);
+    }
 }

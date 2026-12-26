@@ -17,9 +17,11 @@ public class RuntimeRenderer
         Children(w, plan);
         w.Line("");
         w.Open("public void SetParentLinks()");
-        w.Open("foreach (SyntaxNode child in Children())");
-        w.Line("child.Parent = this;");
-        w.Line("child.SetParentLinks();");
+        w.Open("foreach (SyntaxNode? child in Children())");
+        w.Open("if (child is SyntaxNode present)");
+        w.Line("present.Parent = this;");
+        w.Line("present.SetParentLinks();");
+        w.Close();
         w.Close();
         w.Close();
         w.Close();

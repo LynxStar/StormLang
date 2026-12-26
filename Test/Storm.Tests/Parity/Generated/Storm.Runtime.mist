@@ -188,10 +188,13 @@ public class SyntaxNode
 
     public void SetParentLinks()
     {
-        foreach (SyntaxNode child in Children())
+        foreach (SyntaxNode? child in Children())
         {
-            child.Parent = this;
-            child.SetParentLinks();
+            if (child is SyntaxNode present)
+            {
+                present.Parent = this;
+                present.SetParentLinks();
+            }
         }
     }
 }
