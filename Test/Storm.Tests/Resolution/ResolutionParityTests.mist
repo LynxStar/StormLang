@@ -157,7 +157,7 @@ public class ResolutionParityTests
     }
 
     [Theory]
-    [Trait("Tier", "2")]
+    [Trait("Tier", "1")]
     [InlineData(88)]
     [InlineData(89)]
     [InlineData(90)]

@@ -155,7 +155,8 @@ internal static class Capture
         var tests = new StringBuilder("namespace Storm.Tests.Resolution;\nusing Xunit;\n\npublic class ResolutionParityTests\n{\n");
         foreach(var kind in grouped.Select(group => group.Key.Kind).Distinct())
         {
-            tests.AppendLine($"    [Theory]\n    [Trait(\"Tier\", \"{(kind == "Imports" ? 3 : 2)}\")]");
+            var tier = kind switch { "Imports" => 3, "ModeValidationPass" => 1, _ => 2 };
+            tests.AppendLine($"    [Theory]\n    [Trait(\"Tier\", \"{tier}\")]");
             for(var i = 0; i < grouped.Count; i++) { if(grouped[i].Key.Kind == kind) { tests.AppendLine($"    [InlineData({i})]"); } }
             tests.AppendLine($"    public void {kind}MatchesCurrentReference(int group)\n    {{\n        foreach(var fixture in ResolutionCorpus.Group(group)) {{ ResolutionAssertions.Check(fixture); }}\n    }}\n");
         }
