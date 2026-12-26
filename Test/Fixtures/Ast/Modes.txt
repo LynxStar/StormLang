@@ -1,0 +1,20 @@
+node EscapePartNode : PartNode
+  INTERP_ESCAPE: Token write=True
+base ExprNode : SyntaxNode
+node HolePartNode : PartNode
+  INTERP_OPEN: Token write=True
+  Hole: ExprNode write=True
+  RBRACE: Token write=True
+  children 0 = Hole
+node InterpolatedExprNode : ExprNode
+  INTERP_START: Token write=True
+  Parts: [PartNode] write=True
+  INTERP_END: Token write=True
+  children 0 = Parts[0] Parts[1]
+node NameExprNode : ExprNode
+  Name: Token write=True
+node NumberExprNode : ExprNode
+  Value: Token write=True
+base PartNode : SyntaxNode
+node TextPartNode : PartNode
+  Text: Token write=True

@@ -5,16 +5,29 @@ public class RuntimeRenderer
 {
     public static void Write(MistWriter w, ListPlan plan)
     {
+        Write(w, plan.OriginType, () =>
+        {
+            Children(w, plan);
+            AstRenderer.Dispatch(w, plan.Companions);
+        });
+    }
+
+    public static void Write(MistWriter w, string originType, func<void> dispatch)
+    {
         Support(w);
         w.Line("");
         w.Open("public class SyntaxNode");
         w.Line("public SourceSpan Span { get; set; }");
         w.Line("public SyntaxNode? Parent { get; set; }");
-        w.Line("public " + OriginName(plan.OriginType) + "? Origin { get; set; }");
+        w.Line("public " + OriginName(originType) + "? Origin { get; set; }");
         w.Line("public ImmutableArray<Token> LeadingHiddenTokens { get; set; } = ImmutableArray<Token>.Empty;");
         w.Line("public ImmutableArray<Token> TrailingHiddenTokens { get; set; } = ImmutableArray<Token>.Empty;");
         w.Line("");
-        Children(w, plan);
+        w.Open("public Standard.IEnumerable<SyntaxNode> Children()");
+        w.Line("var children = new System.Collections.Generic.List<SyntaxNode>();");
+        dispatch();
+        w.Line("return children;");
+        w.Close();
         w.Line("");
         w.Open("public void SetParentLinks()");
         w.Open("foreach (SyntaxNode? child in Children())");
@@ -38,8 +51,6 @@ public class RuntimeRenderer
 
     private static void Children(MistWriter w, ListPlan plan)
     {
-        w.Open("public Standard.IEnumerable<SyntaxNode> Children()");
-        w.Line("var children = new System.Collections.Generic.List<SyntaxNode>();");
         foreach (NodeSlots node in plan.Nodes())
         {
             if (node.Children.Count > 0)
@@ -61,8 +72,6 @@ public class RuntimeRenderer
                 w.Close();
             }
         }
-        w.Line("return children;");
-        w.Close();
     }
 
     private static void Support(MistWriter w)

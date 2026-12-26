@@ -1,0 +1,330 @@
+storm-ir 1
+namespace =Nodes.Generated
+name =Nodes
+modes =default
+x cls =[a-z]
+x oom 0
+t =IDENT 1 0 0 0 =default none =IDENT
+x lit =,
+t =COMMA 2 0 1 0 =default none =COMMA
+x lit =;
+t =SEMI 3 0 2 0 =default none =SEMI
+x lit =:
+t =COLON 4 0 3 0 =default none =COLON
+x lit =.
+t =DOT 5 0 4 0 =default none =DOT
+x lit =*
+t =STAR 6 0 5 0 =default none =STAR
+x lit =(
+t =LP 7 0 6 0 =default none =LP
+x lit =)
+t =RP 8 0 7 0 =default none =RP
+r =Leaf 0 =Leaf
+r =Chain 0 =Chain
+r =Always 0 =Always
+r =Perhaps 0 =Perhaps
+r =Detail 0 =Detail
+r =Whole 0 =Whole
+r =Arms 0 =Arms
+r =Words 0 =Words
+r =Optional 0 =Optional
+r =Repeated 0 =Repeated
+r =Deep 0 =Deep
+r =Split 0 =Split
+r =HeldMany 0 =HeldMany
+r =HeldInMany 0 =HeldInMany
+r =HeldPair 0 =HeldPair
+r =HeldPairs 0 =HeldPairs
+r =Swapped 0 =Swapped
+r =Direct 0 =Direct
+r =Switching 0 =Switching
+r =Prefix 0 =Prefix
+r =Left 0 =Left
+r =Right 0 =Right
+r =Pick 0 =Pick
+r =Outer 0 =Outer
+r =Inner 0 =Inner
+r =InnerLeft 0 =InnerLeft
+r =InnerRight 0 =InnerRight
+r =Side 0 =Side
+r =Nest 0 =Nest
+x tok 0 -
+a 0 - 9 0
+x tok 0 -
+x tok 4 -
+x ref 1
+x seq 11 12
+x opt 13
+x seq 10 14
+a 1 - 15 2 =name 10 =next 12
+x ref 0
+x tok 2 -
+x seq 16 17
+a 2 - 18 1 =body 16
+x tok 0 -
+x tok 3 -
+x ref 0
+x seq 20 21
+x opt 22
+x seq 19 23
+a 3 - 24 1 =body 21
+x tok 0 -
+x ref 0
+x ref 0
+x opt 27
+x seq 25 26 28
+a 4 - 29 3 =name 25 =body 26 =extra 28
+x tok 0 -
+x tok 3 -
+x ref 0
+x seq 31 32
+x opt 33
+x ref 0
+x opt 35
+x tok 5 -
+x opt 37
+x ref 0
+x zom 39
+x tok 2 -
+x ref 0
+x seq 30 34 36 38 40 41 42
+a 5 - 43 6 =name 30 =body 32 =extra 36 =mark 38 =items 40 =last 42
+x tok 0 -
+x tok 4 -
+x ref 0
+x seq 44 45 46
+a 6 =First 47 2 =name 44 =body 46
+x tok 0 -
+x tok 1 -
+x seq 48 49
+a 6 =Second 50 1 =name 48
+x ref 0
+a 6 =Third 51 1 =body 51
+x tok 5 -
+a 6 =Fourth 52 0
+x tok 0 -
+x ref 0
+x ref 0
+x ref 0
+x ref 0
+x ref 0
+x seq 53 54 55 56 57 58
+a 7 - 59 6 =type 53 =struct 54 =class 55 =this 56 =value 57 =node 58
+x tok 0 -
+x tok 5 -
+x opt 61
+x ref 0
+x ref 0
+x opt 64
+x ref 0
+x zom 66
+x seq 60 62 63 65 67
+x opt 68
+x tok 2 -
+x seq 69 70
+a 8 - 71 5 =key 60 =mark 62 =value 63 =more 65 =rest 67
+x tok 0 -
+x tok 5 -
+x opt 73
+x ref 0
+x ref 0
+x opt 76
+x ref 0
+x zom 78
+x seq 72 74 75 77 79
+x oom 80
+x tok 2 -
+x seq 81 82
+a 9 - 83 5 =key 72 =mark 74 =value 75 =more 77 =rest 79
+x ref 0
+x tok 1 -
+x ref 0
+x tok 4 -
+x ref 0
+x ref 0
+x zom 89
+x tok 3 -
+x ref 0
+x ref 0
+x seq 91 92 93
+x opt 94
+x seq 87 88 90 95
+x oom 96
+x seq 85 86 97
+x zom 98
+x seq 84 99
+x zom 100
+x tok 2 -
+x ref 0
+x seq 101 102 103
+a 10 - 104 7 =a 84 =b 86 =c 88 =d 90 =e 92 =f 93 =last 103
+x ref 0
+x tok 1 -
+x tok 4 -
+x ref 0
+x seq 107 108
+x opt 109
+x seq 105 106 110
+a 11 - 111 2 =first 105 =late 108
+x tok 6 -
+x ref 0
+x ref 0
+x zom 114
+x seq 112 113 115
+a 11 - 116 2 =second 113 =rest 115
+x ref 0
+x tok 5 -
+x ref 0
+x seq 117 118 119
+a 11 - 120 2 =first 117 =second 119
+x tok 7 -
+a 11 - 121 0
+x tok 2 -
+x tok 1 -
+x ref 0
+x seq 123 124
+x zom 125
+x seq 122 126
+a 12 - 127 2 =inner 124 =held 126
+x tok 1 -
+x tok 6 -
+x ref 0
+x tok 7 -
+x seq 129 130 131
+x opt 132
+x seq 128 133
+x zom 134
+a 13 - 135 2 =inner 130 =held 133
+x tok 2 -
+x tok 1 -
+x ref 0
+x ref 0
+x seq 137 138 139
+x opt 140
+x seq 136 141
+a 14 - 142 3 =first 138 =second 139 =held 141
+x tok 1 -
+x ref 0
+x ref 0
+x seq 143 144 145
+x zom 146
+a 15 - 147 3 =first 144 =second 145 =held 147
+x ref 0
+x ref 0
+x seq 148 149
+x zom 150
+x tok 2 -
+x seq 151 152
+a 16 - 153 2 =a 148 =b 149
+x tok 6 -
+x ref 0
+x ref 0
+x seq 155 156
+x zom 157
+x seq 154 158
+a 16 - 159 2 =b 155 =a 156
+x ref 0
+x ref 0
+x seq 160 161
+x zom 162
+x tok 2 -
+x seq 163 164
+a 17 - 165 2 =a 160 =b 161
+x ref 0
+x tok 1 -
+x seq 166 167
+a 17 - 168 1 =a 166
+x ref 0
+x tok 1 -
+x seq 169 170
+a 18 - 171 1 =a 169
+x tok 2 -
+x tok 1 -
+x ref 0
+x seq 173 174
+x oom 175
+x seq 172 176
+a 18 - 177 1 =a 174
+x tok 0 -
+a 19 - 178 1 =name 178
+x tok 0 -
+x tok 4 -
+x ref 0
+x seq 179 180 181
+a 20 - 182 2 =name 179 =tail 181
+x tok 0 -
+x tok 1 -
+x tok 5 -
+x seq 183 184 185
+a 21 - 186 1 =name 183
+x tok 0 -
+x tok 4 -
+x ref 0
+x seq 188 189
+x tok 1 -
+x tok 5 -
+x seq 191 192
+x inline 19 1 187 1 =name 187 2 =LeftArm =left 20 190 1 =tail 189 =RightArm - 21 193 0
+a 22 - 194 0
+x tok 6 -
+a 23 - 195 0
+x tok 6 -
+x tok 0 -
+x seq 196 197
+a 24 - 198 1 =name 197
+x tok 6 -
+x tok 0 -
+x tok 4 -
+x ref 0
+x seq 199 200 201 202
+a 25 - 203 2 =name 200 =body 202
+x tok 6 -
+x tok 0 -
+x tok 1 -
+x ref 0
+x seq 204 205 206 207
+a 26 - 208 2 =name 205 =body 207
+x tok 6 -
+x tok 5 -
+x tok 0 -
+x seq 209 210 211
+a 27 - 212 1 =name 211
+x tok 6 -
+x tok 6 -
+x tok 0 -
+x tok 4 -
+x ref 0
+x seq 216 217
+x tok 1 -
+x ref 0
+x seq 219 220
+x inline 24 2 214 215 1 =name 215 2 =InnerLeftArm =left 25 218 1 =body 217 =InnerRightArm =right 26 221 1 =body 220
+x tok 5 -
+x tok 0 -
+x seq 223 224
+x inline 23 1 213 0 2 =InnerArm =inner 24 222 0 =SideArm =side 27 225 1 =name 224
+a 28 - 226 0
+tokens 0 1 2 3 4 5 6 7
+rules 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28
+memo =Leaf =Chain
+i =Named 0 =name =IDENT 1 0
+i =Bodied 0 =body =Leaf 0 0
+i =Marked 0 =mark =STAR 1 1
+i =Listed 0 =items =Leaf 0 2
+i =Detailed 2 0 1 =extra =Leaf 0 1
+i =Everything 3 4 2 3 =last =Leaf 0 0
+traits 0 1 2 3 4 5
+bind =Always 1
+bind =Perhaps 1
+bind =Detail 4
+bind =Whole 5
+bind =Right 0
+bind =Pick 0
+bind =Left 0
+bind =Nest 0
+bind =InnerLeft 0
+bind =InnerRight 0
+bind =Side 0
+bind =Arms.First 0 1
+bind =Arms.Second 0
+bind =Arms.Third 1

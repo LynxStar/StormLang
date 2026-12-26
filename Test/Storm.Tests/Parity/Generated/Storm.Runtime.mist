@@ -183,6 +183,3136 @@ public class SyntaxNode
                 children.Add(child);
             }
         }
+        if (this is Lists.Generated.MultiplicativeNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Right);
+            }
+            return children;
+        }
+        if (this is Lists.Generated.AdditiveNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Right);
+            }
+            return children;
+        }
+        if (this is Lists.Generated.SignsNode node)
+        {
+            children.Add(node.First);
+            return children;
+        }
+        if (this is Lists.Generated.TreeNode node)
+        {
+            foreach (var item0 in node.Group0)
+            {
+                if (item0.Group0 is Lists.Generated.TreeNodeGroup0.TreeNodeGroup0Group0 item1)
+                {
+                    children.Add(item1.Value);
+                    if (!item1.Group0.IsDefault)
+                    {
+                        foreach (var item2 in item1.Group0)
+                        {
+                            children.Add(item2.Extra);
+                        }
+                    }
+                }
+                if (!item0.Group1.IsDefault)
+                {
+                    foreach (var item1 in item0.Group1)
+                    {
+                        children.Add(item1.Under);
+                        children.Add(item1.Over);
+                    }
+                }
+            }
+            return children;
+        }
+        if (this is Lists.Generated.MaybeNode node)
+        {
+            if (node.Group0 is Lists.Generated.MaybeNodeGroup0 item0)
+            {
+                children.Add(item0.A);
+                children.Add(item0.B);
+            }
+            if (node.C is Lists.Generated.LeafNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Tail is Lists.Generated.LeafNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Lists.Generated.MixedNode node)
+        {
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Inner);
+                children.Add(item0.Other);
+            }
+            foreach (var item0 in node.More)
+            {
+                children.Add(item0);
+            }
+            if (node.Opt is Lists.Generated.LeafNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Lists.Generated.RepeatNode node)
+        {
+            foreach (var item0 in node.Leafs)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Leaf);
+            if (node.Leaf2 is Lists.Generated.LeafNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Additives)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Lists.Generated.NestedStartNode node)
+        {
+            children.Add(node.Start);
+            return children;
+        }
+        if (this is Lists.Generated.FlatStartNode node)
+        {
+            children.Add(node.List);
+            return children;
+        }
+        if (this is Lists.Generated.OtherStartNode node)
+        {
+            children.Add(node.Mixed);
+            return children;
+        }
+        if (this is Mist.Generated.BlockLambdaLambdaExpressionNode node)
+        {
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Params);
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionLambdaLambdaExpressionNode node)
+        {
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Params);
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ParenthesizedLambdaParamsLambdaParameterListNode node)
+        {
+            if (node.Params is Mist.Generated.LambdaParamListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.LambdaParamListNode node)
+        {
+            children.Add(node.LambdaParam);
+            foreach (var item0 in node.LambdaParams)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.TypedLambdaParamLambdaParamNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.InterpolatedStringNode node)
+        {
+            foreach (var item0 in node.Parts)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionPartInterpolatedPartNode node)
+        {
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.AnonymousPropertyListNode node)
+        {
+            children.Add(node.AnonymousProperty);
+            foreach (var item0 in node.AnonymousPropertys)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ExplicitAnonymousPropertyAnonymousPropertyNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.ProjectedAnonymousPropertyAnonymousPropertyNode node)
+        {
+            children.Add(node.Projection);
+            return children;
+        }
+        if (this is Mist.Generated.PropertyInitializerBlockNode node)
+        {
+            if (node.Assignments is Mist.Generated.PropertyAssignmentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.PropertyAssignmentListNode node)
+        {
+            children.Add(node.PropertyAssignment);
+            foreach (var item0 in node.PropertyAssignments)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.NamedPropertyAssignmentPropertyAssignmentNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.CollectionElementAssignmentPropertyAssignmentNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.PatternNode node)
+        {
+            children.Add(node.OrPattern);
+            return children;
+        }
+        if (this is Mist.Generated.OrPatternNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.AndPatterns)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.AndPatternNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.UnaryPatterns)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.NotPatternUnaryPatternNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.DirectPatternUnaryPatternNode node)
+        {
+            children.Add(node.Primary);
+            return children;
+        }
+        if (this is Mist.Generated.TypePatternPrimaryPatternNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.MovingTypePatternPrimaryPatternNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.TuplePositionalPatternPrimaryPatternNode node)
+        {
+            children.Add(node.First);
+            children.Add(node.Rest);
+            foreach (var item0 in node.Patterns)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ParenthesizedPatternPrimaryPatternNode node)
+        {
+            children.Add(node.Inner);
+            return children;
+        }
+        if (this is Mist.Generated.PropertyPatternPrimaryPatternNode node)
+        {
+            if (node.TypeName is Mist.Generated.QualifiedIdentifierNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Subpatterns is Mist.Generated.PropertySubpatternListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BareTypePatternPrimaryPatternNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.EqualRelationalPatternPrimaryPatternNode node)
+        {
+            children.Add(node.Constant);
+            return children;
+        }
+        if (this is Mist.Generated.LessThanRelationalPatternPrimaryPatternNode node)
+        {
+            children.Add(node.Constant);
+            return children;
+        }
+        if (this is Mist.Generated.GreaterThanRelationalPatternPrimaryPatternNode node)
+        {
+            children.Add(node.Constant);
+            return children;
+        }
+        if (this is Mist.Generated.LessThanOrEqualRelationalPatternPrimaryPatternNode node)
+        {
+            children.Add(node.Constant);
+            return children;
+        }
+        if (this is Mist.Generated.GreaterThanOrEqualRelationalPatternPrimaryPatternNode node)
+        {
+            children.Add(node.Constant);
+            return children;
+        }
+        if (this is Mist.Generated.ListPatternPrimaryPatternNode node)
+        {
+            if (node.Elements is Mist.Generated.ListPatternElementListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ConstantPatternPrimaryPatternNode node)
+        {
+            children.Add(node.Literal);
+            return children;
+        }
+        if (this is Mist.Generated.PropertySubpatternListNode node)
+        {
+            children.Add(node.PropertySubpattern);
+            foreach (var item0 in node.PropertySubpatterns)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.PropertySubpatternNode node)
+        {
+            children.Add(node.Pattern);
+            return children;
+        }
+        if (this is Mist.Generated.ListPatternElementListNode node)
+        {
+            children.Add(node.ListPatternElement);
+            foreach (var item0 in node.ListPatternElements)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.PatternElementListPatternElementNode node)
+        {
+            children.Add(node.Pattern);
+            return children;
+        }
+        if (this is Mist.Generated.SliceElementListPatternElementNode node)
+        {
+            if (node.Subpattern is Mist.Generated.PatternNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.CompilationUnitNode node)
+        {
+            foreach (var item0 in node.Usings)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Items)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.NamespaceItemTopLevelItemNode node)
+        {
+            children.Add(node.NamespaceDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.TypeItemTopLevelItemNode node)
+        {
+            children.Add(node.TypeDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.ExtensionItemTopLevelItemNode node)
+        {
+            children.Add(node.ExtensionDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.WithItemTopLevelItemNode node)
+        {
+            children.Add(node.WithDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.UsingItemTopLevelItemNode node)
+        {
+            children.Add(node.UsingDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.StatementItemTopLevelItemNode node)
+        {
+            children.Add(node.Statement);
+            return children;
+        }
+        if (this is Mist.Generated.UsingDeclarationNode node)
+        {
+            children.Add(node.Name);
+            return children;
+        }
+        if (this is Mist.Generated.FileScopedNamespaceHeaderNode node)
+        {
+            children.Add(node.Name);
+            return children;
+        }
+        if (this is Mist.Generated.NamespaceTypeItemNamespaceBodyItemNode node)
+        {
+            children.Add(node.TypeDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.NamespaceExtensionItemNamespaceBodyItemNode node)
+        {
+            children.Add(node.ExtensionDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.MisplacedFileScopeNamespaceBodyItemNode node)
+        {
+            children.Add(node.Header);
+            return children;
+        }
+        if (this is Mist.Generated.NamespaceNamespaceItemNamespaceBodyItemNode node)
+        {
+            children.Add(node.NamespaceDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.FileScopedNamespaceNamespaceDeclarationNode node)
+        {
+            children.Add(node.Name);
+            foreach (var item0 in node.Body)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BlockNamespaceNamespaceDeclarationNode node)
+        {
+            children.Add(node.Name);
+            foreach (var item0 in node.Body)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BodyTypeTypeDeclarationNode node)
+        {
+            children.Add(node.TypeBody);
+            return children;
+        }
+        if (this is Mist.Generated.EnumTypeTypeDeclarationNode node)
+        {
+            children.Add(node.EnumDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.NewtypeTypeTypeDeclarationNode node)
+        {
+            children.Add(node.NewtypeDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.TypeAliasTypeTypeDeclarationNode node)
+        {
+            children.Add(node.TypeAliasDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.TypeAliasDeclarationNode node)
+        {
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            foreach (var item0 in node.Constraints)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.RefinableTypeExpressionNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.RefinableSingleTypeExprs)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.RefinableSingleTypeExprNode node)
+        {
+            children.Add(node.Type);
+            if (node.Refinement is Mist.Generated.RefinementPredicateNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.CompoundRefinementPredicateRefinementPredicateNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.UnaryPatterns)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.SimpleRefinementPredicateRefinementPredicateNode node)
+        {
+            children.Add(node.Predicate);
+            return children;
+        }
+        if (this is Mist.Generated.NewtypeDeclarationNode node)
+        {
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.SourceType);
+            return children;
+        }
+        if (this is Mist.Generated.TypeKeywordHeadNode node)
+        {
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.TypeParameterListNode node)
+        {
+            children.Add(node.TypeParameter);
+            foreach (var item0 in node.TypeParameters)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ExplicitPackTypeParameterTypeParameterNode node)
+        {
+            children.Add(node.ArrayRank);
+            return children;
+        }
+        if (this is Mist.Generated.DependentTypeParameterTypeParameterNode node)
+        {
+            children.Add(node.ValueType);
+            return children;
+        }
+        if (this is Mist.Generated.NamedConstraintDependentTypeParameterTypeParameterNode node)
+        {
+            children.Add(node.ConstraintName);
+            return children;
+        }
+        if (this is Mist.Generated.TypeArgumentListNode node)
+        {
+            children.Add(node.TypeArgument);
+            foreach (var item0 in node.TypeArguments)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BracketedPackTypeArgumentTypeArgumentNode node)
+        {
+            if (node.PackElements is Mist.Generated.BracketedPackListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.TypeReferenceTypeArgumentTypeArgumentNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.QualifiedTypeArgumentTypeArgumentNode node)
+        {
+            foreach (var item0 in node.SingleTypeRefs)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.First);
+            foreach (var item0 in node.StorageAlternatives)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.QualifiedAlternativeNode node)
+        {
+            children.Add(node.Qualifier);
+            children.Add(node.Referent);
+            return children;
+        }
+        if (this is Mist.Generated.QualifiedStorageStorageAlternativeNode node)
+        {
+            children.Add(node.Qualified);
+            return children;
+        }
+        if (this is Mist.Generated.PlainStorageStorageAlternativeNode node)
+        {
+            children.Add(node.Plain);
+            return children;
+        }
+        if (this is Mist.Generated.RecoveringTypeArgumentListNode node)
+        {
+            children.Add(node.RecoveringTypeArgument);
+            foreach (var item0 in node.RecoveringTypeArguments)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ValidTypeArgumentRecoveringTypeArgumentNode node)
+        {
+            children.Add(node.TypeArgument);
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionTypeArgumentRecoveringTypeArgumentNode node)
+        {
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.BracketedPackListNode node)
+        {
+            children.Add(node.TypeReference);
+            foreach (var item0 in node.TypeReferences)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.GenericConstraintClauseWhereClauseNode node)
+        {
+            children.Add(node.Constraints);
+            return children;
+        }
+        if (this is Mist.Generated.AdhocRefinementConstraintWhereClauseNode node)
+        {
+            children.Add(node.Predicate);
+            return children;
+        }
+        if (this is Mist.Generated.ConstraintListNode node)
+        {
+            children.Add(node.Constraint);
+            foreach (var item0 in node.Constraints)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ConstructorConstraintConstraintNode node)
+        {
+            if (node.ParamTypes is Mist.Generated.ConstraintParameterTypeListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.TypeConstraintConstraintNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.ConstraintParameterTypeListNode node)
+        {
+            children.Add(node.TypeReference);
+            foreach (var item0 in node.TypeReferences)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.AttributeListNode node)
+        {
+            children.Add(node.Attribute);
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.AttributeNode node)
+        {
+            children.Add(node.Name);
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Arguments is Mist.Generated.AttributeArgumentsNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.AttributeArgumentsNode node)
+        {
+            if (node.ArgList is Mist.Generated.AttributeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.AttributeArgumentListNode node)
+        {
+            children.Add(node.AttributeArgument);
+            foreach (var item0 in node.AttributeArguments)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.NamedAttributeArgumentAttributeArgumentNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.PositionalAttributeArgumentAttributeArgumentNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.GenericTypeLiteralExpressionAttributeExpressionNode node)
+        {
+            children.Add(node.Name);
+            children.Add(node.TypeArgs);
+            return children;
+        }
+        if (this is Mist.Generated.RegularExpressionAttributeExpressionNode node)
+        {
+            children.Add(node.Expr);
+            return children;
+        }
+        if (this is Mist.Generated.TypeBodyDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.Packed is Mist.Generated.PackedSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Keyword);
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.BaseList is Mist.Generated.BaseListNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Constraints)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Members)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BaseTypeRefNode node)
+        {
+            children.Add(node.Name);
+            if (node.Enclosing is Mist.Generated.BaseTypeEnclosingNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BaseTypeEnclosingNode node)
+        {
+            children.Add(node.OuterArgs);
+            children.Add(node.Nested);
+            return children;
+        }
+        if (this is Mist.Generated.BaseListNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.BaseTypeRefs)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.AssociatedTypeSlotDeclarationNode node)
+        {
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Group0 is Mist.Generated.AssociatedTypeSlotDeclarationNodeGroup0 item0)
+            {
+                children.Add(item0.Constraints);
+                if (!item0.SlotWhereConstraints.IsDefault)
+                {
+                    foreach (var item1 in item0.SlotWhereConstraints)
+                    {
+                        children.Add(item1);
+                    }
+                }
+            }
+            return children;
+        }
+        if (this is Mist.Generated.EnumDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.Packed is Mist.Generated.PackedSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Type is Mist.Generated.TypeReferenceNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Members is Mist.Generated.EnumMemberListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.EnumMemberListNode node)
+        {
+            children.Add(node.EnumMember);
+            foreach (var item0 in node.EnumMembers)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.EnumMemberNode node)
+        {
+            if (node.Count is Mist.Generated.ExpressionNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Value is Mist.Generated.ExpressionNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ExtensionBlockDeclarationNode node)
+        {
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.ReceiverType);
+            foreach (var item0 in node.Members)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ExtensionMethodMemberExtensionMemberDeclarationNode node)
+        {
+            children.Add(node.Method);
+            return children;
+        }
+        if (this is Mist.Generated.ExtensionPropertyMemberExtensionMemberDeclarationNode node)
+        {
+            children.Add(node.Property);
+            return children;
+        }
+        if (this is Mist.Generated.WithDeclarationNode node)
+        {
+            if (node.AbstractTypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Mappings)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ClosingQualifierNode node)
+        {
+            if (node.AbstractTypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ConstructorMemberMemberDeclarationNode node)
+        {
+            children.Add(node.Constructor);
+            return children;
+        }
+        if (this is Mist.Generated.MethodMemberMemberDeclarationNode node)
+        {
+            children.Add(node.Method);
+            return children;
+        }
+        if (this is Mist.Generated.OperatorMemberMemberDeclarationNode node)
+        {
+            children.Add(node.Operator);
+            return children;
+        }
+        if (this is Mist.Generated.CastOperatorMemberMemberDeclarationNode node)
+        {
+            children.Add(node.CastOperator);
+            return children;
+        }
+        if (this is Mist.Generated.PropertyMemberMemberDeclarationNode node)
+        {
+            children.Add(node.Property);
+            return children;
+        }
+        if (this is Mist.Generated.IndexerMemberMemberDeclarationNode node)
+        {
+            children.Add(node.Indexer);
+            return children;
+        }
+        if (this is Mist.Generated.DefaultBlockMemberMemberDeclarationNode node)
+        {
+            children.Add(node.DefaultBlock);
+            return children;
+        }
+        if (this is Mist.Generated.PackedGroupMemberMemberDeclarationNode node)
+        {
+            children.Add(node.PackedGroup);
+            return children;
+        }
+        if (this is Mist.Generated.PackedSkipMemberMemberDeclarationNode node)
+        {
+            children.Add(node.PackedSkip);
+            return children;
+        }
+        if (this is Mist.Generated.FieldMemberMemberDeclarationNode node)
+        {
+            children.Add(node.Field);
+            return children;
+        }
+        if (this is Mist.Generated.NestedBodyTypeMemberMemberDeclarationNode node)
+        {
+            children.Add(node.NestedBody);
+            return children;
+        }
+        if (this is Mist.Generated.NestedEnumMemberMemberDeclarationNode node)
+        {
+            children.Add(node.NestedEnum);
+            return children;
+        }
+        if (this is Mist.Generated.NestedNewtypeMemberMemberDeclarationNode node)
+        {
+            children.Add(node.NestedNewtype);
+            return children;
+        }
+        if (this is Mist.Generated.NestedTypeAliasMemberMemberDeclarationNode node)
+        {
+            children.Add(node.NestedTypeAlias);
+            return children;
+        }
+        if (this is Mist.Generated.AssociatedTypeMemberMemberDeclarationNode node)
+        {
+            children.Add(node.AssociatedType);
+            return children;
+        }
+        if (this is Mist.Generated.TypeKeywordMemberHeadNode node)
+        {
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.DefaultNestedOverrideNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.DefaultFieldOverrideDefaultFieldInitializerNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.DefaultTypeBindingDefaultFieldInitializerNode node)
+        {
+            children.Add(node.TypeName);
+            foreach (var item0 in node.NestedEntries)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.DefaultBlockDeclarationNode node)
+        {
+            foreach (var item0 in node.Entries)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.FieldDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.OwnershipSpecifier is Mist.Generated.OwnershipSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            if (node.Width is Mist.Generated.PackedWidthNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Initializer is Mist.Generated.ExpressionNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.PackedSpecifierNode node)
+        {
+            if (node.Length is Mist.Generated.ExpressionNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.PackedGroupDeclarationNode node)
+        {
+            children.Add(node.Packed);
+            foreach (var item0 in node.Members)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.PackedSkipDeclarationNode node)
+        {
+            children.Add(node.Count);
+            return children;
+        }
+        if (this is Mist.Generated.PackedWidthNode node)
+        {
+            children.Add(node.Bits);
+            return children;
+        }
+        if (this is Mist.Generated.BlockPropertyPropertyDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            if (node.Closing is Mist.Generated.ClosingQualifierNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Accessors)
+            {
+                children.Add(item0);
+            }
+            if (node.Initializer is Mist.Generated.ExpressionNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionBodiedPropertyPropertyDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            if (node.Closing is Mist.Generated.ClosingQualifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.AutoGetAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BlockGetAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionGetAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.AutoSetAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BlockSetAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionSetAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.AutoInitAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BlockInitAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionInitAccessorAccessorDeclarationNode node)
+        {
+            if (node.Promise is Mist.Generated.AccessorPromiseNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.AccessorModifier is Mist.Generated.ModifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.IndexerDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            children.Add(node.Parameters);
+            foreach (var item0 in node.Constraints)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.BlockIndexerBodyIndexerBodyNode node)
+        {
+            foreach (var item0 in node.Accessors)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ConstructorDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.Parameters is Mist.Generated.ParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.WithClauses)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Constraints)
+            {
+                children.Add(item0);
+            }
+            if (node.Chain is Mist.Generated.ConstructorChainNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ThisChainConstructorChainNode node)
+        {
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BaseChainConstructorChainNode node)
+        {
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.MethodDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            if (node.Loan is Mist.Generated.ReturnLoanNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.ReturnOwnership is Mist.Generated.OwnershipSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.ReturnType);
+            if (node.Closing is Mist.Generated.ClosingQualifierNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Parameters is Mist.Generated.ParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.WithClauses)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Constraints)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.CallableBlockBodyCallableBodyNode node)
+        {
+            children.Add(node.Block);
+            return children;
+        }
+        if (this is Mist.Generated.OperatorDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.ReturnType);
+            children.Add(node.Symbol);
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Parameters is Mist.Generated.ParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Constraints)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.CastOperatorDeclarationNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.CastKind);
+            children.Add(node.TargetType);
+            if (node.Parameters is Mist.Generated.ParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ParameterListNode node)
+        {
+            children.Add(node.Parameter);
+            foreach (var item0 in node.Parameters)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ParameterNode node)
+        {
+            foreach (var item0 in node.Attributes)
+            {
+                children.Add(item0);
+            }
+            if (node.OwnershipSpecifier is Mist.Generated.ParameterOwnershipSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.WrittenOwnershipSpecifierParameterOwnershipSpecifierNode node)
+        {
+            children.Add(node.Specifier);
+            return children;
+        }
+        if (this is Mist.Generated.ArgumentListNode node)
+        {
+            children.Add(node.Argument);
+            foreach (var item0 in node.Arguments)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.RefArgumentArgumentNode node)
+        {
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.ValueArgumentArgumentNode node)
+        {
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.ArrayElementListNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.Expressions)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.NamedSizedArrayRankArrayRankSuffixNode node)
+        {
+            children.Add(node.Length);
+            return children;
+        }
+        if (this is Mist.Generated.IndexReadNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                if (node.IndexRead is Mist.Generated.IndexReadNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                if (node.TypeReference is Mist.Generated.TypeReferenceNode item0)
+                {
+                    children.Add(item0);
+                }
+                if (node.QualifiedIdentifier is Mist.Generated.QualifiedIdentifierNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 2)
+            {
+                if (node.QualifiedIdentifier is Mist.Generated.QualifiedIdentifierNode item0)
+                {
+                    children.Add(item0);
+                }
+                if (node.TypeArgumentList is Mist.Generated.TypeArgumentListNode item0)
+                {
+                    children.Add(item0);
+                }
+                if (node.QualifiedIdentifier2 is Mist.Generated.QualifiedIdentifierNode item0)
+                {
+                    children.Add(item0);
+                }
+                if (node.QualifiedIdentifier3 is Mist.Generated.QualifiedIdentifierNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 3)
+            {
+                if (node.QualifiedIdentifier is Mist.Generated.QualifiedIdentifierNode item0)
+                {
+                    children.Add(item0);
+                }
+                if (node.QualifiedIdentifier2 is Mist.Generated.QualifiedIdentifierNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ParenthesizedIndexReadNode node)
+        {
+            children.Add(node.IndexRead);
+            return children;
+        }
+        if (this is Mist.Generated.IndexReadArgumentNode node)
+        {
+            children.Add(node.IndexReadArguments);
+            return children;
+        }
+        if (this is Mist.Generated.IndexReadArgumentsNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                if (node.IndexRead is Mist.Generated.IndexReadNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                if (node.TypeArgument is Mist.Generated.TypeArgumentNode item0)
+                {
+                    children.Add(item0);
+                }
+                if (node.IndexReadArguments is Mist.Generated.IndexReadArgumentsNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            return children;
+        }
+        if (this is Mist.Generated.NamedArrayLengthNode node)
+        {
+            children.Add(node.QualifiedIdentifier);
+            return children;
+        }
+        if (this is Mist.Generated.PrimitiveElementTypeRefElementTypeRefNode node)
+        {
+            children.Add(node.PrimitiveType);
+            return children;
+        }
+        if (this is Mist.Generated.ResultlessFuncElementTypeRefElementTypeRefNode node)
+        {
+            children.Add(node.ResultlessFunctionType);
+            return children;
+        }
+        if (this is Mist.Generated.NamedElementTypeRefElementTypeRefNode node)
+        {
+            children.Add(node.Name);
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.FuncElementTypeRefElementTypeRefNode node)
+        {
+            children.Add(node.TypeArgs);
+            return children;
+        }
+        if (this is Mist.Generated.TupleElementTypeRefElementTypeRefNode node)
+        {
+            children.Add(node.Tuple);
+            return children;
+        }
+        if (this is Mist.Generated.UnionElementTypeRefElementTypeRefNode node)
+        {
+            children.Add(node.Union);
+            return children;
+        }
+        if (this is Mist.Generated.TupleTypeStartNode node)
+        {
+            children.Add(node.TupleTypeElement);
+            return children;
+        }
+        if (this is Mist.Generated.UnionTypeStartNode node)
+        {
+            children.Add(node.SingleTypeRef);
+            return children;
+        }
+        if (this is Mist.Generated.TypeReferenceNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.SingleTypeRefs)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.PrimitiveSingleTypeRefSingleTypeRefNode node)
+        {
+            children.Add(node.PrimitiveType);
+            if (node.ArrayRank is Mist.Generated.ArrayRankSuffixNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.SpreadSingleTypeRefSingleTypeRefNode node)
+        {
+            children.Add(node.Name);
+            return children;
+        }
+        if (this is Mist.Generated.NestedGenericSingleTypeRefSingleTypeRefNode node)
+        {
+            children.Add(node.Outer);
+            children.Add(node.OuterArgs);
+            children.Add(node.Nested);
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.ArrayRank is Mist.Generated.ArrayRankSuffixNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ResultlessFuncSingleTypeRefSingleTypeRefNode node)
+        {
+            children.Add(node.ResultlessFunctionType);
+            if (node.ArrayRank is Mist.Generated.ArrayRankSuffixNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.NamedSingleTypeRefSingleTypeRefNode node)
+        {
+            children.Add(node.Name);
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.ArrayRank is Mist.Generated.ArrayRankSuffixNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ParenthesizedTypeRefSingleTypeRefNode node)
+        {
+            children.Add(node.Inner);
+            if (node.ArrayRank is Mist.Generated.ArrayRankSuffixNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.TupleSingleTypeRefSingleTypeRefNode node)
+        {
+            children.Add(node.First);
+            children.Add(node.Rest);
+            foreach (var item0 in node.TupleTypeElements)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.FuncSingleTypeRefSingleTypeRefNode node)
+        {
+            children.Add(node.TypeArgs);
+            if (node.ArrayRank is Mist.Generated.ArrayRankSuffixNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.TupleTypeElementNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.BlockNode node)
+        {
+            foreach (var item0 in node.Statements)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.LocalFunctionDeclarationStatementStatementNode node)
+        {
+            children.Add(node.LocalFunction);
+            return children;
+        }
+        if (this is Mist.Generated.VariableDeclarationStatementStatementNode node)
+        {
+            children.Add(node.VariableDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.ReturnStatementStatementNode node)
+        {
+            children.Add(node.ReturnStatement);
+            return children;
+        }
+        if (this is Mist.Generated.IfStatementStatementNode node)
+        {
+            children.Add(node.IfStatement);
+            return children;
+        }
+        if (this is Mist.Generated.WhileStatementStatementNode node)
+        {
+            children.Add(node.WhileStatement);
+            return children;
+        }
+        if (this is Mist.Generated.ForStatementStatementNode node)
+        {
+            children.Add(node.ForStatement);
+            return children;
+        }
+        if (this is Mist.Generated.ForeachStatementStatementNode node)
+        {
+            children.Add(node.ForeachStatement);
+            return children;
+        }
+        if (this is Mist.Generated.BreakStatementStatementNode node)
+        {
+            children.Add(node.BreakStatement);
+            return children;
+        }
+        if (this is Mist.Generated.ReadonlyBlockStatementStatementNode node)
+        {
+            children.Add(node.ReadonlyBlock);
+            return children;
+        }
+        if (this is Mist.Generated.WithVarDeclarationStatementStatementNode node)
+        {
+            children.Add(node.WithVarDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.WithTypedDeclarationStatementStatementNode node)
+        {
+            children.Add(node.WithTypedDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.WithDiscardDeclarationStatementStatementNode node)
+        {
+            children.Add(node.WithDiscardDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.WithPushStatementStatementNode node)
+        {
+            children.Add(node.WithPushStatement);
+            return children;
+        }
+        if (this is Mist.Generated.WithVarBlockStatementStatementNode node)
+        {
+            children.Add(node.WithVarBlockStatement);
+            return children;
+        }
+        if (this is Mist.Generated.WithBlockStatementStatementNode node)
+        {
+            children.Add(node.WithBlockStatement);
+            return children;
+        }
+        if (this is Mist.Generated.BlockStatementStatementNode node)
+        {
+            children.Add(node.BlockStatement);
+            return children;
+        }
+        if (this is Mist.Generated.UninitializedVariableStatementStatementNode node)
+        {
+            children.Add(node.UninitializedVariable);
+            return children;
+        }
+        if (this is Mist.Generated.RefRebindStatementStatementNode node)
+        {
+            children.Add(node.RefRebind);
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionStatementStatementNode node)
+        {
+            children.Add(node.ExpressionStatement);
+            return children;
+        }
+        if (this is Mist.Generated.TakeDeclarationStatementStatementNode node)
+        {
+            children.Add(node.TakeDeclaration);
+            return children;
+        }
+        if (this is Mist.Generated.ExchangeStatementStatementNode node)
+        {
+            children.Add(node.Exchange);
+            return children;
+        }
+        if (this is Mist.Generated.LocalFunctionDeclarationNode node)
+        {
+            foreach (var item0 in node.Modifiers)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.ReturnType);
+            if (node.TypeParams is Mist.Generated.TypeParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Parameters is Mist.Generated.ParameterListNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Constraints)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.UninitializedVariableDeclarationNode node)
+        {
+            if (node.OwnershipSpecifier is Mist.Generated.OwnershipSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.CastStatementPrefixNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.ReadonlyBlockStatementNode node)
+        {
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.TypedVariableDeclarationVariableDeclarationStatementNode node)
+        {
+            if (node.OwnershipSpecifier is Mist.Generated.OwnershipSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.VarTupleDeconstructionVariableDeclarationStatementNode node)
+        {
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.InferredVariableDeclarationVariableDeclarationStatementNode node)
+        {
+            if (node.OwnershipSpecifier is Mist.Generated.OwnershipSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.TypedTupleDeconstructionVariableDeclarationStatementNode node)
+        {
+            children.Add(node.First);
+            children.Add(node.Rest);
+            foreach (var item0 in node.TupleDeconstructionElements)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.TupleDeconstructionElementNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.ReturnStatementNode node)
+        {
+            if (node.Value is Mist.Generated.ExpressionNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.IfStatementNode node)
+        {
+            children.Add(node.Condition);
+            children.Add(node.ThenBranch);
+            if (node.ElseBranch is Mist.Generated.ElseClauseNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ElseIfElseClauseNode node)
+        {
+            children.Add(node.ElseIf);
+            return children;
+        }
+        if (this is Mist.Generated.ElseBlockElseClauseNode node)
+        {
+            children.Add(node.ElseBlock);
+            return children;
+        }
+        if (this is Mist.Generated.WhileStatementNode node)
+        {
+            children.Add(node.Condition);
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ForStatementNode node)
+        {
+            if (node.Initializer is Mist.Generated.ForInitializerNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Condition is Mist.Generated.ExpressionNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Iterator is Mist.Generated.ExpressionNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ForInitializerVariableDeclarationForInitializerNode node)
+        {
+            children.Add(node.VariableDeclaration);
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.ForInitializerVarDeclarationForInitializerNode node)
+        {
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.ForInitializerTypedTakeForInitializerNode node)
+        {
+            children.Add(node.Type);
+            children.Add(node.Source);
+            return children;
+        }
+        if (this is Mist.Generated.ForInitializerInferredTakeForInitializerNode node)
+        {
+            children.Add(node.Source);
+            return children;
+        }
+        if (this is Mist.Generated.ForInitializerExpressionForInitializerNode node)
+        {
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.TypedForeachForeachStatementNode node)
+        {
+            children.Add(node.Type);
+            children.Add(node.Collection);
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.VarForeachForeachStatementNode node)
+        {
+            children.Add(node.Collection);
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.RefRebindStatementNode node)
+        {
+            children.Add(node.Name);
+            children.Add(node.Source);
+            return children;
+        }
+        if (this is Mist.Generated.ExpressionStatementNode node)
+        {
+            if (node.Discard is Mist.Generated.DiscardPrefixNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Expression);
+            return children;
+        }
+        if (this is Mist.Generated.TypedTakeDeclarationTakeDeclarationStatementNode node)
+        {
+            if (node.OwnershipSpecifier is Mist.Generated.OwnershipSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Type);
+            children.Add(node.Source);
+            return children;
+        }
+        if (this is Mist.Generated.InferredTakeDeclarationTakeDeclarationStatementNode node)
+        {
+            if (node.OwnershipSpecifier is Mist.Generated.OwnershipSpecifierNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Source);
+            return children;
+        }
+        if (this is Mist.Generated.ExchangeStatementNode node)
+        {
+            children.Add(node.Left);
+            children.Add(node.Right);
+            return children;
+        }
+        if (this is Mist.Generated.WithVarDeclarationStatementNode node)
+        {
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.WithTypedDeclarationStatementNode node)
+        {
+            children.Add(node.Type);
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.WithDiscardDeclarationStatementNode node)
+        {
+            children.Add(node.Type);
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.WithPushStatementNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.WithBlockStatementNode node)
+        {
+            children.Add(node.Expression);
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.WithVarBlockStatementNode node)
+        {
+            children.Add(node.Initializer);
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.ThisTierWithClauseWithClauseNode node)
+        {
+            children.Add(node.Tier);
+            return children;
+        }
+        if (this is Mist.Generated.ContextWithClauseWithClauseNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.LambdaFormExpressionNode node)
+        {
+            children.Add(node.Lambda);
+            return children;
+        }
+        if (this is Mist.Generated.AssignmentFormExpressionNode node)
+        {
+            children.Add(node.Assignment);
+            return children;
+        }
+        if (this is Mist.Generated.AssignmentNode node)
+        {
+            children.Add(node.Target);
+            if (node.Group0 is Mist.Generated.AssignmentNodeGroup0 item0)
+            {
+                children.Add(item0.Value);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.VoidCoalescingNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.LogicalOrs)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.LogicalOrNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.LogicalAnds)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.LogicalAndNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Equalitys)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.EqualityNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Right);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.IsExpressionRelationalNode node)
+        {
+            children.Add(node.Left);
+            children.Add(node.Pattern);
+            return children;
+        }
+        if (this is Mist.Generated.AsExpressionRelationalNode node)
+        {
+            children.Add(node.Left);
+            children.Add(node.TargetType);
+            return children;
+        }
+        if (this is Mist.Generated.RelationalComparisonRelationalNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Right);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BitwiseOrNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.BitwiseXors)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BitwiseXorNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.BitwiseAnds)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.BitwiseAndNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Shifts)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ShiftNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Operator);
+                children.Add(item0.Right);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.AdditiveNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Right);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.MultiplicativeNode node)
+        {
+            children.Add(node.Left);
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Right);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.RangeExpressionRangeNode node)
+        {
+            if (node.Start is Mist.Generated.UnaryNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.End is Mist.Generated.UnaryNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.NonRangeRangeNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.CastExpressionUnaryNode node)
+        {
+            children.Add(node.TargetType);
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.PostfixExpressionUnaryNode node)
+        {
+            children.Add(node.Primary);
+            return children;
+        }
+        if (this is Mist.Generated.AsyncHintBlockExpressionUnaryNode node)
+        {
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.AsyncBlockExpressionUnaryNode node)
+        {
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Mist.Generated.AsyncExpressionUnaryNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.AwaitExpressionUnaryNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.BitwiseNotUnaryNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.LogicalNotUnaryNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.PrefixIncrementUnaryNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.NegateUnaryNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.FromEndExpressionUnaryNode node)
+        {
+            children.Add(node.Operand);
+            return children;
+        }
+        if (this is Mist.Generated.PostfixNode node)
+        {
+            children.Add(node.Target);
+            foreach (var item0 in node.Suffix)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.OptionalMethodCallSuffixPostfixSuffixNode node)
+        {
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.MethodCallSuffixPostfixSuffixNode node)
+        {
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.GenericMethodGroupSuffixPostfixSuffixNode node)
+        {
+            children.Add(node.TypeArgs);
+            return children;
+        }
+        if (this is Mist.Generated.IndexSuffixPostfixSuffixNode node)
+        {
+            children.Add(node.Index);
+            return children;
+        }
+        if (this is Mist.Generated.InvocationSuffixPostfixSuffixNode node)
+        {
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.SwitchExpressionSuffixPostfixSuffixNode node)
+        {
+            if (node.Arms is Mist.Generated.SwitchArmListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.SwitchArmListNode node)
+        {
+            children.Add(node.SwitchArm);
+            foreach (var item0 in node.SwitchArms)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.SwitchArmNode node)
+        {
+            children.Add(node.Pattern);
+            if (node.Guard is Mist.Generated.WhenGuardNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Result);
+            return children;
+        }
+        if (this is Mist.Generated.WhenGuardNode node)
+        {
+            children.Add(node.Condition);
+            return children;
+        }
+        if (this is Mist.Generated.InterpolatedStringExpressionPrimaryNode node)
+        {
+            children.Add(node.InterpolatedString);
+            return children;
+        }
+        if (this is Mist.Generated.ArrayCreationExpressionPrimaryNode node)
+        {
+            children.Add(node.Type);
+            children.Add(node.Size);
+            return children;
+        }
+        if (this is Mist.Generated.StackallocExpressionPrimaryNode node)
+        {
+            children.Add(node.Type);
+            children.Add(node.Size);
+            return children;
+        }
+        if (this is Mist.Generated.ObjectCreationExpressionPrimaryNode node)
+        {
+            children.Add(node.Type);
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Initializer is Mist.Generated.PropertyInitializerBlockNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ObjectCreationExpressionNoArgsPrimaryNode node)
+        {
+            children.Add(node.Type);
+            if (node.TypeArgs is Mist.Generated.TypeArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.TargetTypedNewExpressionPrimaryNode node)
+        {
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Initializer is Mist.Generated.PropertyInitializerBlockNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.AnonymousTypeExpressionPrimaryNode node)
+        {
+            children.Add(node.Properties);
+            return children;
+        }
+        if (this is Mist.Generated.TargetTypedNewExpressionNoArgsPrimaryNode node)
+        {
+            children.Add(node.Initializer);
+            return children;
+        }
+        if (this is Mist.Generated.TupleLiteralExpressionPrimaryNode node)
+        {
+            children.Add(node.First);
+            children.Add(node.Rest);
+            foreach (var item0 in node.TupleLiteralElements)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.ParenthesizedExpressionPrimaryNode node)
+        {
+            children.Add(node.Inner);
+            return children;
+        }
+        if (this is Mist.Generated.DefaultExpressionPrimaryNode node)
+        {
+            children.Add(node.Type);
+            return children;
+        }
+        if (this is Mist.Generated.ArrayLiteralExpressionPrimaryNode node)
+        {
+            if (node.Elements is Mist.Generated.ArrayElementListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.GenericInvocationExpressionPrimaryNode node)
+        {
+            children.Add(node.TypeArgs);
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.GenericTypeMethodCallExpressionPrimaryNode node)
+        {
+            children.Add(node.Type);
+            children.Add(node.TypeArgs);
+            children.Add(node.MethodTypeArgs);
+            if (node.Arguments is Mist.Generated.ArgumentListNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Mist.Generated.GenericTypeMemberAccessExpressionPrimaryNode node)
+        {
+            children.Add(node.Type);
+            children.Add(node.TypeArgs);
+            return children;
+        }
+        if (this is Mist.Generated.GenericNameExpressionPrimaryNode node)
+        {
+            children.Add(node.TypeArgs);
+            return children;
+        }
+        if (this is Mist.Generated.TypeLiteralExpressionPrimaryNode node)
+        {
+            children.Add(node.TypeRef);
+            return children;
+        }
+        if (this is Mist.Generated.NamedTupleLiteralElementTupleLiteralElementNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Mist.Generated.UnnamedTupleLiteralElementTupleLiteralElementNode node)
+        {
+            children.Add(node.Value);
+            return children;
+        }
+        if (this is Modes.Generated.HolePartNode node)
+        {
+            children.Add(node.Hole);
+            return children;
+        }
+        if (this is Modes.Generated.InterpolatedExprNode node)
+        {
+            foreach (var item0 in node.Parts)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.ChainNode node)
+        {
+            if (node.Next is Nodes.Generated.ChainNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.AlwaysNode node)
+        {
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Nodes.Generated.PerhapsNode node)
+        {
+            if (node.Body is Nodes.Generated.LeafNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.DetailNode node)
+        {
+            children.Add(node.Body);
+            if (node.Extra is Nodes.Generated.LeafNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.WholeNode node)
+        {
+            if (node.Body is Nodes.Generated.LeafNode item0)
+            {
+                children.Add(item0);
+            }
+            if (node.Extra is Nodes.Generated.LeafNode item0)
+            {
+                children.Add(item0);
+            }
+            foreach (var item0 in node.Items)
+            {
+                children.Add(item0);
+            }
+            children.Add(node.Last);
+            return children;
+        }
+        if (this is Nodes.Generated.FirstArmsNode node)
+        {
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Nodes.Generated.ThirdArmsNode node)
+        {
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Nodes.Generated.WordsNode node)
+        {
+            children.Add(node.Struct);
+            children.Add(node.Class);
+            children.Add(node.This);
+            children.Add(node.Value);
+            children.Add(node.Node);
+            return children;
+        }
+        if (this is Nodes.Generated.OptionalNode node)
+        {
+            if (node.Group0 is Nodes.Generated.OptionalNodeGroup0 item0)
+            {
+                children.Add(item0.Value);
+                if (item0.More is Nodes.Generated.LeafNode item1)
+                {
+                    children.Add(item1);
+                }
+                if (!item0.Rest.IsDefault)
+                {
+                    foreach (var item1 in item0.Rest)
+                    {
+                        children.Add(item1);
+                    }
+                }
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.RepeatedNode node)
+        {
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.Value);
+                if (item0.More is Nodes.Generated.LeafNode item1)
+                {
+                    children.Add(item1);
+                }
+                if (!item0.Rest.IsDefault)
+                {
+                    foreach (var item1 in item0.Rest)
+                    {
+                        children.Add(item1);
+                    }
+                }
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.DeepNode node)
+        {
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.A);
+                if (!item0.Group0.IsDefault)
+                {
+                    foreach (var item1 in item0.Group0)
+                    {
+                        children.Add(item1.B);
+                        if (!item1.Group0.IsDefault)
+                        {
+                            foreach (var item2 in item1.Group0)
+                            {
+                                children.Add(item2.C);
+                                if (!item2.D.IsDefault)
+                                {
+                                    foreach (var item3 in item2.D)
+                                    {
+                                        children.Add(item3);
+                                    }
+                                }
+                                if (item2.Group0 is Nodes.Generated.DeepNodeGroup0.DeepNodeGroup0Group0.DeepNodeGroup0Group0Group0.DeepNodeGroup0Group0Group0Group0 item3)
+                                {
+                                    children.Add(item3.E);
+                                    children.Add(item3.F);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            children.Add(node.Last);
+            return children;
+        }
+        if (this is Nodes.Generated.SplitNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                if (node.First is Nodes.Generated.LeafNode item0)
+                {
+                    children.Add(item0);
+                }
+                if (node.Late is Nodes.Generated.LeafNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                if (node.Second is Nodes.Generated.LeafNode item0)
+                {
+                    children.Add(item0);
+                }
+                foreach (var item0 in node.Rest)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 2)
+            {
+                if (node.First is Nodes.Generated.LeafNode item0)
+                {
+                    children.Add(item0);
+                }
+                if (node.Second is Nodes.Generated.LeafNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.HeldManyNode node)
+        {
+            foreach (var item0 in node.Held)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.HeldInManyNode node)
+        {
+            foreach (var item0 in node.Inner)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.HeldPairNode node)
+        {
+            if (node.Group0 is Nodes.Generated.HeldPairNodeGroup0 item0)
+            {
+                children.Add(item0.First);
+                children.Add(item0.Second);
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.HeldPairsNode node)
+        {
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.First);
+                children.Add(item0.Second);
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.SwappedNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                foreach (var item0 in node.Group0)
+                {
+                    children.Add(item0.A);
+                    children.Add(item0.B);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                foreach (var item0 in node.Group0Alternative2)
+                {
+                    children.Add(item0.B);
+                    children.Add(item0.A);
+                }
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.DirectNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                foreach (var item0 in node.Group0)
+                {
+                    children.Add(item0.A);
+                    children.Add(item0.B);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                if (node.A is Nodes.Generated.LeafNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.SwitchingNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                if (node.A is Nodes.Generated.LeafNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                foreach (var item0 in node.Leafs)
+                {
+                    children.Add(item0);
+                }
+            }
+            return children;
+        }
+        if (this is Nodes.Generated.LeftNode node)
+        {
+            children.Add(node.Tail);
+            return children;
+        }
+        if (this is Nodes.Generated.LeftArmPickNode node)
+        {
+            children.Add(node.Left);
+            return children;
+        }
+        if (this is Nodes.Generated.RightArmPickNode node)
+        {
+            children.Add(node.Right);
+            return children;
+        }
+        if (this is Nodes.Generated.InnerLeftNode node)
+        {
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Nodes.Generated.InnerRightNode node)
+        {
+            children.Add(node.Body);
+            return children;
+        }
+        if (this is Nodes.Generated.InnerLeftArmNestNode node)
+        {
+            children.Add(node.Left);
+            return children;
+        }
+        if (this is Nodes.Generated.InnerRightArmNestNode node)
+        {
+            children.Add(node.Right);
+            return children;
+        }
+        if (this is Nodes.Generated.SideArmNestNode node)
+        {
+            children.Add(node.Side);
+            return children;
+        }
+        if (this is Predicates.Generated.StatedItemNode node)
+        {
+            children.Add(node.Args);
+            return children;
+        }
+        if (this is Predicates.Generated.AheadNode node)
+        {
+            children.Add(node.Rest);
+            return children;
+        }
+        if (this is Predicates.Generated.StartNode node)
+        {
+            children.Add(node.Item);
+            return children;
+        }
+        if (this is Shapes.Generated.GroupedItemNode node)
+        {
+            children.Add(node.TypeArgs);
+            return children;
+        }
+        if (this is Shapes.Generated.ClosedOuterNode node)
+        {
+            children.Add(node.Item);
+            return children;
+        }
+        if (this is Shapes.Generated.OpenOuterNode node)
+        {
+            children.Add(node.Item);
+            return children;
+        }
+        if (this is Shapes.Generated.ListNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.Elems)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.RunNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.Elems)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.TupleNode node)
+        {
+            children.Add(node.First);
+            children.Add(node.Rest);
+            foreach (var item0 in node.Elems)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.CallNode node)
+        {
+            if (node.TypeArgs is Shapes.Generated.TypeArgsNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.HeldNode node)
+        {
+            if (node.Inner is Shapes.Generated.ElemNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.NestedNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.Elems)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.NestNode node)
+        {
+            foreach (var item0 in node.Group0)
+            {
+                if (item0.Group0 is Shapes.Generated.NestNodeGroup0.NestNodeGroup0Group0 item1)
+                {
+                    children.Add(item1.Value);
+                }
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.ParensNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.Elems)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.StatedNode node)
+        {
+            children.Add(node.First);
+            foreach (var item0 in node.Elems)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.WideArmPickNode node)
+        {
+            children.Add(node.Wide);
+            return children;
+        }
+        if (this is Shapes.Generated.BareArmPickNode node)
+        {
+            children.Add(node.Bare);
+            return children;
+        }
+        if (this is Shapes.Generated.OrderedNode node)
+        {
+            children.Add(node.Elem);
+            children.Add(node.Second);
+            return children;
+        }
+        if (this is Shapes.Generated.InterleavedNode node)
+        {
+            children.Add(node.X);
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.A);
+                children.Add(item0.B);
+            }
+            children.Add(node.Y);
+            return children;
+        }
+        if (this is Shapes.Generated.UnionNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                if (node.First is Shapes.Generated.ElemNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                if (node.Second is Shapes.Generated.ElemNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.AliasNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                if (node.Inner is Shapes.Generated.ElemNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                if (node.Held is Shapes.Generated.ElemNode item0)
+                {
+                    children.Add(item0);
+                }
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.SharedNode node)
+        {
+            if (node.__StormAlternative == 0)
+            {
+                foreach (var item0 in node.Group0)
+                {
+                    children.Add(item0.A);
+                    children.Add(item0.B);
+                }
+            }
+            if (node.__StormAlternative == 1)
+            {
+                foreach (var item0 in node.Group0Alternative2)
+                {
+                    children.Add(item0.C);
+                    children.Add(item0.D);
+                }
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.PrefixNode node)
+        {
+            children.Add(node.A);
+            return children;
+        }
+        if (this is Shapes.Generated.RelabelNode node)
+        {
+            children.Add(node.B);
+            children.Add(node.C);
+            return children;
+        }
+        if (this is Shapes.Generated.OtherNode node)
+        {
+            children.Add(node.A);
+            return children;
+        }
+        if (this is Shapes.Generated.RelabelArmProjectionNode node)
+        {
+            children.Add(node.Relabel);
+            return children;
+        }
+        if (this is Shapes.Generated.OtherArmProjectionNode node)
+        {
+            children.Add(node.Other);
+            return children;
+        }
+        if (this is Shapes.Generated.DirectNode node)
+        {
+            children.Add(node.Head);
+            children.Add(node.Tail);
+            return children;
+        }
+        if (this is Shapes.Generated.DirectArmNominalNode node)
+        {
+            children.Add(node.Direct);
+            return children;
+        }
+        if (this is Shapes.Generated.OtherArmNominalNode node)
+        {
+            children.Add(node.Other);
+            return children;
+        }
+        if (this is Shapes.Generated.MidNode node)
+        {
+            children.Add(node.A);
+            return children;
+        }
+        if (this is Shapes.Generated.DeepNode node)
+        {
+            children.Add(node.B);
+            return children;
+        }
+        if (this is Shapes.Generated.SideNode node)
+        {
+            children.Add(node.A);
+            return children;
+        }
+        if (this is Shapes.Generated.DeepArmLayeredNode node)
+        {
+            children.Add(node.Deep);
+            return children;
+        }
+        if (this is Shapes.Generated.SideArmLayeredNode node)
+        {
+            children.Add(node.Side);
+            return children;
+        }
+        if (this is Shapes.Generated.FlatArmUnfoldedNode node)
+        {
+            children.Add(node.Flat);
+            return children;
+        }
+        if (this is Shapes.Generated.SideArmUnfoldedNode node)
+        {
+            children.Add(node.Side);
+            return children;
+        }
+        if (this is Shapes.Generated.CapturesNode node)
+        {
+            children.Add(node.Ordered);
+            children.Add(node.Interleaved);
+            children.Add(node.FirstUnion);
+            children.Add(node.SecondUnion);
+            children.Add(node.FirstAlias);
+            children.Add(node.SecondAlias);
+            children.Add(node.MissingAlias);
+            children.Add(node.FirstShared);
+            children.Add(node.SecondShared);
+            children.Add(node.Projection);
+            children.Add(node.Nominal);
+            children.Add(node.Other);
+            if (node.Absent is Shapes.Generated.NominalNode item0)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Shapes.Generated.ClosedCaptureReplayNode node)
+        {
+            children.Add(node.Captures);
+            return children;
+        }
+        if (this is Shapes.Generated.OpenCaptureReplayNode node)
+        {
+            children.Add(node.Captures);
+            return children;
+        }
+        if (this is Traits.Generated.BothNode node)
+        {
+            foreach (var item0 in node.Items)
+            {
+                children.Add(item0);
+            }
+            return children;
+        }
+        if (this is Traits.Generated.FullPartialNode node)
+        {
+            children.Add(node.Tail);
+            return children;
+        }
         return children;
     }
 

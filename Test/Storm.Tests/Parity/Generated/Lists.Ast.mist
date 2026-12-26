@@ -1,0 +1,385 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Lists.Generated;
+
+public sealed class LeafNode : SyntaxNode
+{
+    public Token IDENT { get; set; }
+}
+
+public sealed class MultiplicativeNode : SyntaxNode
+{
+    public LeafNode Left { get; set; }
+    public ImmutableArray<MultiplicativeNodeGroup0> Group0 { get; set; } = ImmutableArray<MultiplicativeNodeGroup0>.Empty;
+
+    public MultiplicativeNode(LeafNode leftValue)
+    {
+        Left = leftValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public Token Op
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Op;
+            }
+            return default;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public LeafNode? Right
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Right;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<LeafNode> Leafs
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<LeafNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Right);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct MultiplicativeNodeGroup0
+{
+    public Token Op;
+    public LeafNode Right;
+
+    public MultiplicativeNodeGroup0(LeafNode rightValue)
+    {
+        Right = rightValue;
+    }
+}
+
+public sealed class AdditiveNode : SyntaxNode
+{
+    public MultiplicativeNode Left { get; set; }
+    public ImmutableArray<AdditiveNodeGroup0> Group0 { get; set; } = ImmutableArray<AdditiveNodeGroup0>.Empty;
+
+    public AdditiveNode(MultiplicativeNode leftValue)
+    {
+        Left = leftValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public Token Op
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Op;
+            }
+            return default;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public MultiplicativeNode? Right
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Right;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<MultiplicativeNode> Multiplicatives
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<MultiplicativeNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Right);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct AdditiveNodeGroup0
+{
+    public Token Op;
+    public MultiplicativeNode Right;
+
+    public AdditiveNodeGroup0(MultiplicativeNode rightValue)
+    {
+        Right = rightValue;
+    }
+}
+
+public sealed class SignsNode : SyntaxNode
+{
+    public ImmutableArray<Token> Op { get; set; } = ImmutableArray<Token>.Empty;
+    public LeafNode First { get; set; }
+    public ImmutableArray<Token> SEMIs { get; set; } = ImmutableArray<Token>.Empty;
+
+    public SignsNode(LeafNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class NamesNode : SyntaxNode
+{
+    public ImmutableArray<Token> Names { get; set; } = ImmutableArray<Token>.Empty;
+    public ImmutableArray<Token> COMMAs { get; set; } = ImmutableArray<Token>.Empty;
+    public Token Last { get; set; }
+}
+
+public sealed class TreeNode : SyntaxNode
+{
+    public Token LP { get; set; }
+    public ImmutableArray<TreeNodeGroup0> Group0 { get; set; } = ImmutableArray<TreeNodeGroup0>.Empty;
+    public Token RP { get; set; }
+
+    [System.Obsolete("Use Group0")]
+    public Token Key
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Key;
+            }
+            return default;
+        }
+    }
+}
+
+public struct TreeNodeGroup0
+{
+    public Token Key;
+    public TreeNodeGroup0Group0? Group0;
+    public ImmutableArray<TreeNodeGroup0Group1> Group1 = ImmutableArray<TreeNodeGroup0Group1>.Empty;
+
+    public struct TreeNodeGroup0Group0
+    {
+        public Token Op;
+        public LeafNode Value;
+        public ImmutableArray<TreeNodeGroup0Group0Group0> Group0 = ImmutableArray<TreeNodeGroup0Group0Group0>.Empty;
+
+        public TreeNodeGroup0Group0(LeafNode valueValue)
+        {
+            Value = valueValue;
+        }
+
+        public struct TreeNodeGroup0Group0Group0
+        {
+            public LeafNode Extra;
+            public Token Also;
+
+            public TreeNodeGroup0Group0Group0(LeafNode extraValue)
+            {
+                Extra = extraValue;
+            }
+        }
+    }
+
+    public struct TreeNodeGroup0Group1
+    {
+        public LeafNode Under;
+        public LeafNode Over;
+
+        public TreeNodeGroup0Group1(LeafNode underValue, LeafNode overValue)
+        {
+            Under = underValue;
+            Over = overValue;
+        }
+    }
+}
+
+public sealed class MaybeNode : SyntaxNode
+{
+    public MaybeNodeGroup0? Group0 { get; set; }
+    public LeafNode? C { get; set; }
+    public LeafNode? Leaf { get; set; }
+    public LeafNode? Tail { get; set; }
+    public ImmutableArray<Token> Marks { get; set; } = ImmutableArray<Token>.Empty;
+
+    [System.Obsolete("Use Group0")]
+    public LeafNode? A
+    {
+        get
+        {
+            if (Group0 is MaybeNodeGroup0 present)
+            {
+                return present.A;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public LeafNode? B
+    {
+        get
+        {
+            if (Group0 is MaybeNodeGroup0 present)
+            {
+                return present.B;
+            }
+            return void;
+        }
+    }
+}
+
+public struct MaybeNodeGroup0
+{
+    public LeafNode A;
+    public LeafNode B;
+
+    public MaybeNodeGroup0(LeafNode aValue, LeafNode bValue)
+    {
+        A = aValue;
+        B = bValue;
+    }
+}
+
+public sealed class MixedNode : SyntaxNode
+{
+    public ImmutableArray<MixedNodeGroup0> Group0 { get; set; } = ImmutableArray<MixedNodeGroup0>.Empty;
+    public ImmutableArray<LeafNode> Held { get; set; } = ImmutableArray<LeafNode>.Empty;
+    public ImmutableArray<LeafNode> More { get; set; } = ImmutableArray<LeafNode>.Empty;
+    public LeafNode? Opt { get; set; }
+    public Token? Opts { get; set; }
+
+    [System.Obsolete("Use Group0")]
+    public LeafNode? Inner
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Inner;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<LeafNode> Leafs
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<LeafNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Inner);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public LeafNode? Other
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Other;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<LeafNode> Leafs2
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<LeafNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Other);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct MixedNodeGroup0
+{
+    public LeafNode Inner;
+    public LeafNode Other;
+
+    public MixedNodeGroup0(LeafNode innerValue, LeafNode otherValue)
+    {
+        Inner = innerValue;
+        Other = otherValue;
+    }
+}
+
+public sealed class RepeatNode : SyntaxNode
+{
+    public ImmutableArray<LeafNode> Leafs { get; set; } = ImmutableArray<LeafNode>.Empty;
+    public LeafNode Leaf { get; set; }
+    public LeafNode? Leaf2 { get; set; }
+    public ImmutableArray<AdditiveNode> Additives { get; set; } = ImmutableArray<AdditiveNode>.Empty;
+
+    public RepeatNode(LeafNode leafValue)
+    {
+        Leaf = leafValue;
+    }
+}
+
+public class StartNode : SyntaxNode
+{
+}
+
+public sealed class NestedStartNode : StartNode
+{
+    public Token LP { get; set; }
+    public StartNode Start { get; set; }
+    public Token RP { get; set; }
+
+    public NestedStartNode(StartNode startValue)
+    {
+        Start = startValue;
+    }
+}
+
+public sealed class FlatStartNode : StartNode
+{
+    public RepeatNode List { get; set; }
+
+    public FlatStartNode(RepeatNode listValue)
+    {
+        List = listValue;
+    }
+}
+
+public sealed class OtherStartNode : StartNode
+{
+    public MixedNode Mixed { get; set; }
+
+    public OtherStartNode(MixedNode mixedValue)
+    {
+        Mixed = mixedValue;
+    }
+}

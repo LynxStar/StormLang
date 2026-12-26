@@ -1,0 +1,262 @@
+node AliasNode : SyntaxNode
+  SEMI: Token write=True
+  Inner: ElemNode write=True
+  Held: ElemNode write=True
+  LP: Token write=True
+  children 0 = Inner
+  children 1 = Held
+node BareArmPickNode : PickNode
+  Bare: BareNode write=True
+  children 0 = Bare
+node BareNode : SyntaxNode
+  First: Token write=True
+  LT: Token write=True
+  SEMI: Token write=True
+node CallNode : SyntaxNode
+  Name: Token write=True
+  TypeArgs: TypeArgsNode write=True
+  children 0 = TypeArgs
+base CaptureReplayNode : SyntaxNode
+node CapturesNode : SyntaxNode
+  Ordered: OrderedNode write=True
+  SEMI: Token write=True
+  Interleaved: InterleavedNode write=True
+  GT: Token write=True
+  FirstUnion: UnionNode write=True
+  GT2: Token write=True
+  SecondUnion: UnionNode write=True
+  GT3: Token write=True
+  FirstAlias: AliasNode write=True
+  GT4: Token write=True
+  SecondAlias: AliasNode write=True
+  GT5: Token write=True
+  MissingAlias: AliasNode write=True
+  GT6: Token write=True
+  FirstShared: SharedNode write=True
+  SecondShared: SharedNode write=True
+  Projection: ProjectionNode write=True
+  GT7: Token write=True
+  Nominal: NominalNode write=True
+  GT8: Token write=True
+  Other: ProjectionNode write=True
+  GT9: Token write=True
+  Absent: NominalNode write=True
+  GT10: Token write=True
+  children 0 = Ordered Interleaved FirstUnion SecondUnion FirstAlias SecondAlias MissingAlias FirstShared SecondShared Projection Nominal Other Absent
+node ClosedCaptureReplayNode : CaptureReplayNode
+  Captures: CapturesNode write=True
+  RP: Token write=True
+  children 0 = Captures
+node ClosedOuterNode : OuterNode
+  Item: ItemNode write=True
+  RP: Token write=True
+  children 0 = Item
+node DeepArmLayeredNode : LayeredNode
+  Deep: DeepNode write=True
+  children 0 = Deep
+node DeepNode : SyntaxNode
+  B: MidNode write=True
+  C: Token write=True
+  children 0 = B
+node DirectArmNominalNode : NominalNode
+  Direct: DirectNode write=True
+  children 0 = Direct
+node DirectNode : SyntaxNode
+  Head: PrefixNode write=True
+  Tail: ElemNode write=True
+  children 0 = Head Tail
+node ElemNode : SyntaxNode
+  IDENT: Token write=True
+node FlatArmUnfoldedNode : UnfoldedNode
+  Flat: FlatNode write=True
+  children 0 = Flat
+node FlatNode : SyntaxNode
+  P: Token write=True
+  Q: Token write=True
+  C: Token write=True
+node GroupedItemNode : ItemNode
+  Name: Token write=True
+  TypeArgs: TypeArgsNode write=True
+  children 0 = TypeArgs
+node HeadNode : SyntaxNode
+  First: Token write=True
+  LT: Token write=True
+node HeldNode : SyntaxNode
+  Name: Token write=True
+  Inner: ElemNode write=True
+  Held: ElemNode write=True
+  children 0 = Inner
+node InterleavedNode : SyntaxNode
+  X: ElemNode write=True
+  Group0: [InterleavedNodeGroup0] write=True
+  SEMI: Token write=True
+  Y: ElemNode write=True
+  A: ElemNode write=False obsolete=Use Group0
+  Elems: [ElemNode] write=False obsolete=Use Group0
+  B: ElemNode write=False obsolete=Use Group0
+  Elems2: [ElemNode] write=False obsolete=Use Group0
+  read A = Group0[1].A
+  read Elems = Group0[0].A,Group0[1].A
+  read B = Group0[1].B
+  read Elems2 = Group0[0].B,Group0[1].B
+  children 0 = X Group0[0].A Group0[0].B Group0[1].A Group0[1].B Y
+group InterleavedNodeGroup0
+  A: ElemNode
+  B: ElemNode
+base ItemNode : SyntaxNode
+base LayeredNode : SyntaxNode
+node LeadNode : SyntaxNode
+  A: Token write=True
+node ListNode : SyntaxNode
+  First: ElemNode write=True
+  Elems: [ElemNode] write=True
+  children 0 = First Elems[0] Elems[1]
+node MidNode : SyntaxNode
+  A: LeadNode write=True
+  B: Token write=True
+  children 0 = A
+node NestNode : SyntaxNode
+  Head: Token write=True
+  Group0: [NestNodeGroup0] write=True
+  Key: Token write=False obsolete=Use Group0
+  read Key = Group0[1].Key
+  children 0 = Group0[0].Group0.Value Group0[1].Group0.Value
+group NestNodeGroup0
+  Key: Token
+  Group0: NestNodeGroup0+NestNodeGroup0Group0?
+group NestNodeGroup0+NestNodeGroup0Group0
+  Value: ElemNode
+  Mark: Token
+node NestedNode : SyntaxNode
+  First: ElemNode write=True
+  Elems: [ElemNode] write=True
+  GT: Token? write=True
+  children 0 = First Elems[0] Elems[1]
+base NominalNode : SyntaxNode
+node OpenCaptureReplayNode : CaptureReplayNode
+  Captures: CapturesNode write=True
+  children 0 = Captures
+node OpenOuterNode : OuterNode
+  Item: ItemNode write=True
+  children 0 = Item
+node OrderedNode : SyntaxNode
+  Elem: ElemNode write=True
+  Second: ElemNode write=True
+  children 0 = Elem Second
+node OtherArmNominalNode : NominalNode
+  Other: OtherNode write=True
+  children 0 = Other
+node OtherArmProjectionNode : ProjectionNode
+  Other: OtherNode write=True
+  children 0 = Other
+node OtherNode : SyntaxNode
+  A: ElemNode write=True
+  SEMI: Token write=True
+  LP: Token write=True
+  children 0 = A
+base OuterNode : SyntaxNode
+node PairsNode : SyntaxNode
+  Head: Token write=True
+  Group0: [PairsNodeGroup0] write=True
+  Key: Token write=False obsolete=Use Group0
+  Value: Token write=False obsolete=Use Group0
+  read Key = Group0[1].Key
+  read Value = Group0[1].Value
+group PairsNodeGroup0
+  Key: Token
+  Value: Token
+node ParensNode : SyntaxNode
+  First: ElemNode write=True
+  Elems: [ElemNode] write=True
+  children 0 = First Elems[0] Elems[1]
+base PickNode : SyntaxNode
+node PlainItemNode : ItemNode
+  Name: Token write=True
+node PrefixNode : SyntaxNode
+  A: ElemNode write=True
+  SEMI: Token write=True
+  children 0 = A
+base ProjectionNode : SyntaxNode
+node RelabelArmProjectionNode : ProjectionNode
+  Relabel: RelabelNode write=True
+  children 0 = Relabel
+node RelabelNode : SyntaxNode
+  B: ElemNode write=True
+  SEMI: Token write=True
+  C: ElemNode write=True
+  children 0 = B C
+node RunNode : SyntaxNode
+  First: ElemNode write=True
+  Elems: [ElemNode] write=True
+  children 0 = First Elems[0] Elems[1]
+node SharedNode : SyntaxNode
+  Group0: [SharedNodeGroup0] write=True
+  SEMI: Token write=True
+  LP: Token write=True
+  Group0Alternative2: [SharedNodeGroup0Alternative2] write=True
+  GT: Token write=True
+  A: ElemNode write=False obsolete=Use Group0
+  Elems: [ElemNode] write=False obsolete=Use Group0
+  B: ElemNode write=False obsolete=Use Group0
+  Elems2: [ElemNode] write=False obsolete=Use Group0
+  C: ElemNode write=False obsolete=Use Group0Alternative2
+  D: ElemNode write=False obsolete=Use Group0Alternative2
+  read A = Group0[1].A
+  read Elems = Group0[0].A,Group0[1].A
+  read B = Group0[1].B
+  read Elems2 = Group0[0].B,Group0[1].B
+  read C = Group0Alternative2[1].C
+  read D = Group0Alternative2[1].D
+  children 0 = Group0[0].A Group0[0].B Group0[1].A Group0[1].B
+  children 1 = Group0Alternative2[0].C Group0Alternative2[0].D Group0Alternative2[1].C Group0Alternative2[1].D
+group SharedNodeGroup0
+  A: ElemNode
+  B: ElemNode
+group SharedNodeGroup0Alternative2
+  C: ElemNode
+  D: ElemNode
+node SideArmLayeredNode : LayeredNode
+  Side: SideNode write=True
+  children 0 = Side
+node SideArmUnfoldedNode : UnfoldedNode
+  Side: SideNode write=True
+  children 0 = Side
+node SideNode : SyntaxNode
+  A: LeadNode write=True
+  D: Token write=True
+  children 0 = A
+node SpreadNode : SyntaxNode
+  X: Token write=True
+  B: Token write=True
+node StatedNode : SyntaxNode
+  First: ElemNode write=True
+  Elems: [ElemNode] write=True
+  children 0 = First Elems[0] Elems[1]
+node TupleNode : SyntaxNode
+  LP: Token write=True
+  First: ElemNode write=True
+  COMMA: Token write=True
+  Rest: ElemNode write=True
+  Elems: [ElemNode] write=True
+  RP: Token write=True
+  children 0 = First Rest Elems[0] Elems[1]
+node TypeArgsNode : SyntaxNode
+  LT: Token write=True
+  IDENT: Token write=True
+  GT: Token write=True
+base UnfoldedNode : SyntaxNode
+node UnionNode : SyntaxNode
+  LT: Token write=True
+  First: ElemNode write=True
+  LP: Token write=True
+  Second: ElemNode write=True
+  children 0 = First
+  children 1 = Second
+node WideArmPickNode : PickNode
+  Wide: WideNode write=True
+  children 0 = Wide
+node WideNode : SyntaxNode
+  First: Token write=True
+  LT: Token write=True
+  Value: Token write=True
+  GT: Token write=True

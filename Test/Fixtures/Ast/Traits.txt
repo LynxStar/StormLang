@@ -1,0 +1,36 @@
+node BarePartialNode : PartialNode
+  Name: Token write=True
+  COMMA: Token write=True
+node BothNode : SyntaxNode, IListedNode, INamedNode
+  Name: Token write=True
+  Items: [ItemNode] write=True
+  SEMI: Token write=True
+  read IListedNode.Items = Items[0],Items[1]
+  read INamedNode.Name = Name
+  children 0 = Items[0] Items[1]
+node FullPartialNode : PartialNode, IMarkedNode, INamedNode, IWholeNode
+  Name: Token write=True
+  Mark: Token? write=True
+  Tail: ItemNode write=True
+  read IMarkedNode.Mark = Mark
+  read INamedNode.Name = Name
+  read IWholeNode.Tail = Tail
+  children 0 = Tail
+trait IListedNode
+  Items: [ItemNode] write=False
+trait IMarkedNode
+  Mark: Token? write=False
+trait INamedNode
+  Name: Token write=False
+trait IWholeNode : IMarkedNode, INamedNode
+  Tail: ItemNode write=False
+node ItemNode : SyntaxNode
+  IDENT: Token write=True
+base KindNode : SyntaxNode
+node LongKindNode : KindNode
+  Name: Token write=True
+  COMMA: Token write=True
+base PartialNode : SyntaxNode
+node ShortKindNode : KindNode
+  Name: Token write=True
+  SEMI: Token write=True

@@ -1,0 +1,291 @@
+node AlwaysNode : SyntaxNode, IBodiedNode
+  Body: LeafNode write=True
+  SEMI: Token write=True
+  read IBodiedNode.Body = Body
+  children 0 = Body
+base ArmsNode : SyntaxNode
+node ChainNode : SyntaxNode
+  Name: Token write=True
+  Next: ChainNode write=True
+  Chain: ChainNode write=True
+  children 0 = Next
+node DeepNode : SyntaxNode
+  Group0: [DeepNodeGroup0] write=True
+  SEMI: Token write=True
+  Last: LeafNode write=True
+  A: LeafNode write=False obsolete=Use Group0
+  Leafs: [LeafNode] write=False obsolete=Use Group0
+  read A = Group0[1].A
+  read Leafs = Group0[0].A,Group0[1].A
+  children 0 = Group0[0].A Group0[0].Group0[0].B Group0[0].Group0[0].Group0[0].C Group0[0].Group0[0].Group0[0].D[0] Group0[0].Group0[0].Group0[0].D[1] Group0[0].Group0[0].Group0[0].Group0.E Group0[0].Group0[0].Group0[0].Group0.F Group0[0].Group0[0].Group0[1].C Group0[0].Group0[0].Group0[1].D[0] Group0[0].Group0[0].Group0[1].D[1] Group0[0].Group0[0].Group0[1].Group0.E Group0[0].Group0[0].Group0[1].Group0.F Group0[0].Group0[1].B Group0[0].Group0[1].Group0[0].C Group0[0].Group0[1].Group0[0].D[0] Group0[0].Group0[1].Group0[0].D[1] Group0[0].Group0[1].Group0[0].Group0.E Group0[0].Group0[1].Group0[0].Group0.F Group0[0].Group0[1].Group0[1].C Group0[0].Group0[1].Group0[1].D[0] Group0[0].Group0[1].Group0[1].D[1] Group0[0].Group0[1].Group0[1].Group0.E Group0[0].Group0[1].Group0[1].Group0.F Group0[1].A Group0[1].Group0[0].B Group0[1].Group0[0].Group0[0].C Group0[1].Group0[0].Group0[0].D[0] Group0[1].Group0[0].Group0[0].D[1] Group0[1].Group0[0].Group0[0].Group0.E Group0[1].Group0[0].Group0[0].Group0.F Group0[1].Group0[0].Group0[1].C Group0[1].Group0[0].Group0[1].D[0] Group0[1].Group0[0].Group0[1].D[1] Group0[1].Group0[0].Group0[1].Group0.E Group0[1].Group0[0].Group0[1].Group0.F Group0[1].Group0[1].B Group0[1].Group0[1].Group0[0].C Group0[1].Group0[1].Group0[0].D[0] Group0[1].Group0[1].Group0[0].D[1] Group0[1].Group0[1].Group0[0].Group0.E Group0[1].Group0[1].Group0[0].Group0.F Group0[1].Group0[1].Group0[1].C Group0[1].Group0[1].Group0[1].D[0] Group0[1].Group0[1].Group0[1].D[1] Group0[1].Group0[1].Group0[1].Group0.E Group0[1].Group0[1].Group0[1].Group0.F Last
+group DeepNodeGroup0
+  A: LeafNode
+  Group0: [DeepNodeGroup0+DeepNodeGroup0Group0]
+group DeepNodeGroup0+DeepNodeGroup0Group0
+  B: LeafNode
+  Group0: [DeepNodeGroup0+DeepNodeGroup0Group0+DeepNodeGroup0Group0Group0]
+group DeepNodeGroup0+DeepNodeGroup0Group0+DeepNodeGroup0Group0Group0
+  C: LeafNode
+  D: [LeafNode]
+  Group0: DeepNodeGroup0+DeepNodeGroup0Group0+DeepNodeGroup0Group0Group0+DeepNodeGroup0Group0Group0Group0?
+group DeepNodeGroup0+DeepNodeGroup0Group0+DeepNodeGroup0Group0Group0+DeepNodeGroup0Group0Group0Group0
+  E: LeafNode
+  F: LeafNode
+node DetailNode : SyntaxNode, IBodiedNode, IDetailedNode, INamedNode
+  Name: Token write=True
+  Body: LeafNode write=True
+  Extra: LeafNode write=True
+  read IBodiedNode.Body = Body
+  read IDetailedNode.Extra = Extra
+  read INamedNode.Name = Name
+  children 0 = Body Extra
+node DirectNode : SyntaxNode
+  Group0: [DirectNodeGroup0] write=True
+  SEMI: Token write=True
+  A: LeafNode write=True
+  COMMA: Token write=True
+  Leafs: [LeafNode] write=False obsolete=Use Group0
+  B: LeafNode write=False obsolete=Use Group0
+  Leafs2: [LeafNode] write=False obsolete=Use Group0
+  read Leafs = Group0[0].A,Group0[1].A
+  read B = Group0[1].B
+  read Leafs2 = Group0[0].B,Group0[1].B
+  children 0 = Group0[0].A Group0[0].B Group0[1].A Group0[1].B
+  children 1 = A
+group DirectNodeGroup0
+  A: LeafNode
+  B: LeafNode
+node FirstArmsNode : ArmsNode, IBodiedNode, INamedNode
+  Name: Token write=True
+  DOT: Token write=True
+  Body: LeafNode write=True
+  read IBodiedNode.Body = Body
+  read INamedNode.Name = Name
+  children 0 = Body
+node FourthArmsNode : ArmsNode
+  STAR: Token write=True
+node HeldInManyNode : SyntaxNode
+  COMMAs: [Token] write=True
+  Inner: [LeafNode] write=True
+  Held: [LeafNode] write=True
+  children 0 = Inner[0] Inner[1]
+node HeldManyNode : SyntaxNode
+  SEMI: Token write=True
+  Held: [LeafNode] write=True
+  children 0 = Held[0] Held[1]
+node HeldPairNode : SyntaxNode
+  SEMI: Token write=True
+  Group0: HeldPairNodeGroup0? write=True
+  Held: LeafNode write=True
+  First: LeafNode write=False obsolete=Use Group0
+  Second: LeafNode write=False obsolete=Use Group0
+  read First = Group0.First
+  read Second = Group0.Second
+  children 0 = Group0.First Group0.Second
+group HeldPairNodeGroup0
+  First: LeafNode
+  Second: LeafNode
+node HeldPairsNode : SyntaxNode
+  Group0: [HeldPairsNodeGroup0] write=True
+  Held: [LeafNode] write=True
+  First: LeafNode write=False obsolete=Use Group0
+  Leafs: [LeafNode] write=False obsolete=Use Group0
+  Second: LeafNode write=False obsolete=Use Group0
+  Leafs2: [LeafNode] write=False obsolete=Use Group0
+  read First = Group0[1].First
+  read Leafs = Group0[0].First,Group0[1].First
+  read Second = Group0[1].Second
+  read Leafs2 = Group0[0].Second,Group0[1].Second
+  children 0 = Group0[0].First Group0[0].Second Group0[1].First Group0[1].Second
+group HeldPairsNodeGroup0
+  First: LeafNode
+  Second: LeafNode
+trait IBodiedNode
+  Body: LeafNode write=False
+trait IDetailedNode : IBodiedNode, INamedNode
+  Extra: LeafNode write=False
+trait IEverythingNode : IBodiedNode, IDetailedNode, IListedNode, IMarkedNode, INamedNode
+  Last: LeafNode write=False
+trait IListedNode
+  Items: [LeafNode] write=False
+trait IMarkedNode
+  Mark: Token? write=False
+trait INamedNode
+  Name: Token write=False
+node InnerLeftArmNestNode : NestNode
+  Left: InnerLeftNode write=True
+  children 0 = Left
+node InnerLeftNode : SyntaxNode, INamedNode
+  LP: Token write=True
+  Name: Token write=True
+  DOT: Token write=True
+  Body: LeafNode write=True
+  read INamedNode.Name = Name
+  children 0 = Body
+node InnerNode : SyntaxNode
+  LP: Token write=True
+  Name: Token write=True
+node InnerRightArmNestNode : NestNode
+  Right: InnerRightNode write=True
+  children 0 = Right
+node InnerRightNode : SyntaxNode, INamedNode
+  LP: Token write=True
+  Name: Token write=True
+  COMMA: Token write=True
+  Body: LeafNode write=True
+  read INamedNode.Name = Name
+  children 0 = Body
+node LeafNode : SyntaxNode
+  IDENT: Token write=True
+node LeftArmPickNode : PickNode
+  Left: LeftNode write=True
+  children 0 = Left
+node LeftNode : SyntaxNode, INamedNode
+  Name: Token write=True
+  DOT: Token write=True
+  Tail: LeafNode write=True
+  read INamedNode.Name = Name
+  children 0 = Tail
+base NestNode : SyntaxNode
+node OptionalNode : SyntaxNode
+  Group0: OptionalNodeGroup0? write=True
+  SEMI: Token write=True
+  Key: Token? write=False obsolete=Use Group0
+  Mark: Token? write=False obsolete=Use Group0
+  Value: LeafNode write=False obsolete=Use Group0
+  More: LeafNode write=False obsolete=Use Group0
+  Rest: [LeafNode] write=False obsolete=Use Group0
+  read Key = Group0.Key
+  read Mark = Group0.Mark
+  read Value = Group0.Value
+  read More = Group0.More
+  read Rest = Group0.Rest[0],Group0.Rest[1]
+  children 0 = Group0.Value Group0.More Group0.Rest[0] Group0.Rest[1]
+group OptionalNodeGroup0
+  Key: Token
+  Mark: Token?
+  Value: LeafNode
+  More: LeafNode
+  Rest: [LeafNode]
+node OuterNode : SyntaxNode
+  LP: Token write=True
+node PerhapsNode : SyntaxNode, IBodiedNode
+  IDENT: Token write=True
+  Body: LeafNode write=True
+  Leaf: LeafNode write=True
+  read IBodiedNode.Body = Body
+  children 0 = Body
+base PickNode : SyntaxNode
+node PrefixNode : SyntaxNode
+  Name: Token write=True
+node RepeatedNode : SyntaxNode
+  Group0: [RepeatedNodeGroup0] write=True
+  SEMI: Token write=True
+  Key: Token write=False obsolete=Use Group0
+  Mark: Token? write=False obsolete=Use Group0
+  Value: LeafNode write=False obsolete=Use Group0
+  Leafs: [LeafNode] write=False obsolete=Use Group0
+  More: LeafNode write=False obsolete=Use Group0
+  Rest: [LeafNode] write=False obsolete=Use Group0
+  read Key = Group0[1].Key
+  read Mark = Group0[1].Mark
+  read Value = Group0[1].Value
+  read Leafs = Group0[0].Value,Group0[1].Value
+  read More = Group0[1].More
+  read Rest = Group0[1].Rest[0],Group0[1].Rest[1]
+  children 0 = Group0[0].Value Group0[0].More Group0[0].Rest[0] Group0[0].Rest[1] Group0[1].Value Group0[1].More Group0[1].Rest[0] Group0[1].Rest[1]
+group RepeatedNodeGroup0
+  Key: Token
+  Mark: Token?
+  Value: LeafNode
+  More: LeafNode
+  Rest: [LeafNode]
+node RightArmPickNode : PickNode
+  Right: RightNode write=True
+  children 0 = Right
+node RightNode : SyntaxNode, INamedNode
+  Name: Token write=True
+  COMMA: Token write=True
+  STAR: Token write=True
+  read INamedNode.Name = Name
+node SecondArmsNode : ArmsNode, INamedNode
+  Name: Token write=True
+  COMMA: Token write=True
+  read INamedNode.Name = Name
+node SideArmNestNode : NestNode
+  Side: SideNode write=True
+  children 0 = Side
+node SideNode : SyntaxNode, INamedNode
+  LP: Token write=True
+  STAR: Token write=True
+  Name: Token write=True
+  read INamedNode.Name = Name
+node SplitNode : SyntaxNode
+  First: LeafNode write=True
+  COMMA: Token write=True
+  Late: LeafNode write=True
+  Leaf: LeafNode write=True
+  LP: Token write=True
+  Second: LeafNode write=True
+  Rest: [LeafNode] write=True
+  STAR: Token write=True
+  RP: Token write=True
+  children 0 = First Late
+  children 1 = Second Rest[0] Rest[1]
+  children 2 = First Second
+node SwappedNode : SyntaxNode
+  Group0: [SwappedNodeGroup0] write=True
+  SEMI: Token write=True
+  LP: Token write=True
+  Group0Alternative2: [SwappedNodeGroup0Alternative2] write=True
+  A: LeafNode write=False obsolete=Use Group0
+  Leafs: [LeafNode] write=False obsolete=Use Group0
+  B: LeafNode write=False obsolete=Use Group0
+  Leafs2: [LeafNode] write=False obsolete=Use Group0
+  read A = Group0[1].A
+  read Leafs = Group0[0].A,Group0[1].A
+  read B = Group0[1].B
+  read Leafs2 = Group0[0].B,Group0[1].B
+  children 0 = Group0[0].A Group0[0].B Group0[1].A Group0[1].B
+  children 1 = Group0Alternative2[0].B Group0Alternative2[0].A Group0Alternative2[1].B Group0Alternative2[1].A
+group SwappedNodeGroup0
+  A: LeafNode
+  B: LeafNode
+group SwappedNodeGroup0Alternative2
+  B: LeafNode
+  A: LeafNode
+node SwitchingNode : SyntaxNode
+  A: LeafNode write=True
+  COMMA: Token write=True
+  SEMI: Token write=True
+  Leafs: [LeafNode] write=True
+  children 0 = A
+  children 1 = Leafs[0] Leafs[1]
+node ThirdArmsNode : ArmsNode, IBodiedNode
+  Body: LeafNode write=True
+  read IBodiedNode.Body = Body
+  children 0 = Body
+node WholeNode : SyntaxNode, IBodiedNode, IDetailedNode, IEverythingNode, IListedNode, IMarkedNode, INamedNode
+  Name: Token write=True
+  Body: LeafNode write=True
+  Leaf: LeafNode write=True
+  Extra: LeafNode write=True
+  Mark: Token? write=True
+  Items: [LeafNode] write=True
+  SEMI: Token write=True
+  Last: LeafNode write=True
+  read IBodiedNode.Body = Body
+  read IDetailedNode.Extra = Extra
+  read IEverythingNode.Last = Last
+  read IListedNode.Items = Items[0],Items[1]
+  read IMarkedNode.Mark = Mark
+  read INamedNode.Name = Name
+  children 0 = Body Extra Items[0] Items[1] Last
+node WordsNode : SyntaxNode
+  Type: Token write=True
+  Struct: LeafNode write=True
+  Class: LeafNode write=True
+  This: LeafNode write=True
+  Value: LeafNode write=True
+  Node: LeafNode write=True
+  children 0 = Struct Class This Value Node

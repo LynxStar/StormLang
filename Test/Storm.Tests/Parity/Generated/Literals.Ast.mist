@@ -1,0 +1,45 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Literals.Generated;
+
+public sealed class WordNode : SyntaxNode
+{
+    public Token Keyword { get; set; }
+}
+
+public sealed class ItemNode : SyntaxNode
+{
+    public Token Name { get; set; }
+    public Token SEMI { get; set; }
+}
+
+public sealed class ChoiceNode : SyntaxNode
+{
+    public Token Op { get; set; }
+}
+
+public sealed class LetNode : SyntaxNode
+{
+    public Token __SYNTH_let { get; set; }
+    public Token SEMI { get; set; }
+    public Token IDENT { get; set; }
+}
+
+public sealed class PunNode : SyntaxNode
+{
+    public Token __SYNTH_PLUS { get; set; }
+    public ImmutableArray<Token> IDENTs { get; set; } = ImmutableArray<Token>.Empty;
+}
+
+public sealed class QuotedNode : SyntaxNode
+{
+    public Token __SYNTH_U0022aU0022 { get; set; }
+    public Token __SYNTH_U005C { get; set; }
+}
+
+public sealed class TabNode : SyntaxNode
+{
+    public Token __SYNTH_U0009 { get; set; }
+    public Token IDENT { get; set; }
+}

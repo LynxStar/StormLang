@@ -1,0 +1,381 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Storm.Emit;
+using Xunit;
+
+public class AstParityTests
+{
+    [Theory]
+    [Trait("Tier", "4")]
+    [InlineData("Lists")]
+    [InlineData("Literals")]
+    [InlineData("Mist")]
+    [InlineData("Modes")]
+    [InlineData("Nodes")]
+    [InlineData("Predicates")]
+    [InlineData("Shapes")]
+    [InlineData("Traits")]
+    public void CompiledNodesHaveTheSharedMembersAndChildren(string grammar)
+    {
+        var expected = new List<string>();
+        foreach (string row in System.IO.File.ReadAllLines("../../../../../Fixtures/Ast/" + grammar + ".txt"))
+        {
+            expected.Add(row);
+        }
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, new AstObserver(grammar + ".Generated").Rows());
+    }
+}
+
+public class AstObserver
+{
+    private readonly string space;
+    private readonly List<System.Type> types;
+    private readonly Dictionary<System.Object, string> labelled;
+
+    public AstObserver(string scope)
+    {
+        space = scope;
+        labelled = new Dictionary<System.Object, string>();
+        types = new List<System.Type>();
+        var found = new SortedDictionary<string, System.Type>(System.StringComparer.Ordinal);
+        foreach (System.Type declared in Assembly.GetExecutingAssembly().GetTypes())
+        {
+            if ((declared.IsPublic || declared.IsNestedPublic) && (declared.Namespace ?? "") == scope)
+            {
+                found.Add(declared.FullName ?? "", declared);
+            }
+        }
+
+        types.AddRange(found.Values);
+    }
+
+    public List<string> Rows()
+    {
+        var rows = new List<string>();
+        foreach (var declared in types)
+        {
+            var bases = new List<string>();
+            if (!declared.IsValueType && declared.BaseType is System.Type parent)
+            {
+                bases.Add(Name(parent));
+            }
+
+            bases.AddRange(Contracts(declared).Select(contract => Name(contract)));
+            var heading = $"{KindOf(declared)} {Name(declared)}";
+            if (bases.Count > 0)
+            {
+                heading = heading + " : " + TextOps.Join(", ", bases);
+            }
+
+            rows.Add(heading);
+            if (declared.IsValueType)
+            {
+                rows.AddRange(Fields(declared).Select(member => $"  {member.Name}: {Name(member.FieldType)}"));
+            }
+            else
+            {
+                foreach (var property in Declared(declared))
+                {
+                    rows.Add($"  {property.Name}: {Name(property.PropertyType)} write={property.CanWrite}{Obsolete(property)}");
+                }
+
+                if (declared.IsSealed)
+                {
+                    Behavior(declared, rows);
+                }
+            }
+        }
+
+        return rows;
+    }
+
+    private void Behavior(System.Type declared, List<string> rows)
+    {
+        var constructor = declared.GetConstructors().Single();
+        var fresh = constructor.Invoke(constructor.GetParameters().Select(parameter => Value(parameter.ParameterType, "-")).ToArray());
+        foreach (var property in Declared(declared))
+        {
+            if (Describe(property.GetValue(fresh)) != "-")
+            {
+                rows.Add($"  fresh {property.Name} = {Describe(property.GetValue(fresh))}");
+            }
+        }
+
+        var full = RuntimeHelpers.GetUninitializedObject(declared);
+        var hollow = RuntimeHelpers.GetUninitializedObject(declared);
+        foreach (var property in Declared(declared).Where(property => property.CanWrite))
+        {
+            property.SetValue(full, Value(property.PropertyType, property.Name));
+            property.SetValue(hollow, Hollow(property.PropertyType));
+        }
+
+        foreach (var property in Declared(declared).Where(property => !property.CanWrite))
+        {
+            rows.Add($"  read {property.Name} = {Describe(property.GetValue(full))}");
+        }
+
+        foreach (var contract in Contracts(declared))
+        {
+            foreach (var property in Declared(contract))
+            {
+                rows.Add($"  read {contract.Name}.{property.Name} = {Describe(property.GetValue(full))}");
+            }
+        }
+
+        var count = 1;
+        var alternative = declared.GetProperty("__StormAlternative", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (alternative is PropertyInfo)
+        {
+            count = 16;
+        }
+
+        for (var i = 0; i < count; i = i + 1)
+        {
+            if (alternative is PropertyInfo selected)
+            {
+                selected.SetValue(full, i);
+                selected.SetValue(hollow, i);
+            }
+
+            var children = Children(full);
+            Assert.Equal(children.Count, children.Distinct().Count());
+            Assert.Empty(Children(hollow));
+            if (children.Count > 0)
+            {
+                rows.Add($"  children {i} = {TextOps.Join(" ", children)}");
+            }
+        }
+    }
+
+    private List<string> Children(System.Object node)
+    {
+        var children = new List<string>();
+        if (node is Storm.Runtime.SyntaxNode parent)
+        {
+            foreach (System.Object? child in parent.Children())
+            {
+                if (child is System.Object present)
+                {
+                    children.Add(Describe(present));
+                }
+            }
+        }
+
+        return children;
+    }
+
+    private System.Object Value(System.Type declared, string path)
+    {
+        if (declared.IsGenericType)
+        {
+            var element = declared.GetGenericArguments().First();
+            if (IsNullable(declared))
+            {
+                return Value(element, path);
+            }
+
+            return Items(element, new List<System.Object> { Value(element, path + "[0]"), Value(element, path + "[1]") });
+        }
+
+        if (declared.Name == "Token")
+        {
+            var position = new Storm.Runtime.LinePosition(1, 1);
+            return new Storm.Runtime.Token(1, new Storm.Runtime.SourceSpan(0, 1), position, position, Storm.Runtime.TokenChannel.Default, path);
+        }
+
+        var concrete = declared;
+        foreach (var candidate in types)
+        {
+            if (concrete == declared && candidate.BaseType is System.Type parent && parent == declared)
+            {
+                concrete = candidate;
+            }
+        }
+
+        var value = RuntimeHelpers.GetUninitializedObject(concrete);
+        if (declared.IsValueType)
+        {
+            foreach (var member in Fields(declared))
+            {
+                member.SetValue(value, Value(member.FieldType, path + "." + member.Name));
+            }
+        }
+        else
+        {
+            labelled[value] = path;
+        }
+
+        return value;
+    }
+
+    private static System.Object? Hollow(System.Type declared)
+    {
+        if (!declared.IsGenericType)
+        {
+            if (declared.IsValueType)
+            {
+                return RuntimeHelpers.GetUninitializedObject(declared);
+            }
+
+            return void;
+        }
+
+        var element = declared.GetGenericArguments().First();
+        var hollow = Hollow(element);
+        if (IsNullable(declared))
+        {
+            return hollow;
+        }
+
+        var items = new List<System.Object>();
+        if (hollow is System.Object group)
+        {
+            items.Add(group);
+        }
+
+        return Items(element, items);
+    }
+
+    private static System.Object Items(System.Type element, List<System.Object> values)
+    {
+        if (Assembly.GetExecutingAssembly().GetType("Storm.Tests.Parity.AstObserver")?.GetMethod("ArrayOf") is MethodInfo method)
+        {
+            var arguments = new List<System.Object> { values };
+            if (method.MakeGenericMethod(element).Invoke(void, arguments.ToArray()) is System.Object items)
+            {
+                return items;
+            }
+        }
+
+        Assert.Fail($"No array of {element}");
+        return values;
+    }
+
+    public static ImmutableArray<T> ArrayOf<T>(List<System.Object> values)
+    {
+        return values.OfType<T>().ToImmutableArray();
+    }
+
+    private string Describe(System.Object? value)
+    {
+        if (value is Storm.Runtime.Token token)
+        {
+            if (token.Lexeme == "")
+            {
+                return "-";
+            }
+
+            return token.Lexeme;
+        }
+
+        if (value is System.Collections.IEnumerable items)
+        {
+            var parts = new List<string>();
+            foreach (System.Object? item in items)
+            {
+                parts.Add(Describe(item));
+            }
+
+            if (parts.Count == 0)
+            {
+                return "-";
+            }
+
+            return TextOps.Join(",", parts);
+        }
+
+        if (value is System.Object present)
+        {
+            if (labelled.ContainsKey(present))
+            {
+                return labelled[present];
+            }
+
+            return Name(present.GetType());
+        }
+
+        return "-";
+    }
+
+    // The Mist compiler adds a read-only __ property for each trait slot a node fills explicitly.
+    private static List<PropertyInfo> Declared(System.Type declared)
+    {
+        return declared.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(property => property.CanWrite || TextOps.Slice(property.Name, 0, 2) != "__").ToList();
+    }
+
+    private static List<FieldInfo> Fields(System.Type declared)
+    {
+        return declared.GetFields(BindingFlags.Public | BindingFlags.Instance).ToList();
+    }
+
+    private static List<System.Type> Contracts(System.Type declared)
+    {
+        return declared.GetInterfaces().OrderBy(contract => contract.Name, System.StringComparer.Ordinal).ToList();
+    }
+
+    private static bool IsNullable(System.Type declared)
+    {
+        return declared.IsGenericType && declared.IsValueType && (declared.Namespace ?? "") == "System";
+    }
+
+    private static string Obsolete(PropertyInfo property)
+    {
+        foreach (var attribute in property.GetCustomAttributes(false))
+        {
+            if (attribute is System.ObsoleteAttribute obsolete)
+            {
+                return $" obsolete={obsolete.Message}";
+            }
+        }
+
+        return "";
+    }
+
+    private static string KindOf(System.Type declared)
+    {
+        if (declared.IsInterface)
+        {
+            return "trait";
+        }
+
+        if (declared.IsValueType)
+        {
+            return "group";
+        }
+
+        if (declared.IsSealed)
+        {
+            return "node";
+        }
+
+        return "base";
+    }
+
+    private string Name(System.Type declared)
+    {
+        if (declared.IsGenericType)
+        {
+            var element = Name(declared.GetGenericArguments().First());
+            if (IsNullable(declared))
+            {
+                return element + "?";
+            }
+
+            return "[" + element + "]";
+        }
+
+        if ((declared.Namespace ?? "") == space)
+        {
+            var name = declared.FullName ?? "";
+            return TextOps.Slice(name, space.Length + 1, name.Length);
+        }
+
+        return declared.Name;
+    }
+}

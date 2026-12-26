@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using Storm.Frontend;
 using Storm.IR;
 
 namespace Storm.Emit;
@@ -54,7 +53,7 @@ public sealed class AstEmitter
         writer.WriteBlock($"namespace {context.ConsumerNamespace}", () =>
         {
             var isFirst = true;
-            foreach (var rule in context.Grammar.Rules)
+            foreach (var declaration in AstPlan.Of(context))
             {
                 if (!isFirst)
                 {
@@ -62,14 +61,7 @@ public sealed class AstEmitter
                 }
 
                 isFirst = false;
-                if (NodePlanner.HasSharedNode(rule))
-                {
-                    SharedNode(rule);
-                }
-                else
-                {
-                    NodePerAlternative(rule);
-                }
+                Node(declaration);
             }
 
             foreach (var declared in context.Traits)
@@ -87,80 +79,40 @@ public sealed class AstEmitter
         return AnonymousGroups.Detect(alternative).Any(group => group.Count == CaptureCount.Many && group.Sequence.Elements.Any(element => element is RuleRefIR));
     }
 
-    private void SharedNode(RuleIR rule)
+    private void Node(NodeDeclaration declaration)
     {
-        var name = Names.NodeOf(rule);
-        var plan = NodePlanner.PlanShared(rule, name, context.EmitObsoleteShims);
-        writer.WriteBlock($"public sealed class {name} : {BaseList("SyntaxNode", rule.Name)}", () =>
+        if (declaration.IsBase)
         {
-            if (plan.Shapes.Count > 1)
+            writer.WriteBlock($"public abstract class {declaration.Name} : {declaration.Base}", () =>
             {
-                writer.WriteLine("internal int __StormAlternative { get; set; }");
-            }
-
-            Properties(plan.Properties);
-            Shims(plan.Shims);
-            if (plan.Shapes.Count == 1)
-            {
-                Children(plan.Shapes[0].Captures);
-            }
-            else
-            {
-                ChildrenPerAlternative(plan.Shapes);
-            }
-        });
-        Structs(plan.Groups);
-    }
-
-    private void NodePerAlternative(RuleIR rule)
-    {
-        var baseName = Names.NodeOf(rule);
-        writer.WriteBlock($"public abstract class {baseName} : SyntaxNode", () =>
+            });
+        }
+        else
         {
-        });
-        foreach (var alternative in rule.Alternatives)
-        {
-            if (alternative.Expression is InlineBlockIR block)
-            {
-                foreach (var arm in block.LeafArms())
-                {
-                    var name = Names.PascalCase(arm.Label ?? arm.TargetRule.Name);
-                    var capture = new NodeCapture(name, CaptureType.Node(arm.TargetRule, CaptureCount.One), void, false, true);
-                    writer.WriteEmptyLine();
-                    Subtype(arm.AlternativeName + baseName, baseName, new List<NodeCapture> { capture }, new List<ObsoleteShim>());
-                }
-            }
-            else
-            {
-                var alternativeName = alternative.AlternativeName ?? "Default";
-                var name = alternativeName + baseName;
-                var plan = NodePlanner.Plan(alternative, name, context.EmitObsoleteShims);
-                writer.WriteEmptyLine();
-                Subtype(name, BaseList(baseName, $"{rule.Name}.{alternativeName}"), plan.Captures, plan.Shims);
-                Structs(plan.Groups);
-            }
+            var bases = new List<string> { declaration.Base };
+            bases.AddRange(declaration.Traits.Select(bound => $"I{bound.Name}Node"));
+            writer.WriteBlock($"public sealed class {declaration.Name} : {TextOps.Join(", ", bases)}", () => Members(declaration));
+            Structs(declaration.Groups);
         }
     }
 
-    private void Subtype(string name, string bases, List<NodeCapture> captures, List<ObsoleteShim> shims)
+    private void Members(NodeDeclaration declaration)
     {
-        writer.WriteBlock($"public sealed class {name} : {bases}", () =>
+        if (declaration.Shapes.Count > 1)
         {
-            Properties(captures);
-            Shims(shims);
-            Children(captures);
-        });
-    }
-
-    private string BaseList(string baseName, string traitKey)
-    {
-        var bases = new List<string> { baseName };
-        foreach (var declared in context.TraitsOf(traitKey))
-        {
-            bases.Add($"I{declared.Name}Node");
+            writer.WriteLine("internal int __StormAlternative { get; set; }");
         }
 
-        return TextOps.Join(", ", bases.Distinct());
+        Properties(declaration.Properties);
+        Shims(declaration.Shims);
+        if (declaration.Shapes.Count == 1)
+        {
+            Children(declaration.Shapes[0]);
+        }
+        else
+        {
+            ChildrenPerAlternative(declaration.Shapes);
+        }
     }
 
     private void Properties(List<NodeCapture> captures)
@@ -242,7 +194,7 @@ public sealed class AstEmitter
         });
     }
 
-    private void ChildrenPerAlternative(List<NodePlan> shapes)
+    private void ChildrenPerAlternative(List<List<NodeCapture>> shapes)
     {
         writer.WriteBlock("public override IEnumerable<SyntaxNode> Children()", () => writer.WriteBlock("switch (__StormAlternative)", () =>
         {
@@ -250,7 +202,7 @@ public sealed class AstEmitter
             {
                 writer.WriteLine($"case {i}:");
                 writer.Indent();
-                Yields(shapes[i].Captures);
+                Yields(shapes[i]);
                 writer.WriteLine("yield break;");
                 writer.Dedent();
             }
@@ -386,25 +338,8 @@ public sealed class AstEmitter
         {
             foreach (var member in declared.Fields)
             {
-                writer.WriteLine($"{CSharpText.TypeName(TraitFieldType(member))} {Names.PascalCase(member.FieldName)}" + " { get; }");
+                writer.WriteLine($"{CSharpText.TypeName(CaptureType.OfField(member))} {Names.PascalCase(member.FieldName)}" + " { get; }");
             }
         });
-    }
-
-    private static CaptureType TraitFieldType(TraitFieldIR member)
-    {
-        var count = member.Cardinality switch
-        {
-            StormFieldCardinality.Optional => CaptureCount.Optional,
-            StormFieldCardinality.ZeroOrMore => CaptureCount.Many,
-            StormFieldCardinality.OneOrMore => CaptureCount.Many,
-            _ => CaptureCount.One,
-        };
-        if (member.IsToken)
-        {
-            return CaptureType.Token(count);
-        }
-
-        return new CaptureType(CaptureKind.Node, member.TypeName + "Node", count);
     }
 }

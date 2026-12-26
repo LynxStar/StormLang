@@ -1,0 +1,27 @@
+node AheadNode : SyntaxNode
+  Name: Token write=True
+  Rest: ArgsNode write=True
+  children 0 = Rest
+node ArgsNode : SyntaxNode
+  LT: Token write=True
+  IDENT: Token write=True
+  GT: Token write=True
+node CalledItemNode : ItemNode
+  Name: Token write=True
+base ItemNode : SyntaxNode
+node PairNode : SyntaxNode
+  Name: Token write=True
+  Op: Token write=True
+node PlainItemNode : ItemNode
+  Name: Token write=True
+node StartNode : SyntaxNode
+  Item: ItemNode write=True
+  children 0 = Item
+node StatedItemNode : ItemNode
+  Name: Token write=True
+  Args: ArgsNode write=True
+  children 0 = Args
+node WithoutNode : SyntaxNode
+  Name: Token write=True
+node WordNode : SyntaxNode
+  IDENT: Token write=True

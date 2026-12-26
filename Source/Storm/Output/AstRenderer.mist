@@ -1,0 +1,483 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+
+namespace Storm.Output;
+
+// Mist default-constructs a node property left unassigned, which would invent a child, so each node a parse always sets
+// is a constructor argument and each one it can leave out is optional.
+public sealed class AstRenderer
+{
+    private readonly MistWriter w;
+    private readonly EmissionContext context;
+    private readonly List<NodeDeclaration> declarations;
+    private readonly HashSet<string> absentFields;
+
+    private AstRenderer(MistWriter writer, EmissionContext context)
+    {
+        w = writer;
+        this.context = context;
+        declarations = AstPlan.Of(context);
+        absentFields = new HashSet<string>();
+        foreach (var declaration in declarations)
+        {
+            foreach (var declared in Closure(declaration.Traits))
+            {
+                foreach (var member in declared.Fields)
+                {
+                    if (CaptureType.OfField(member).Count == CaptureCount.One && IsOptional(declaration, Names.PascalCase(member.FieldName)))
+                    {
+                        absentFields.Add($"{declared.Name}.{member.FieldName}");
+                    }
+                }
+            }
+        }
+    }
+
+    public static MistOutput Render(List<EmissionContext> grammars, string originType)
+    {
+        var output = new MistOutput();
+        foreach (var grammar in grammars)
+        {
+            output.Diagnostics.AddRange(Refusals(grammar));
+        }
+
+        if (output.Diagnostics.Count > 0)
+        {
+            return output;
+        }
+
+        var runtime = MistRenderer.Begin(new Artifact("Runtime", "Storm.Runtime", "Storm.Runtime"));
+        RuntimeRenderer.Write(runtime, originType, () => Dispatch(runtime, grammars));
+        output.Files.Add("Storm.Runtime.mist", runtime.Finish());
+        foreach (var grammar in grammars)
+        {
+            var ast = MistRenderer.Begin(new Artifact("Ast", grammar.GrammarName + ".Ast", grammar.ConsumerNamespace));
+            new AstRenderer(ast, grammar).Declarations();
+            output.Files.Add(grammar.GrammarName + ".Ast.mist", ast.Finish());
+        }
+
+        return output;
+    }
+
+    public static void Dispatch(MistWriter writer, List<EmissionContext> grammars)
+    {
+        foreach (var grammar in grammars)
+        {
+            var renderer = new AstRenderer(writer, grammar);
+            foreach (var declaration in renderer.declarations)
+            {
+                renderer.Children(declaration);
+            }
+        }
+    }
+
+    private static List<string> Refusals(EmissionContext context)
+    {
+        var reserved = new List<string> { "Span", "Parent", "Origin", "LeadingHiddenTokens", "TrailingHiddenTokens", "Children", "SetParentLinks" };
+        var refusals = new List<string>();
+        foreach (var declaration in AstPlan.Of(context))
+        {
+            var owner = $"Rule '{declaration.Rule.DisplayName}'";
+            Spelling(owner, declaration.Name, refusals);
+            foreach (var name in declaration.Properties.Select(property => property.Name).Concat(declaration.Shims.Select(shim => shim.Name)))
+            {
+                Spelling(owner, name, refusals);
+                if (reserved.Contains(name))
+                {
+                    refusals.Add($"{owner} captures '{name}' in {declaration.Name}, but SyntaxNode already declares that member and Mist cannot redeclare it: label the element differently");
+                }
+            }
+
+            foreach (var structure in declaration.Groups)
+            {
+                Spelling(owner, structure, refusals);
+            }
+        }
+
+        foreach (var declared in context.Traits)
+        {
+            Spelling($"Trait '{declared.Name}'", declared.Name, refusals);
+            foreach (var member in declared.Fields)
+            {
+                Spelling($"Trait '{declared.Name}'", Names.PascalCase(member.FieldName), refusals);
+            }
+        }
+
+        return refusals;
+    }
+
+    private static void Spelling(string owner, GroupStruct structure, List<string> refusals)
+    {
+        foreach (var member in structure.Fields)
+        {
+            Spelling(owner, member.Name, refusals);
+            if (member.Nested is GroupStruct nested)
+            {
+                Spelling(owner, nested, refusals);
+            }
+        }
+    }
+
+    private static void Spelling(string owner, string name, List<string> refusals)
+    {
+        if (name == "_" || name.ToCharArray().Any(c => c != '_' && !(c >= '0' && c <= '9') && !(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z')))
+        {
+            refusals.Add($"{owner} needs the name '{name}', which is no Mist identifier: use a label or name of ASCII letters, digits and underscores");
+        }
+    }
+
+    private static List<TraitIR> Closure(List<TraitIR> traits)
+    {
+        var closure = new List<TraitIR>();
+        foreach (var declared in traits)
+        {
+            Collect(declared, closure);
+        }
+
+        return closure;
+    }
+
+    private static void Collect(TraitIR declared, List<TraitIR> closure)
+    {
+        if (!closure.Any(existing => existing.Name == declared.Name))
+        {
+            closure.Add(declared);
+            foreach (var composed in declared.ComposedTraits)
+            {
+                Collect(composed, closure);
+            }
+        }
+    }
+
+    private static bool IsOptional(NodeDeclaration declaration, NodeCapture property)
+    {
+        return property.Type.IsOptional || (property.Type.IsNode && !property.Type.IsList && !declaration.IsAlwaysSet(property));
+    }
+
+    private static bool IsOptional(ObsoleteShim shim)
+    {
+        return shim.FieldType.IsOptional || (!shim.FieldType.IsList && (shim.FieldType.IsNode || shim.GroupCount == CaptureCount.Optional));
+    }
+
+    private static bool IsOptional(NodeDeclaration declaration, string name)
+    {
+        return declaration.Properties.Any(property => property.Name == name && IsOptional(declaration, property))
+            || declaration.Shims.Any(shim => shim.Name == name && IsOptional(shim));
+    }
+
+    private static string TypeName(CaptureType captured, bool isOptional)
+    {
+        if (captured.IsList)
+        {
+            return $"ImmutableArray<{captured.Element}>";
+        }
+
+        if (isOptional)
+        {
+            return captured.Element + "?";
+        }
+
+        return captured.Element;
+    }
+
+    private static string Parameter(string name)
+    {
+        return Names.CamelCase(name) + "Value";
+    }
+
+    private void Declarations()
+    {
+        var isFirst = true;
+        foreach (var declaration in declarations)
+        {
+            if (!isFirst)
+            {
+                w.Line("");
+            }
+
+            isFirst = false;
+            Node(declaration);
+            foreach (var structure in declaration.Groups)
+            {
+                w.Line("");
+                Struct(structure);
+            }
+        }
+
+        foreach (var declared in context.Traits)
+        {
+            w.Line("");
+            Trait(declared);
+        }
+    }
+
+    private void Node(NodeDeclaration declaration)
+    {
+        if (declaration.IsBase)
+        {
+            w.Open($"public class {declaration.Name} : {declaration.Base}");
+            w.Close();
+            return;
+        }
+
+        var bases = new List<string> { declaration.Base };
+        bases.AddRange(declaration.Traits.Select(bound => $"I{bound.Name}Node"));
+        w.Open($"public sealed class {declaration.Name} : {TextOps.Join(", ", bases)}");
+        if (declaration.Shapes.Count > 1)
+        {
+            w.Line("internal int __StormAlternative { get; set; }");
+        }
+
+        var required = new List<NodeCapture>();
+        foreach (var property in declaration.Properties)
+        {
+            var isOptional = IsOptional(declaration, property);
+            w.Line($"public {TypeName(property.Type, isOptional)} {property.Name}" + " { get; set; }" + Initializer(property.Type));
+            if (property.Type.IsNode && !property.Type.IsList && !isOptional)
+            {
+                required.Add(property);
+            }
+        }
+
+        Constructor(declaration.Name, required.Select(property => property.Name).ToList(), required.Select(property => property.Type).ToList());
+        foreach (var shim in declaration.Shims)
+        {
+            w.Line("");
+            Shim(shim, declaration.Properties.First(property => property.Name == shim.GroupProperty));
+        }
+
+        foreach (var declared in Closure(declaration.Traits))
+        {
+            foreach (var member in declared.Fields)
+            {
+                var name = Names.PascalCase(member.FieldName);
+                if (absentFields.Contains($"{declared.Name}.{member.FieldName}") && !IsOptional(declaration, name))
+                {
+                    w.Line("");
+                    w.Line($"{TypeName(CaptureType.OfField(member), true)} I{declared.Name}Node.{name}" + " { get { return " + name + "; } }");
+                }
+            }
+        }
+
+        w.Close();
+    }
+
+    private static string Initializer(CaptureType captured)
+    {
+        if (captured.IsList)
+        {
+            return $" = {TypeName(captured, false)}.Empty;";
+        }
+
+        return "";
+    }
+
+    private void Constructor(string name, List<string> members, List<CaptureType> types)
+    {
+        if (members.Count == 0)
+        {
+            return;
+        }
+
+        var parameters = new List<string>();
+        for (var i = 0; i < members.Count; i = i + 1)
+        {
+            parameters.Add($"{TypeName(types[i], false)} {Parameter(members[i])}");
+        }
+
+        w.Line("");
+        w.Open($"public {name}({TextOps.Join(", ", parameters)})");
+        foreach (var member in members)
+        {
+            w.Line($"{member} = {Parameter(member)};");
+        }
+
+        w.Close();
+    }
+
+    private void Shim(ObsoleteShim shim, NodeCapture? group)
+    {
+        w.Line($"[System.Obsolete(\"Use {shim.GroupProperty}\")]");
+        w.Open($"public {TypeName(shim.FieldType, IsOptional(shim))} {shim.Name}");
+        w.Open("get");
+        if (shim.CollectsRounds)
+        {
+            w.Line($"var rounds = ImmutableArray.CreateBuilder<{shim.FieldType.Element}>();");
+            w.Open($"foreach (var round in {shim.GroupProperty})");
+            w.Line($"rounds.Add(round.{shim.Field});");
+            w.Close();
+            w.Line("return rounds.ToImmutable();");
+        }
+        else
+        {
+            if (shim.GroupCount == CaptureCount.Many)
+            {
+                w.Open($"if ({shim.GroupProperty}.Length > 0)");
+                w.Line($"return {shim.GroupProperty}[{shim.GroupProperty}.Length - 1].{shim.Field};");
+            }
+            else if (group is NodeCapture held)
+            {
+                w.Open($"if ({shim.GroupProperty} is {held.Type.Element} present)");
+                w.Line($"return present.{shim.Field};");
+            }
+
+            w.Close();
+            w.Line($"return {Missing(shim)};");
+        }
+
+        w.Close();
+        w.Close();
+    }
+
+    private static string Missing(ObsoleteShim shim)
+    {
+        if (shim.FieldType.IsList)
+        {
+            return TypeName(shim.FieldType, false) + ".Empty";
+        }
+
+        if (IsOptional(shim))
+        {
+            return "void";
+        }
+
+        return "default";
+    }
+
+    private void Struct(GroupStruct structure)
+    {
+        w.Open($"public struct {structure.Name}");
+        foreach (var member in structure.Fields)
+        {
+            var initializer = Initializer(member.Type);
+            if (initializer == "")
+            {
+                initializer = ";";
+            }
+
+            w.Line($"public {TypeName(member.Type, member.Type.IsOptional)} {member.Name}{initializer}");
+        }
+
+        var required = structure.Fields.Where(member => member.Type.IsNode && member.Type.Count == CaptureCount.One).ToList();
+        Constructor(structure.Name, required.Select(member => member.Name).ToList(), required.Select(member => member.Type).ToList());
+        foreach (var member in structure.Fields)
+        {
+            if (member.Nested is GroupStruct nested)
+            {
+                w.Line("");
+                Struct(nested);
+            }
+        }
+
+        w.Close();
+    }
+
+    private void Trait(TraitIR declared)
+    {
+        var header = $"public abstract I{declared.Name}Node";
+        if (declared.ComposedTraits.Count > 0)
+        {
+            header = header + " : " + TextOps.Join(", ", declared.ComposedTraits.Select(composed => $"I{composed.Name}Node"));
+        }
+
+        w.Open(header);
+        foreach (var member in declared.Fields)
+        {
+            var captured = CaptureType.OfField(member);
+            var isOptional = captured.IsOptional || absentFields.Contains($"{declared.Name}.{member.FieldName}");
+            w.Line($"{TypeName(captured, isOptional)} {Names.PascalCase(member.FieldName)}" + " { get; }");
+        }
+
+        w.Close();
+    }
+
+    private void Children(NodeDeclaration declaration)
+    {
+        if (!declaration.Shapes.Any(shape => shape.Any(capture => HoldsChild(capture))))
+        {
+            return;
+        }
+
+        w.Open($"if (this is {context.ConsumerNamespace}.{declaration.Name} node)");
+        for (var i = 0; i < declaration.Shapes.Count; i = i + 1)
+        {
+            var held = declaration.Shapes[i].Where(capture => HoldsChild(capture)).ToList();
+            if (declaration.Shapes.Count > 1 && held.Count > 0)
+            {
+                w.Open($"if (node.__StormAlternative == {i})");
+            }
+
+            foreach (var capture in held)
+            {
+                Add("node." + capture.Name, capture.Type, IsOptional(declaration, capture), capture.Group, context.ConsumerNamespace, 0);
+            }
+
+            if (declaration.Shapes.Count > 1 && held.Count > 0)
+            {
+                w.Close();
+            }
+        }
+
+        w.Line("return children;");
+        w.Close();
+    }
+
+    private static bool HoldsChild(NodeCapture capture)
+    {
+        return capture.IsChild && (capture.Type.IsNode || (capture.Group is GroupStruct structure && structure.HoldsNodes()));
+    }
+
+    private void Add(string access, CaptureType captured, bool isOptional, GroupStruct? group, string scope, int depth)
+    {
+        var item = $"item{depth}";
+        if (captured.IsList)
+        {
+            if (depth > 0)
+            {
+                w.Open($"if (!{access}.IsDefault)");
+            }
+
+            w.Open($"foreach (var {item} in {access})");
+        }
+        else if (isOptional)
+        {
+            w.Open($"if ({access} is {scope}.{captured.Element} {item})");
+        }
+        else
+        {
+            item = access;
+        }
+
+        if (group is GroupStruct structure)
+        {
+            foreach (var member in structure.Fields)
+            {
+                if (member.Type.IsNode || (member.Nested is GroupStruct nested && nested.HoldsNodes()))
+                {
+                    var memberScope = context.ConsumerNamespace;
+                    if (!member.Type.IsNode)
+                    {
+                        memberScope = $"{scope}.{captured.Element}";
+                    }
+
+                    Add($"{item}.{member.Name}", member.Type, member.Type.IsOptional, member.Nested, memberScope, depth + 1);
+                }
+            }
+        }
+        else
+        {
+            w.Line($"children.Add({item});");
+        }
+
+        if (captured.IsList || isOptional)
+        {
+            w.Close();
+            if (captured.IsList && depth > 0)
+            {
+                w.Close();
+            }
+        }
+    }
+}

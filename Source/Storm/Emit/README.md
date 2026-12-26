@@ -1,13 +1,13 @@
 # Emission engine
 
-This folder is Storm's emission engine in Mist. `StormEmitter.Emit(context)` takes a lowered grammar and returns the four artifacts (`Runtime`, `Ast`, `Lexer`, `Parser`), or an `EmissionError`. The text it writes is C#, byte for byte what the C# `Emit/` writes, so consumers see no difference. `Output/` is the separate contract for Mist-target text and uses none of this yet.
+This folder is Storm's emission engine in Mist. `StormEmitter.Emit(context)` takes a lowered grammar and returns the four artifacts (`Runtime`, `Ast`, `Lexer`, `Parser`), or an `EmissionError`. The text it writes is C#, byte for byte what the C# `Emit/` writes, so consumers see no difference. `Output/` is the separate contract for Mist-target text; its `AstRenderer` reads the same `AstPlan`.
 
 | Concern | Mist | C# reference |
 | --- | --- | --- |
 | Patterns and ranges | `RegexParser`, `CharRange` | `RegexParser`, `CharRange`, `NfaBuilder.ParseCharClassRanges` |
 | Automata | `Nfa`, `NfaBuilder`, `SubsetConstructor`, `DfaMinimizer`, `EquivalenceClassComputer` | the same names |
 | Lexer tables | `LexerPlan` (modes, unified classes, flat tables) | `LexerEmitter` |
-| Node planning | `AnonymousGroups`, `NodePlan`, `NodePlanner`, `ObsoleteShim`, `CaptureType` | `AstEmitter.*` |
+| Node planning | `AstPlan`, `AnonymousGroups`, `NodePlan`, `NodePlanner`, `ObsoleteShim`, `CaptureType` | `AstEmitter.*` |
 | Refusals | `UnemittableShapes` | `UnemittableShapes` |
 | Inline blocks | `InlineProjection`, `InlineLevel` | `ParserEmitter.InlineBlock`, `.InlineProjection` |
 | C# rendering | `AstEmitter`, `LexerEmitter`, `ParserEmitter`, `ElementWriter`, `InlineBlockWriter`, `TokenMatching`, `CSharpText`, `CodeWriter`, the `*Source` texts | `AstEmitter`, `LexerEmitter`, `ParserEmitter`, `CodeWriter` |

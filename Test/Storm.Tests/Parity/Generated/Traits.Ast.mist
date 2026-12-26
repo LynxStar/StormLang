@@ -1,0 +1,74 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Traits.Generated;
+
+public sealed class ItemNode : SyntaxNode
+{
+    public Token IDENT { get; set; }
+}
+
+public sealed class BothNode : SyntaxNode, INamedNode, IListedNode
+{
+    public Token Name { get; set; }
+    public ImmutableArray<ItemNode> Items { get; set; } = ImmutableArray<ItemNode>.Empty;
+    public Token SEMI { get; set; }
+}
+
+public class KindNode : SyntaxNode
+{
+}
+
+public sealed class ShortKindNode : KindNode
+{
+    public Token Name { get; set; }
+    public Token SEMI { get; set; }
+}
+
+public sealed class LongKindNode : KindNode
+{
+    public Token Name { get; set; }
+    public Token COMMA { get; set; }
+}
+
+public class PartialNode : SyntaxNode
+{
+}
+
+public sealed class BarePartialNode : PartialNode
+{
+    public Token Name { get; set; }
+    public Token COMMA { get; set; }
+}
+
+public sealed class FullPartialNode : PartialNode, IWholeNode
+{
+    public Token Name { get; set; }
+    public Token? Mark { get; set; }
+    public ItemNode Tail { get; set; }
+
+    public FullPartialNode(ItemNode tailValue)
+    {
+        Tail = tailValue;
+    }
+}
+
+public abstract INamedNode
+{
+    Token Name { get; }
+}
+
+public abstract IListedNode
+{
+    ImmutableArray<ItemNode> Items { get; }
+}
+
+public abstract IMarkedNode
+{
+    Token? Mark { get; }
+}
+
+public abstract IWholeNode : INamedNode, IMarkedNode
+{
+    ItemNode Tail { get; }
+}

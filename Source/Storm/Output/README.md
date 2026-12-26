@@ -19,11 +19,30 @@ Here `G` is the grammar name from `EmissionContext`. The [shared fixture](../../
 
 Differences from C#:
 
-- `SyntaxNode` is a concrete class. Mist classes have no virtual members, so its one `Children()` tests for each node in `ListPlan.Nodes()` and reads that node's slots in order. A node type outside the plan has no children, and cannot override `Children()`.
+- `SyntaxNode` is a concrete class. Mist classes have no virtual members, so its one `Children()` tests for each node in `ListPlan.Nodes()` and each node of the grammars in `ListPlan.Companions`, and reads that node's slots in order. A node type outside the plan has no children, and cannot override `Children()`.
 - `Children()` returns a list built when it is called. C# reads the slots as the caller iterates.
 - The value types declare a Mist default. A defaulted `Token` has an empty `Lexeme`; C#'s `default(Token)` has a null one.
 
 The parser below fills `Span` but does not attach hidden trivia to nodes. In C# that is the parser's work, and it belongs to the parser port.
+
+## AST and traits
+
+`AstRenderer.Render(grammars, originType)` takes the `EmissionContext` of each grammar that shares the runtime. It returns one `Storm.Runtime.mist`, whose `Children()` dispatches over all their nodes, and one `G.Ast.mist` per grammar. It reads `AstPlan`, the same declarations the C# `AstEmitter` writes, and those come from the `NodePlanner` captures the parser's slots come from.
+
+Compiled, the nodes have the reference's type names, base types, traits, properties, property types, group fields, nested group structs and obsolete shims. `Children()` returns the same nodes in the same order, each once. Unnamed alternatives share one node with the internal `__StormAlternative` discriminator. Traits are Mist `abstract` declarations, which compile to interfaces.
+
+Differences from C#:
+
+- Mist has no null, and it default-constructs a node property nothing assigns. So a node every parse sets is a constructor argument, in property order and named `firstValue` for `First`. A node some parse can leave out is optional: one inside `?` or `*`, or one that only some unnamed alternatives hold. C# declares both as non-nullable properties that start null. The reflected property types are the same.
+- Group structs follow the same rule, and their lists start empty rather than as default arrays.
+- A required trait field becomes optional when a bound node can leave it out, as in `rule R : HasBody = A (B body:Body)?;`. Every other bound node keeps its non-optional property and fills the trait's slot explicitly. The Mist compiler adds a public read-only `__` property for each such slot.
+- The common base of named alternatives is a concrete class.
+- An obsolete shim over an absent group reads as absent, or as an empty list. C# returns a default array for a list, and a present default token for an optional token in an optional group.
+
+Two kinds of name are refused with a message in `Diagnostics`, and then no file is returned:
+
+- a capture named like a `SyntaxNode` member (`Span`, `Parent`, `Origin`, `LeadingHiddenTokens`, `TrailingHiddenTokens`, `Children`, `SetParentLinks`), which Mist cannot redeclare
+- a name that is not an ASCII Mist identifier, such as the `__SYNTH_é` of an unlabelled `"é"`
 
 ## Minimal plan
 
@@ -40,7 +59,9 @@ Run from the repository root with the default Mist output directory.
 ```sh
 mist build Source/Storm
 mist test Test/Storm.Tests
-dotnet test Storm.slnx --filter FullyQualifiedName~PairedOutputTests
+dotnet test Storm.slnx --filter "FullyQualifiedName~PairedOutputTests|FullyQualifiedName~PairedAstTests"
 ```
+
+`Test/Fixtures/Ast/G.txt` records the compiled nodes of each [emission fixture grammar](../../../Test/Fixtures/Emit/README.md) with shims on: every type, member and trait, what a new node holds, what each shim and trait reads from a filled node, and its children for each alternative. `PairedAstTests` checks the lines against the compiled C# output and `AstParityTests` against `Test/Storm.Tests/Parity/Generated/G.Ast.mist`. The `Unicode` grammar has no file because Mist cannot spell its names. After an intended change to the reference, rewrite them with `STORM_UPDATE_EMIT_FIXTURES=1` and review the diff.
 
 The C# tests lower the fixtures and compile the four reference sources in process. Mist tests compare the rendered text with every source in `Test/Storm.Tests/Parity/Generated`, which the test project compiles directly. Both sides check alternating input and observation lines in `Test/Fixtures/Parity/observations.txt`. Each trace contains token names and ordinals, text, offsets, lengths, channels, diagnostic locations and messages, parser positions and the tree in child order. Each side checks slot identity against traversal. `runtime.txt` pairs an input, with `\r`, `\n` and `\t` escaped, with every token's span and line positions, the default view, diagnostic locations, the bag after a series of truncations, and the linked tree. `runtime-api.txt` lists the public members of every runtime type, read by reflection from both compiled runtimes; the listing omits `static` members, parameterless constructors and whether a class is abstract. `decisions.txt` pairs a rule fragment with its exact lowering diagnostic or `ok`. The Mist shape tests construct the corresponding lowered shapes directly. Changes to any shared file must pass both suites.

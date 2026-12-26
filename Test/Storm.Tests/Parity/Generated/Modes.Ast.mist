@@ -1,0 +1,51 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Modes.Generated;
+
+public class PartNode : SyntaxNode
+{
+}
+
+public sealed class TextPartNode : PartNode
+{
+    public Token Text { get; set; }
+}
+
+public sealed class EscapePartNode : PartNode
+{
+    public Token INTERP_ESCAPE { get; set; }
+}
+
+public sealed class HolePartNode : PartNode
+{
+    public Token INTERP_OPEN { get; set; }
+    public ExprNode Hole { get; set; }
+    public Token RBRACE { get; set; }
+
+    public HolePartNode(ExprNode holeValue)
+    {
+        Hole = holeValue;
+    }
+}
+
+public class ExprNode : SyntaxNode
+{
+}
+
+public sealed class NameExprNode : ExprNode
+{
+    public Token Name { get; set; }
+}
+
+public sealed class NumberExprNode : ExprNode
+{
+    public Token Value { get; set; }
+}
+
+public sealed class InterpolatedExprNode : ExprNode
+{
+    public Token INTERP_START { get; set; }
+    public ImmutableArray<PartNode> Parts { get; set; } = ImmutableArray<PartNode>.Empty;
+    public Token INTERP_END { get; set; }
+}

@@ -2,8 +2,14 @@ namespace Storm.Output;
 
 public class MistWriter
 {
-    private string text = "";
+    private readonly System.Text.StringBuilder text;
     private int depth;
+
+    public MistWriter()
+    {
+        text = new System.Text.StringBuilder();
+        depth = 0;
+    }
 
     public void Line(string value)
     {
@@ -12,11 +18,11 @@ public class MistWriter
             var level = 0;
             while (level < depth)
             {
-                text += "    ";
+                text.Append("    ");
                 level += 1;
             }
         }
-        text += value + "\n";
+        text.Append(value).Append("\n");
     }
 
     public void Open(string header)
@@ -34,6 +40,6 @@ public class MistWriter
 
     public string Finish()
     {
-        return text;
+        return text.ToString() ?? "";
     }
 }

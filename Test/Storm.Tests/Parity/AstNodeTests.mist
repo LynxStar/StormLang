@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using System.Linq;
+using Nodes.Generated;
+using Storm.Runtime;
+using Xunit;
+
+[Trait("Tier", "1")]
+public class AstNodeTests
+{
+    private static Token Word(string text)
+    {
+        var position = new LinePosition(1, 1);
+        return new Token(0, new SourceSpan(0, text.Length), position, position, TokenChannel.Default, text);
+    }
+
+    private static ChainNode Chain(int length)
+    {
+        var chain = new ChainNode { Name = Word("end") };
+        for (var i = 1; i < length; i = i + 1)
+        {
+            chain = new ChainNode { Name = Word($"n{i}"), Next = chain, Chain = chain };
+        }
+
+        return chain;
+    }
+
+    private static void Collect(SyntaxNode node, List<SyntaxNode> visited)
+    {
+        visited.Add(node);
+        foreach (var child in node.Children())
+        {
+            Collect(child, visited);
+        }
+    }
+
+    [Fact]
+    public void ANodeOfARuleThatNamesItselfStartsWithoutChildren()
+    {
+        var chain = new ChainNode();
+
+        Assert.True(chain.Next is void);
+        Assert.False(chain.Children().Any());
+    }
+
+    [Fact]
+    public void AnOriginStampedThroughTheChildrenReachesEveryNodeOnceDespiteAliases()
+    {
+        for (var length = 1; length <= 16; length = length + 1)
+        {
+            var root = Chain(length);
+            var origin = new SourceText("p", "");
+            var visited = new List<SyntaxNode>();
+            root.SetParentLinks();
+            Collect(root, visited);
+
+            Assert.Equal(length, visited.Count);
+            Assert.True(root.Parent is void);
+            for (var i = 0; i < length; i = i + 1)
+            {
+                Assert.True(visited[i].Origin is void);
+                visited[i].Origin = origin;
+                if (i > 0)
+                {
+                    Assert.Same(visited[i - 1], visited[i].Parent);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void ATraitReadsWhatItsNodeHoldsOrThatItIsAbsent()
+    {
+        var leaf = new LeafNode { IDENT = Word("a") };
+        IBodiedNode always = new AlwaysNode(leaf);
+        var perhaps = new PerhapsNode();
+        IBodiedNode absent = perhaps;
+
+        Assert.Same(leaf, always.Body);
+        Assert.True(absent.Body is void);
+        perhaps.Body = leaf;
+        Assert.Same(leaf, absent.Body);
+    }
+}

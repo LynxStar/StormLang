@@ -1,0 +1,73 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Predicates.Generated;
+
+public sealed class ArgsNode : SyntaxNode
+{
+    public Token LT { get; set; }
+    public Token IDENT { get; set; }
+    public Token GT { get; set; }
+}
+
+public class ItemNode : SyntaxNode
+{
+}
+
+public sealed class StatedItemNode : ItemNode
+{
+    public Token Name { get; set; }
+    public ArgsNode Args { get; set; }
+
+    public StatedItemNode(ArgsNode argsValue)
+    {
+        Args = argsValue;
+    }
+}
+
+public sealed class PlainItemNode : ItemNode
+{
+    public Token Name { get; set; }
+}
+
+public sealed class CalledItemNode : ItemNode
+{
+    public Token Name { get; set; }
+}
+
+public sealed class AheadNode : SyntaxNode
+{
+    public Token Name { get; set; }
+    public ArgsNode Rest { get; set; }
+
+    public AheadNode(ArgsNode restValue)
+    {
+        Rest = restValue;
+    }
+}
+
+public sealed class WithoutNode : SyntaxNode
+{
+    public Token Name { get; set; }
+}
+
+public sealed class PairNode : SyntaxNode
+{
+    public Token Name { get; set; }
+    public Token Op { get; set; }
+}
+
+public sealed class WordNode : SyntaxNode
+{
+    public Token IDENT { get; set; }
+}
+
+public sealed class StartNode : SyntaxNode
+{
+    public ItemNode Item { get; set; }
+
+    public StartNode(ItemNode itemValue)
+    {
+        Item = itemValue;
+    }
+}

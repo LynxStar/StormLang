@@ -35,12 +35,7 @@ public class MistRenderer
         }
         foreach (Artifact artifact in plan.Manifest())
         {
-            var w = new MistWriter();
-            w.Line("using System.Collections.Immutable;");
-            if (artifact.Role != "Runtime") { w.Line("using Storm.Runtime;"); }
-            w.Line("");
-            w.Line("namespace " + artifact.Scope + ";");
-            w.Line("");
+            var w = Begin(artifact);
             if (artifact.Role == "Runtime") { RuntimeRenderer.Write(w, plan); }
             if (artifact.Role == "Ast") { Ast(w, plan); }
             if (artifact.Role == "Lexer") { Lexer(w, plan); }
@@ -48,6 +43,17 @@ public class MistRenderer
             result.Files.Add(artifact.Stem + ".mist", w.Finish());
         }
         return result;
+    }
+
+    public static MistWriter Begin(Artifact artifact)
+    {
+        var w = new MistWriter();
+        w.Line("using System.Collections.Immutable;");
+        if (artifact.Role != "Runtime") { w.Line("using Storm.Runtime;"); }
+        w.Line("");
+        w.Line("namespace " + artifact.Scope + ";");
+        w.Line("");
+        return w;
     }
 
     private static void Ast(MistWriter w, ListPlan p)

@@ -348,6 +348,11 @@ public sealed class GeneratedParserFidelityTests
             "namespace Storm.Testing { public abstract record NodeOrigin { } }",
         ];
 
+        return CompileSources(sources, assemblyName);
+    }
+
+    internal static Assembly CompileSources(string[] sources, string assemblyName)
+    {
         var references = new[] { "System.Runtime", "System.Collections", "System.Collections.Immutable", "System.Linq", "System.Text.RegularExpressions" }
             .Select(name => (MetadataReference)MetadataReference.CreateFromFile(Assembly.Load(name).Location))
             .Append(MetadataReference.CreateFromFile(typeof(object).Assembly.Location))

@@ -1,0 +1,4840 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Mist.Generated;
+
+public class LambdaExpressionNode : SyntaxNode
+{
+}
+
+public sealed class BlockLambdaLambdaExpressionNode : LambdaExpressionNode
+{
+    public ImmutableArray<LambdaModifierNode> Modifiers { get; set; } = ImmutableArray<LambdaModifierNode>.Empty;
+    public LambdaParameterListNode Params { get; set; }
+    public Token SUCH_THAT { get; set; }
+    public BlockNode Body { get; set; }
+
+    public BlockLambdaLambdaExpressionNode(LambdaParameterListNode paramsValue, BlockNode bodyValue)
+    {
+        Params = paramsValue;
+        Body = bodyValue;
+    }
+}
+
+public sealed class ExpressionLambdaLambdaExpressionNode : LambdaExpressionNode
+{
+    public ImmutableArray<LambdaModifierNode> Modifiers { get; set; } = ImmutableArray<LambdaModifierNode>.Empty;
+    public LambdaParameterListNode Params { get; set; }
+    public Token SUCH_THAT { get; set; }
+    public ExpressionNode Body { get; set; }
+
+    public ExpressionLambdaLambdaExpressionNode(LambdaParameterListNode paramsValue, ExpressionNode bodyValue)
+    {
+        Params = paramsValue;
+        Body = bodyValue;
+    }
+}
+
+public class LambdaModifierNode : SyntaxNode
+{
+}
+
+public sealed class StaticLambdaModifierLambdaModifierNode : LambdaModifierNode
+{
+    public Token STATIC { get; set; }
+}
+
+public sealed class AsyncLambdaModifierLambdaModifierNode : LambdaModifierNode
+{
+    public Token ASYNC { get; set; }
+}
+
+public sealed class PureLambdaModifierLambdaModifierNode : LambdaModifierNode
+{
+    public Token PURE { get; set; }
+}
+
+public sealed class LocalLambdaModifierLambdaModifierNode : LambdaModifierNode
+{
+    public Token LOCAL { get; set; }
+}
+
+public class LambdaParameterListNode : SyntaxNode
+{
+}
+
+public sealed class ParenthesizedLambdaParamsLambdaParameterListNode : LambdaParameterListNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public LambdaParamListNode? Params { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class SingleImplicitParamLambdaParameterListNode : LambdaParameterListNode
+{
+    public Token Name { get; set; }
+}
+
+public sealed class LambdaParamListNode : SyntaxNode
+{
+    public LambdaParamNode LambdaParam { get; set; }
+    public ImmutableArray<LambdaParamNode> LambdaParams { get; set; } = ImmutableArray<LambdaParamNode>.Empty;
+
+    public LambdaParamListNode(LambdaParamNode lambdaParamValue)
+    {
+        LambdaParam = lambdaParamValue;
+    }
+}
+
+public class LambdaParamNode : SyntaxNode
+{
+}
+
+public sealed class TypedLambdaParamLambdaParamNode : LambdaParamNode
+{
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+
+    public TypedLambdaParamLambdaParamNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class UntypedLambdaParamLambdaParamNode : LambdaParamNode
+{
+    public Token Name { get; set; }
+}
+
+public sealed class InterpolatedStringNode : SyntaxNode
+{
+    public Token INTERPOLATED_STRING_START { get; set; }
+    public ImmutableArray<InterpolatedPartNode> Parts { get; set; } = ImmutableArray<InterpolatedPartNode>.Empty;
+    public Token INTERPOLATED_STRING_END { get; set; }
+}
+
+public class InterpolatedPartNode : SyntaxNode
+{
+}
+
+public sealed class TextPartInterpolatedPartNode : InterpolatedPartNode
+{
+    public Token Text { get; set; }
+}
+
+public sealed class ExpressionPartInterpolatedPartNode : InterpolatedPartNode
+{
+    public Token INTERPOLATION_OPEN { get; set; }
+    public ExpressionNode Expression { get; set; }
+    public Token RIGHT_BRACE { get; set; }
+
+    public ExpressionPartInterpolatedPartNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public sealed class AnonymousPropertyListNode : SyntaxNode
+{
+    public AnonymousPropertyNode AnonymousProperty { get; set; }
+    public ImmutableArray<AnonymousPropertyNode> AnonymousPropertys { get; set; } = ImmutableArray<AnonymousPropertyNode>.Empty;
+    public Token? COMMA { get; set; }
+
+    public AnonymousPropertyListNode(AnonymousPropertyNode anonymousPropertyValue)
+    {
+        AnonymousProperty = anonymousPropertyValue;
+    }
+}
+
+public class AnonymousPropertyNode : SyntaxNode
+{
+}
+
+public sealed class ExplicitAnonymousPropertyAnonymousPropertyNode : AnonymousPropertyNode
+{
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Value { get; set; }
+
+    public ExplicitAnonymousPropertyAnonymousPropertyNode(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public sealed class ProjectedAnonymousPropertyAnonymousPropertyNode : AnonymousPropertyNode
+{
+    public PostfixNode Projection { get; set; }
+
+    public ProjectedAnonymousPropertyAnonymousPropertyNode(PostfixNode projectionValue)
+    {
+        Projection = projectionValue;
+    }
+}
+
+public sealed class PropertyInitializerBlockNode : SyntaxNode
+{
+    public Token LEFT_BRACE { get; set; }
+    public PropertyAssignmentListNode? Assignments { get; set; }
+    public Token RIGHT_BRACE { get; set; }
+}
+
+public sealed class PropertyAssignmentListNode : SyntaxNode
+{
+    public PropertyAssignmentNode PropertyAssignment { get; set; }
+    public ImmutableArray<PropertyAssignmentNode> PropertyAssignments { get; set; } = ImmutableArray<PropertyAssignmentNode>.Empty;
+    public Token? COMMA { get; set; }
+
+    public PropertyAssignmentListNode(PropertyAssignmentNode propertyAssignmentValue)
+    {
+        PropertyAssignment = propertyAssignmentValue;
+    }
+}
+
+public class PropertyAssignmentNode : SyntaxNode
+{
+}
+
+public sealed class NamedPropertyAssignmentPropertyAssignmentNode : PropertyAssignmentNode
+{
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Value { get; set; }
+
+    public NamedPropertyAssignmentPropertyAssignmentNode(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public sealed class CollectionElementAssignmentPropertyAssignmentNode : PropertyAssignmentNode
+{
+    public ExpressionNode Value { get; set; }
+
+    public CollectionElementAssignmentPropertyAssignmentNode(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public sealed class PatternNode : SyntaxNode
+{
+    public OrPatternNode OrPattern { get; set; }
+
+    public PatternNode(OrPatternNode orPatternValue)
+    {
+        OrPattern = orPatternValue;
+    }
+}
+
+public sealed class OrPatternNode : SyntaxNode
+{
+    public AndPatternNode Left { get; set; }
+    public ImmutableArray<AndPatternNode> AndPatterns { get; set; } = ImmutableArray<AndPatternNode>.Empty;
+
+    public OrPatternNode(AndPatternNode leftValue)
+    {
+        Left = leftValue;
+    }
+}
+
+public sealed class AndPatternNode : SyntaxNode
+{
+    public UnaryPatternNode Left { get; set; }
+    public ImmutableArray<UnaryPatternNode> UnaryPatterns { get; set; } = ImmutableArray<UnaryPatternNode>.Empty;
+
+    public AndPatternNode(UnaryPatternNode leftValue)
+    {
+        Left = leftValue;
+    }
+}
+
+public class UnaryPatternNode : SyntaxNode
+{
+}
+
+public sealed class NotPatternUnaryPatternNode : UnaryPatternNode
+{
+    public Token NOT { get; set; }
+    public PrimaryPatternNode Operand { get; set; }
+
+    public NotPatternUnaryPatternNode(PrimaryPatternNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public sealed class DirectPatternUnaryPatternNode : UnaryPatternNode
+{
+    public PrimaryPatternNode Primary { get; set; }
+
+    public DirectPatternUnaryPatternNode(PrimaryPatternNode primaryValue)
+    {
+        Primary = primaryValue;
+    }
+}
+
+public class PrimaryPatternNode : SyntaxNode
+{
+}
+
+public sealed class TypePatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+
+    public TypePatternPrimaryPatternNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class MovingTypePatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token OWNED { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token? Name { get; set; }
+
+    public MovingTypePatternPrimaryPatternNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class TuplePositionalPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public PatternNode First { get; set; }
+    public Token COMMA { get; set; }
+    public PatternNode Rest { get; set; }
+    public ImmutableArray<PatternNode> Patterns { get; set; } = ImmutableArray<PatternNode>.Empty;
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public TuplePositionalPatternPrimaryPatternNode(PatternNode firstValue, PatternNode restValue)
+    {
+        First = firstValue;
+        Rest = restValue;
+    }
+}
+
+public sealed class ParenthesizedPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public PatternNode Inner { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public ParenthesizedPatternPrimaryPatternNode(PatternNode innerValue)
+    {
+        Inner = innerValue;
+    }
+}
+
+public sealed class PropertyPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public QualifiedIdentifierNode? TypeName { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public PropertySubpatternListNode? Subpatterns { get; set; }
+    public Token RIGHT_BRACE { get; set; }
+    public Token? Name { get; set; }
+}
+
+public sealed class BareTypePatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public TypeReferenceNode Type { get; set; }
+
+    public BareTypePatternPrimaryPatternNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class VarPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token VAR { get; set; }
+    public Token Name { get; set; }
+}
+
+public sealed class DiscardPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token DISCARD { get; set; }
+}
+
+public sealed class EqualRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token EQUAL_EQUAL { get; set; }
+    public BitwiseXorNode Constant { get; set; }
+
+    public EqualRelationalPatternPrimaryPatternNode(BitwiseXorNode constantValue)
+    {
+        Constant = constantValue;
+    }
+}
+
+public sealed class LessThanRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token LESS_THAN { get; set; }
+    public BitwiseXorNode Constant { get; set; }
+
+    public LessThanRelationalPatternPrimaryPatternNode(BitwiseXorNode constantValue)
+    {
+        Constant = constantValue;
+    }
+}
+
+public sealed class GreaterThanRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token GREATER_THAN { get; set; }
+    public BitwiseXorNode Constant { get; set; }
+
+    public GreaterThanRelationalPatternPrimaryPatternNode(BitwiseXorNode constantValue)
+    {
+        Constant = constantValue;
+    }
+}
+
+public sealed class LessThanOrEqualRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token LESS_THAN_OR_EQUAL { get; set; }
+    public BitwiseXorNode Constant { get; set; }
+
+    public LessThanOrEqualRelationalPatternPrimaryPatternNode(BitwiseXorNode constantValue)
+    {
+        Constant = constantValue;
+    }
+}
+
+public sealed class GreaterThanOrEqualRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token GREATER_THAN_OR_EQUAL { get; set; }
+    public BitwiseXorNode Constant { get; set; }
+
+    public GreaterThanOrEqualRelationalPatternPrimaryPatternNode(BitwiseXorNode constantValue)
+    {
+        Constant = constantValue;
+    }
+}
+
+public sealed class ListPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public ListPatternElementListNode? Elements { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+}
+
+public sealed class ConstantPatternPrimaryPatternNode : PrimaryPatternNode
+{
+    public ConstantLiteralNode Literal { get; set; }
+
+    public ConstantPatternPrimaryPatternNode(ConstantLiteralNode literalValue)
+    {
+        Literal = literalValue;
+    }
+}
+
+public class ConstantLiteralNode : SyntaxNode
+{
+}
+
+public sealed class IntegerConstantConstantLiteralNode : ConstantLiteralNode
+{
+    public Token Value { get; set; }
+}
+
+public sealed class FloatConstantConstantLiteralNode : ConstantLiteralNode
+{
+    public Token Value { get; set; }
+}
+
+public sealed class StringConstantConstantLiteralNode : ConstantLiteralNode
+{
+    public Token Value { get; set; }
+}
+
+public sealed class CharConstantConstantLiteralNode : ConstantLiteralNode
+{
+    public Token Value { get; set; }
+}
+
+public sealed class RegexConstantConstantLiteralNode : ConstantLiteralNode
+{
+    public Token Value { get; set; }
+}
+
+public sealed class TrueConstantConstantLiteralNode : ConstantLiteralNode
+{
+    public Token TRUE { get; set; }
+}
+
+public sealed class FalseConstantConstantLiteralNode : ConstantLiteralNode
+{
+    public Token FALSE { get; set; }
+}
+
+public sealed class PropertySubpatternListNode : SyntaxNode
+{
+    public PropertySubpatternNode PropertySubpattern { get; set; }
+    public ImmutableArray<PropertySubpatternNode> PropertySubpatterns { get; set; } = ImmutableArray<PropertySubpatternNode>.Empty;
+
+    public PropertySubpatternListNode(PropertySubpatternNode propertySubpatternValue)
+    {
+        PropertySubpattern = propertySubpatternValue;
+    }
+}
+
+public sealed class PropertySubpatternNode : SyntaxNode
+{
+    public Token Name { get; set; }
+    public Token COLON { get; set; }
+    public PatternNode Pattern { get; set; }
+
+    public PropertySubpatternNode(PatternNode patternValue)
+    {
+        Pattern = patternValue;
+    }
+}
+
+public sealed class ListPatternElementListNode : SyntaxNode
+{
+    public ListPatternElementNode ListPatternElement { get; set; }
+    public ImmutableArray<ListPatternElementNode> ListPatternElements { get; set; } = ImmutableArray<ListPatternElementNode>.Empty;
+
+    public ListPatternElementListNode(ListPatternElementNode listPatternElementValue)
+    {
+        ListPatternElement = listPatternElementValue;
+    }
+}
+
+public class ListPatternElementNode : SyntaxNode
+{
+}
+
+public sealed class PatternElementListPatternElementNode : ListPatternElementNode
+{
+    public PatternNode Pattern { get; set; }
+
+    public PatternElementListPatternElementNode(PatternNode patternValue)
+    {
+        Pattern = patternValue;
+    }
+}
+
+public sealed class SliceElementListPatternElementNode : ListPatternElementNode
+{
+    public Token DOTDOT { get; set; }
+    public PatternNode? Subpattern { get; set; }
+}
+
+public sealed class CompilationUnitNode : SyntaxNode
+{
+    public ImmutableArray<UsingDeclarationNode> Usings { get; set; } = ImmutableArray<UsingDeclarationNode>.Empty;
+    public ImmutableArray<TopLevelItemNode> Items { get; set; } = ImmutableArray<TopLevelItemNode>.Empty;
+}
+
+public class TopLevelItemNode : SyntaxNode
+{
+}
+
+public sealed class NamespaceItemTopLevelItemNode : TopLevelItemNode
+{
+    public NamespaceDeclarationNode NamespaceDeclaration { get; set; }
+
+    public NamespaceItemTopLevelItemNode(NamespaceDeclarationNode namespaceDeclarationValue)
+    {
+        NamespaceDeclaration = namespaceDeclarationValue;
+    }
+}
+
+public sealed class TypeItemTopLevelItemNode : TopLevelItemNode
+{
+    public TypeDeclarationNode TypeDeclaration { get; set; }
+
+    public TypeItemTopLevelItemNode(TypeDeclarationNode typeDeclarationValue)
+    {
+        TypeDeclaration = typeDeclarationValue;
+    }
+}
+
+public sealed class ExtensionItemTopLevelItemNode : TopLevelItemNode
+{
+    public ExtensionBlockDeclarationNode ExtensionDeclaration { get; set; }
+
+    public ExtensionItemTopLevelItemNode(ExtensionBlockDeclarationNode extensionDeclarationValue)
+    {
+        ExtensionDeclaration = extensionDeclarationValue;
+    }
+}
+
+public sealed class WithItemTopLevelItemNode : TopLevelItemNode
+{
+    public WithDeclarationNode WithDeclaration { get; set; }
+
+    public WithItemTopLevelItemNode(WithDeclarationNode withDeclarationValue)
+    {
+        WithDeclaration = withDeclarationValue;
+    }
+}
+
+public sealed class UsingItemTopLevelItemNode : TopLevelItemNode
+{
+    public UsingDeclarationNode UsingDeclaration { get; set; }
+
+    public UsingItemTopLevelItemNode(UsingDeclarationNode usingDeclarationValue)
+    {
+        UsingDeclaration = usingDeclarationValue;
+    }
+}
+
+public sealed class StatementItemTopLevelItemNode : TopLevelItemNode
+{
+    public StatementNode Statement { get; set; }
+
+    public StatementItemTopLevelItemNode(StatementNode statementValue)
+    {
+        Statement = statementValue;
+    }
+}
+
+public sealed class UsingDeclarationNode : SyntaxNode
+{
+    public Token USING { get; set; }
+    public QualifiedIdentifierNode Name { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public UsingDeclarationNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public sealed class QualifiedIdentifierNode : SyntaxNode
+{
+    public Token IDENTIFIER { get; set; }
+    public ImmutableArray<Token> IDENTIFIERs { get; set; } = ImmutableArray<Token>.Empty;
+}
+
+public sealed class FileScopedNamespaceHeaderNode : SyntaxNode
+{
+    public Token NAMESPACE { get; set; }
+    public QualifiedIdentifierNode Name { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public FileScopedNamespaceHeaderNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public class NamespaceBodyItemNode : SyntaxNode
+{
+}
+
+public sealed class NamespaceTypeItemNamespaceBodyItemNode : NamespaceBodyItemNode
+{
+    public TypeDeclarationNode TypeDeclaration { get; set; }
+
+    public NamespaceTypeItemNamespaceBodyItemNode(TypeDeclarationNode typeDeclarationValue)
+    {
+        TypeDeclaration = typeDeclarationValue;
+    }
+}
+
+public sealed class NamespaceExtensionItemNamespaceBodyItemNode : NamespaceBodyItemNode
+{
+    public ExtensionBlockDeclarationNode ExtensionDeclaration { get; set; }
+
+    public NamespaceExtensionItemNamespaceBodyItemNode(ExtensionBlockDeclarationNode extensionDeclarationValue)
+    {
+        ExtensionDeclaration = extensionDeclarationValue;
+    }
+}
+
+public sealed class MisplacedFileScopeNamespaceBodyItemNode : NamespaceBodyItemNode
+{
+    public FileScopedNamespaceHeaderNode Header { get; set; }
+
+    public MisplacedFileScopeNamespaceBodyItemNode(FileScopedNamespaceHeaderNode headerValue)
+    {
+        Header = headerValue;
+    }
+}
+
+public sealed class NamespaceNamespaceItemNamespaceBodyItemNode : NamespaceBodyItemNode
+{
+    public NamespaceDeclarationNode NamespaceDeclaration { get; set; }
+
+    public NamespaceNamespaceItemNamespaceBodyItemNode(NamespaceDeclarationNode namespaceDeclarationValue)
+    {
+        NamespaceDeclaration = namespaceDeclarationValue;
+    }
+}
+
+public class NamespaceDeclarationNode : SyntaxNode
+{
+}
+
+public sealed class FileScopedNamespaceNamespaceDeclarationNode : NamespaceDeclarationNode
+{
+    public Token NAMESPACE { get; set; }
+    public QualifiedIdentifierNode Name { get; set; }
+    public Token SEMICOLON { get; set; }
+    public ImmutableArray<NamespaceBodyItemNode> Body { get; set; } = ImmutableArray<NamespaceBodyItemNode>.Empty;
+
+    public FileScopedNamespaceNamespaceDeclarationNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public sealed class BlockNamespaceNamespaceDeclarationNode : NamespaceDeclarationNode
+{
+    public Token NAMESPACE { get; set; }
+    public QualifiedIdentifierNode Name { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<NamespaceBodyItemNode> Body { get; set; } = ImmutableArray<NamespaceBodyItemNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+
+    public BlockNamespaceNamespaceDeclarationNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public class TypeDeclarationNode : SyntaxNode
+{
+}
+
+public sealed class BodyTypeTypeDeclarationNode : TypeDeclarationNode
+{
+    public TypeBodyDeclarationNode TypeBody { get; set; }
+
+    public BodyTypeTypeDeclarationNode(TypeBodyDeclarationNode typeBodyValue)
+    {
+        TypeBody = typeBodyValue;
+    }
+}
+
+public sealed class EnumTypeTypeDeclarationNode : TypeDeclarationNode
+{
+    public EnumDeclarationNode EnumDeclaration { get; set; }
+
+    public EnumTypeTypeDeclarationNode(EnumDeclarationNode enumDeclarationValue)
+    {
+        EnumDeclaration = enumDeclarationValue;
+    }
+}
+
+public sealed class NewtypeTypeTypeDeclarationNode : TypeDeclarationNode
+{
+    public NewtypeDeclarationNode NewtypeDeclaration { get; set; }
+
+    public NewtypeTypeTypeDeclarationNode(NewtypeDeclarationNode newtypeDeclarationValue)
+    {
+        NewtypeDeclaration = newtypeDeclarationValue;
+    }
+}
+
+public sealed class TypeAliasTypeTypeDeclarationNode : TypeDeclarationNode
+{
+    public TypeAliasDeclarationNode TypeAliasDeclaration { get; set; }
+
+    public TypeAliasTypeTypeDeclarationNode(TypeAliasDeclarationNode typeAliasDeclarationValue)
+    {
+        TypeAliasDeclaration = typeAliasDeclarationValue;
+    }
+}
+
+public sealed class TypeAliasDeclarationNode : SyntaxNode, IHasModifiersNode
+{
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public Token TYPE { get; set; }
+    public Token Name { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public Token EQUAL { get; set; }
+    public RefinableTypeExpressionNode Type { get; set; }
+    public ImmutableArray<WhereClauseNode> Constraints { get; set; } = ImmutableArray<WhereClauseNode>.Empty;
+    public Token SEMICOLON { get; set; }
+
+    public TypeAliasDeclarationNode(RefinableTypeExpressionNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class RefinableTypeExpressionNode : SyntaxNode
+{
+    public RefinableSingleTypeExprNode First { get; set; }
+    public ImmutableArray<RefinableSingleTypeExprNode> RefinableSingleTypeExprs { get; set; } = ImmutableArray<RefinableSingleTypeExprNode>.Empty;
+
+    public RefinableTypeExpressionNode(RefinableSingleTypeExprNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class RefinableSingleTypeExprNode : SyntaxNode
+{
+    public SingleTypeRefNode Type { get; set; }
+    public RefinementPredicateNode? Refinement { get; set; }
+
+    public RefinableSingleTypeExprNode(SingleTypeRefNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public class RefinementPredicateNode : SyntaxNode
+{
+}
+
+public sealed class CompoundRefinementPredicateRefinementPredicateNode : RefinementPredicateNode
+{
+    public Token AND { get; set; }
+    public UnaryPatternNode First { get; set; }
+    public ImmutableArray<UnaryPatternNode> UnaryPatterns { get; set; } = ImmutableArray<UnaryPatternNode>.Empty;
+
+    public CompoundRefinementPredicateRefinementPredicateNode(UnaryPatternNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class SimpleRefinementPredicateRefinementPredicateNode : RefinementPredicateNode
+{
+    public AndPatternNode Predicate { get; set; }
+
+    public SimpleRefinementPredicateRefinementPredicateNode(AndPatternNode predicateValue)
+    {
+        Predicate = predicateValue;
+    }
+}
+
+public sealed class NewtypeDeclarationNode : SyntaxNode, IHasModifiersNode
+{
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public Token TYPE { get; set; }
+    public Token Name { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public Token EQUAL { get; set; }
+    public Token NEW { get; set; }
+    public TypeReferenceNode SourceType { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public NewtypeDeclarationNode(TypeReferenceNode sourceTypeValue)
+    {
+        SourceType = sourceTypeValue;
+    }
+}
+
+public sealed class TypeKeywordHeadNode : SyntaxNode
+{
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public Token TYPE { get; set; }
+    public Token Name { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public Token EQUAL { get; set; }
+}
+
+public sealed class TypeParameterListNode : SyntaxNode
+{
+    public Token LESS_THAN { get; set; }
+    public TypeParameterNode TypeParameter { get; set; }
+    public ImmutableArray<TypeParameterNode> TypeParameters { get; set; } = ImmutableArray<TypeParameterNode>.Empty;
+    public Token GREATER_THAN { get; set; }
+
+    public TypeParameterListNode(TypeParameterNode typeParameterValue)
+    {
+        TypeParameter = typeParameterValue;
+    }
+}
+
+public class TypeParameterNode : SyntaxNode
+{
+}
+
+public sealed class ParamsPackTypeParameterTypeParameterNode : TypeParameterNode
+{
+    public Token PARAMS { get; set; }
+    public Token Name { get; set; }
+}
+
+public sealed class ExplicitPackTypeParameterTypeParameterNode : TypeParameterNode
+{
+    public Token DomainName { get; set; }
+    public ArrayRankSuffixNode ArrayRank { get; set; }
+    public Token COLON { get; set; }
+    public Token Name { get; set; }
+
+    public ExplicitPackTypeParameterTypeParameterNode(ArrayRankSuffixNode arrayRankValue)
+    {
+        ArrayRank = arrayRankValue;
+    }
+}
+
+public sealed class DependentTypeParameterTypeParameterNode : TypeParameterNode
+{
+    public Token Name { get; set; }
+    public Token COLON { get; set; }
+    public PrimitiveTypeNode ValueType { get; set; }
+
+    public DependentTypeParameterTypeParameterNode(PrimitiveTypeNode valueTypeValue)
+    {
+        ValueType = valueTypeValue;
+    }
+}
+
+public sealed class NamedConstraintDependentTypeParameterTypeParameterNode : TypeParameterNode
+{
+    public Token Name { get; set; }
+    public Token COLON { get; set; }
+    public QualifiedIdentifierNode ConstraintName { get; set; }
+
+    public NamedConstraintDependentTypeParameterTypeParameterNode(QualifiedIdentifierNode constraintNameValue)
+    {
+        ConstraintName = constraintNameValue;
+    }
+}
+
+public sealed class RegularTypeParameterTypeParameterNode : TypeParameterNode
+{
+    public Token? Projection { get; set; }
+    public Token Name { get; set; }
+}
+
+public sealed class TypeArgumentListNode : SyntaxNode
+{
+    public Token LESS_THAN { get; set; }
+    public TypeArgumentNode TypeArgument { get; set; }
+    public ImmutableArray<TypeArgumentNode> TypeArguments { get; set; } = ImmutableArray<TypeArgumentNode>.Empty;
+    public Token GREATER_THAN { get; set; }
+
+    public TypeArgumentListNode(TypeArgumentNode typeArgumentValue)
+    {
+        TypeArgument = typeArgumentValue;
+    }
+}
+
+public class TypeArgumentNode : SyntaxNode
+{
+}
+
+public sealed class NegatedIntegerTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public Token MINUS { get; set; }
+    public Token Literal { get; set; }
+}
+
+public sealed class IntegerLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public Token Literal { get; set; }
+}
+
+public sealed class HexLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public Token Literal { get; set; }
+}
+
+public sealed class BinaryLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public Token Literal { get; set; }
+}
+
+public sealed class TrueLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public Token TRUE { get; set; }
+}
+
+public sealed class FalseLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public Token FALSE { get; set; }
+}
+
+public sealed class CharLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public Token Literal { get; set; }
+}
+
+public sealed class BracketedPackTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public BracketedPackListNode? PackElements { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+}
+
+public sealed class TypeReferenceTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public TypeReferenceNode Type { get; set; }
+
+    public TypeReferenceTypeArgumentTypeArgumentNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class QualifiedTypeArgumentTypeArgumentNode : TypeArgumentNode
+{
+    public ImmutableArray<SingleTypeRefNode> SingleTypeRefs { get; set; } = ImmutableArray<SingleTypeRefNode>.Empty;
+    public QualifiedAlternativeNode First { get; set; }
+    public ImmutableArray<StorageAlternativeNode> StorageAlternatives { get; set; } = ImmutableArray<StorageAlternativeNode>.Empty;
+
+    public QualifiedTypeArgumentTypeArgumentNode(QualifiedAlternativeNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class QualifiedAlternativeNode : SyntaxNode
+{
+    public OwnershipSpecifierNode Qualifier { get; set; }
+    public SingleTypeRefNode Referent { get; set; }
+
+    public QualifiedAlternativeNode(OwnershipSpecifierNode qualifierValue, SingleTypeRefNode referentValue)
+    {
+        Qualifier = qualifierValue;
+        Referent = referentValue;
+    }
+}
+
+public class StorageAlternativeNode : SyntaxNode
+{
+}
+
+public sealed class QualifiedStorageStorageAlternativeNode : StorageAlternativeNode
+{
+    public QualifiedAlternativeNode Qualified { get; set; }
+
+    public QualifiedStorageStorageAlternativeNode(QualifiedAlternativeNode qualifiedValue)
+    {
+        Qualified = qualifiedValue;
+    }
+}
+
+public sealed class PlainStorageStorageAlternativeNode : StorageAlternativeNode
+{
+    public SingleTypeRefNode Plain { get; set; }
+
+    public PlainStorageStorageAlternativeNode(SingleTypeRefNode plainValue)
+    {
+        Plain = plainValue;
+    }
+}
+
+public sealed class RecoveringTypeArgumentListNode : SyntaxNode
+{
+    public Token LESS_THAN { get; set; }
+    public RecoveringTypeArgumentNode RecoveringTypeArgument { get; set; }
+    public ImmutableArray<RecoveringTypeArgumentNode> RecoveringTypeArguments { get; set; } = ImmutableArray<RecoveringTypeArgumentNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+
+    public RecoveringTypeArgumentListNode(RecoveringTypeArgumentNode recoveringTypeArgumentValue)
+    {
+        RecoveringTypeArgument = recoveringTypeArgumentValue;
+    }
+}
+
+public class RecoveringTypeArgumentNode : SyntaxNode
+{
+}
+
+public sealed class ValidTypeArgumentRecoveringTypeArgumentNode : RecoveringTypeArgumentNode
+{
+    public TypeArgumentNode TypeArgument { get; set; }
+
+    public ValidTypeArgumentRecoveringTypeArgumentNode(TypeArgumentNode typeArgumentValue)
+    {
+        TypeArgument = typeArgumentValue;
+    }
+}
+
+public sealed class ExpressionTypeArgumentRecoveringTypeArgumentNode : RecoveringTypeArgumentNode
+{
+    public ExpressionNode Expression { get; set; }
+
+    public ExpressionTypeArgumentRecoveringTypeArgumentNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public sealed class TypeArgumentEndNode : SyntaxNode
+{
+    internal int __StormAlternative { get; set; }
+    public Token COMMA { get; set; }
+    public Token RIGHT_BRACE { get; set; }
+}
+
+public sealed class BracketedPackListNode : SyntaxNode
+{
+    public TypeReferenceNode TypeReference { get; set; }
+    public ImmutableArray<TypeReferenceNode> TypeReferences { get; set; } = ImmutableArray<TypeReferenceNode>.Empty;
+
+    public BracketedPackListNode(TypeReferenceNode typeReferenceValue)
+    {
+        TypeReference = typeReferenceValue;
+    }
+}
+
+public class WhereClauseNode : SyntaxNode
+{
+}
+
+public sealed class EmptyStorageClauseWhereClauseNode : WhereClauseNode
+{
+    public Token WHERE { get; set; }
+    public Token Field { get; set; }
+    public Token LEFT_BRACKET { get; set; }
+    public Token Index { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+    public Token IS { get; set; }
+    public Token VOID { get; set; }
+}
+
+public sealed class GenericConstraintClauseWhereClauseNode : WhereClauseNode
+{
+    public Token WHERE { get; set; }
+    public Token Name { get; set; }
+    public Token COLON { get; set; }
+    public ConstraintListNode Constraints { get; set; }
+
+    public GenericConstraintClauseWhereClauseNode(ConstraintListNode constraintsValue)
+    {
+        Constraints = constraintsValue;
+    }
+}
+
+public sealed class AdhocRefinementConstraintWhereClauseNode : WhereClauseNode
+{
+    public Token WHERE { get; set; }
+    public Token Name { get; set; }
+    public AndPatternNode Predicate { get; set; }
+
+    public AdhocRefinementConstraintWhereClauseNode(AndPatternNode predicateValue)
+    {
+        Predicate = predicateValue;
+    }
+}
+
+public sealed class ConstraintListNode : SyntaxNode
+{
+    public ConstraintNode Constraint { get; set; }
+    public ImmutableArray<ConstraintNode> Constraints { get; set; } = ImmutableArray<ConstraintNode>.Empty;
+
+    public ConstraintListNode(ConstraintNode constraintValue)
+    {
+        Constraint = constraintValue;
+    }
+}
+
+public class ConstraintNode : SyntaxNode
+{
+}
+
+public sealed class ClassConstraintConstraintNode : ConstraintNode
+{
+    public Token CLASS { get; set; }
+}
+
+public sealed class StructConstraintConstraintNode : ConstraintNode
+{
+    public Token STRUCT { get; set; }
+}
+
+public sealed class StampableConstraintConstraintNode : ConstraintNode
+{
+    public Token STAMPABLE { get; set; }
+}
+
+public sealed class ReadonlyConstraintConstraintNode : ConstraintNode
+{
+    public Token READONLY { get; set; }
+}
+
+public sealed class MutableConstraintConstraintNode : ConstraintNode
+{
+    public Token MUTABLE { get; set; }
+}
+
+public sealed class OwnedConstraintConstraintNode : ConstraintNode
+{
+    public Token OWNED { get; set; }
+}
+
+public sealed class LinearConstraintConstraintNode : ConstraintNode
+{
+    public Token LINEAR { get; set; }
+}
+
+public sealed class AffineConstraintConstraintNode : ConstraintNode
+{
+    public Token AFFINE { get; set; }
+}
+
+public sealed class RelevantConstraintConstraintNode : ConstraintNode
+{
+    public Token RELEVANT { get; set; }
+}
+
+public sealed class ConstructorConstraintConstraintNode : ConstraintNode
+{
+    public Token NEW { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ConstraintParameterTypeListNode? ParamTypes { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class DefaultConstraintConstraintNode : ConstraintNode
+{
+    public Token DEFAULT { get; set; }
+}
+
+public sealed class TypeConstraintConstraintNode : ConstraintNode
+{
+    public TypeReferenceNode Type { get; set; }
+
+    public TypeConstraintConstraintNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class ConstraintParameterTypeListNode : SyntaxNode
+{
+    public TypeReferenceNode TypeReference { get; set; }
+    public ImmutableArray<TypeReferenceNode> TypeReferences { get; set; } = ImmutableArray<TypeReferenceNode>.Empty;
+
+    public ConstraintParameterTypeListNode(TypeReferenceNode typeReferenceValue)
+    {
+        TypeReference = typeReferenceValue;
+    }
+}
+
+public sealed class AttributeListNode : SyntaxNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public AttributeNode Attribute { get; set; }
+    public ImmutableArray<AttributeNode> Attributes { get; set; } = ImmutableArray<AttributeNode>.Empty;
+    public Token RIGHT_BRACKET { get; set; }
+
+    public AttributeListNode(AttributeNode attributeValue)
+    {
+        Attribute = attributeValue;
+    }
+}
+
+public sealed class AttributeNode : SyntaxNode
+{
+    public QualifiedIdentifierNode Name { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+    public AttributeArgumentsNode? Arguments { get; set; }
+
+    public AttributeNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public sealed class AttributeArgumentsNode : SyntaxNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public AttributeArgumentListNode? ArgList { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class AttributeArgumentListNode : SyntaxNode
+{
+    public AttributeArgumentNode AttributeArgument { get; set; }
+    public ImmutableArray<AttributeArgumentNode> AttributeArguments { get; set; } = ImmutableArray<AttributeArgumentNode>.Empty;
+
+    public AttributeArgumentListNode(AttributeArgumentNode attributeArgumentValue)
+    {
+        AttributeArgument = attributeArgumentValue;
+    }
+}
+
+public class AttributeArgumentNode : SyntaxNode
+{
+}
+
+public sealed class NamedAttributeArgumentAttributeArgumentNode : AttributeArgumentNode
+{
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public AttributeExpressionNode Value { get; set; }
+
+    public NamedAttributeArgumentAttributeArgumentNode(AttributeExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public sealed class PositionalAttributeArgumentAttributeArgumentNode : AttributeArgumentNode
+{
+    public AttributeExpressionNode Value { get; set; }
+
+    public PositionalAttributeArgumentAttributeArgumentNode(AttributeExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public class AttributeExpressionNode : SyntaxNode
+{
+}
+
+public sealed class GenericTypeLiteralExpressionAttributeExpressionNode : AttributeExpressionNode
+{
+    public QualifiedIdentifierNode Name { get; set; }
+    public TypeArgumentListNode TypeArgs { get; set; }
+
+    public GenericTypeLiteralExpressionAttributeExpressionNode(QualifiedIdentifierNode nameValue, TypeArgumentListNode typeArgsValue)
+    {
+        Name = nameValue;
+        TypeArgs = typeArgsValue;
+    }
+}
+
+public sealed class RegularExpressionAttributeExpressionNode : AttributeExpressionNode
+{
+    public ExpressionNode Expr { get; set; }
+
+    public RegularExpressionAttributeExpressionNode(ExpressionNode exprValue)
+    {
+        Expr = exprValue;
+    }
+}
+
+public class TypeKeywordNode : SyntaxNode
+{
+}
+
+public sealed class ClassKeywordTypeKeywordNode : TypeKeywordNode
+{
+    public Token CLASS { get; set; }
+}
+
+public sealed class StructKeywordTypeKeywordNode : TypeKeywordNode
+{
+    public Token STRUCT { get; set; }
+}
+
+public sealed class AbstractKeywordTypeKeywordNode : TypeKeywordNode
+{
+    public Token ABSTRACT { get; set; }
+}
+
+public sealed class TypeBodyDeclarationNode : SyntaxNode, IHasModifiersNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public Token? Projection { get; set; }
+    public PackedSpecifierNode? Packed { get; set; }
+    public TypeKeywordNode Keyword { get; set; }
+    public Token Name { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public BaseListNode? BaseList { get; set; }
+    public BaseListNode? BaseClause { get; set; }
+    public ImmutableArray<WhereClauseNode> Constraints { get; set; } = ImmutableArray<WhereClauseNode>.Empty;
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<MemberDeclarationNode> Members { get; set; } = ImmutableArray<MemberDeclarationNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+
+    public TypeBodyDeclarationNode(TypeKeywordNode keywordValue)
+    {
+        Keyword = keywordValue;
+    }
+}
+
+public sealed class BaseTypeRefNode : SyntaxNode
+{
+    public QualifiedIdentifierNode Name { get; set; }
+    public BaseTypeEnclosingNode? Enclosing { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+    public Token? Spread { get; set; }
+
+    public BaseTypeRefNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public sealed class BaseTypeEnclosingNode : SyntaxNode
+{
+    public TypeArgumentListNode OuterArgs { get; set; }
+    public Token DOT { get; set; }
+    public QualifiedIdentifierNode Nested { get; set; }
+
+    public BaseTypeEnclosingNode(TypeArgumentListNode outerArgsValue, QualifiedIdentifierNode nestedValue)
+    {
+        OuterArgs = outerArgsValue;
+        Nested = nestedValue;
+    }
+}
+
+public sealed class BaseListNode : SyntaxNode
+{
+    public BaseTypeRefNode First { get; set; }
+    public ImmutableArray<BaseTypeRefNode> BaseTypeRefs { get; set; } = ImmutableArray<BaseTypeRefNode>.Empty;
+
+    public BaseListNode(BaseTypeRefNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class AssociatedTypeSlotDeclarationNode : SyntaxNode, IHasModifiersNode
+{
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public Token TYPE { get; set; }
+    public Token Name { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public AssociatedTypeSlotDeclarationNodeGroup0? Group0 { get; set; }
+    public ConstraintListNode? ConstraintClause { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    [System.Obsolete("Use Group0")]
+    public ConstraintListNode? Constraints
+    {
+        get
+        {
+            if (Group0 is AssociatedTypeSlotDeclarationNodeGroup0 present)
+            {
+                return present.Constraints;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<WhereClauseNode> SlotWhereConstraints
+    {
+        get
+        {
+            if (Group0 is AssociatedTypeSlotDeclarationNodeGroup0 present)
+            {
+                return present.SlotWhereConstraints;
+            }
+            return ImmutableArray<WhereClauseNode>.Empty;
+        }
+    }
+}
+
+public struct AssociatedTypeSlotDeclarationNodeGroup0
+{
+    public ConstraintListNode Constraints;
+    public ImmutableArray<WhereClauseNode> SlotWhereConstraints = ImmutableArray<WhereClauseNode>.Empty;
+
+    public AssociatedTypeSlotDeclarationNodeGroup0(ConstraintListNode constraintsValue)
+    {
+        Constraints = constraintsValue;
+    }
+}
+
+public sealed class EnumDeclarationNode : SyntaxNode, IHasModifiersNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public PackedSpecifierNode? Packed { get; set; }
+    public Token ENUM { get; set; }
+    public Token Name { get; set; }
+    public TypeReferenceNode? Type { get; set; }
+    public TypeReferenceNode? TypeAnnotation { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public EnumMemberListNode? Members { get; set; }
+    public Token RIGHT_BRACE { get; set; }
+}
+
+public sealed class EnumMemberListNode : SyntaxNode
+{
+    public EnumMemberNode EnumMember { get; set; }
+    public ImmutableArray<EnumMemberNode> EnumMembers { get; set; } = ImmutableArray<EnumMemberNode>.Empty;
+    public Token? COMMA { get; set; }
+
+    public EnumMemberListNode(EnumMemberNode enumMemberValue)
+    {
+        EnumMember = enumMemberValue;
+    }
+}
+
+public sealed class EnumMemberNode : SyntaxNode
+{
+    public Token? IsDefault { get; set; }
+    public Token Name { get; set; }
+    public ExpressionNode? Count { get; set; }
+    public ExpressionNode? Skip { get; set; }
+    public ExpressionNode? Value { get; set; }
+}
+
+public sealed class ExtensionBlockDeclarationNode : SyntaxNode
+{
+    public TypeParameterListNode? TypeParams { get; set; }
+    public Token EXTENSION { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TypeReferenceNode ReceiverType { get; set; }
+    public Token ReceiverName { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<ExtensionMemberDeclarationNode> Members { get; set; } = ImmutableArray<ExtensionMemberDeclarationNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+
+    public ExtensionBlockDeclarationNode(TypeReferenceNode receiverTypeValue)
+    {
+        ReceiverType = receiverTypeValue;
+    }
+}
+
+public class ExtensionMemberDeclarationNode : SyntaxNode
+{
+}
+
+public sealed class ExtensionMethodMemberExtensionMemberDeclarationNode : ExtensionMemberDeclarationNode
+{
+    public MethodDeclarationNode Method { get; set; }
+
+    public ExtensionMethodMemberExtensionMemberDeclarationNode(MethodDeclarationNode methodValue)
+    {
+        Method = methodValue;
+    }
+}
+
+public sealed class ExtensionPropertyMemberExtensionMemberDeclarationNode : ExtensionMemberDeclarationNode
+{
+    public PropertyDeclarationNode Property { get; set; }
+
+    public ExtensionPropertyMemberExtensionMemberDeclarationNode(PropertyDeclarationNode propertyValue)
+    {
+        Property = propertyValue;
+    }
+}
+
+public sealed class WithDeclarationNode : SyntaxNode
+{
+    public Token WITH { get; set; }
+    public Token TypeName { get; set; }
+    public Token COLON { get; set; }
+    public Token AbstractName { get; set; }
+    public TypeArgumentListNode? AbstractTypeArgs { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<MemberMappingNode> Mappings { get; set; } = ImmutableArray<MemberMappingNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+}
+
+public sealed class MemberMappingNode : SyntaxNode
+{
+    public Token SourceName { get; set; }
+    public Token AS { get; set; }
+    public Token TargetName { get; set; }
+    public Token SEMICOLON { get; set; }
+}
+
+public sealed class ClosingQualifierNode : SyntaxNode
+{
+    public Token AbstractName { get; set; }
+    public TypeArgumentListNode? AbstractTypeArgs { get; set; }
+    public Token DOT { get; set; }
+}
+
+public class ModifierNode : SyntaxNode
+{
+}
+
+public sealed class PublicModifierModifierNode : ModifierNode
+{
+    public Token PUBLIC { get; set; }
+}
+
+public sealed class PrivateModifierModifierNode : ModifierNode
+{
+    public Token PRIVATE { get; set; }
+}
+
+public sealed class ProtectedModifierModifierNode : ModifierNode
+{
+    public Token PROTECTED { get; set; }
+}
+
+public sealed class InternalModifierModifierNode : ModifierNode
+{
+    public Token INTERNAL { get; set; }
+}
+
+public sealed class SealedModifierModifierNode : ModifierNode
+{
+    public Token SEALED { get; set; }
+}
+
+public sealed class StaticModifierModifierNode : ModifierNode
+{
+    public Token STATIC { get; set; }
+}
+
+public sealed class IntrinsicModifierModifierNode : ModifierNode
+{
+    public Token INTRINSIC { get; set; }
+}
+
+public sealed class ReadonlyModifierModifierNode : ModifierNode
+{
+    public Token READONLY { get; set; }
+}
+
+public sealed class PureModifierModifierNode : ModifierNode
+{
+    public Token PURE { get; set; }
+}
+
+public sealed class LocalModifierModifierNode : ModifierNode
+{
+    public Token LOCAL { get; set; }
+}
+
+public sealed class StampableModifierModifierNode : ModifierNode
+{
+    public Token STAMPABLE { get; set; }
+}
+
+public sealed class OwnedModifierModifierNode : ModifierNode
+{
+    public Token OWNED { get; set; }
+}
+
+public sealed class AffineModifierModifierNode : ModifierNode
+{
+    public Token AFFINE { get; set; }
+}
+
+public sealed class LinearModifierModifierNode : ModifierNode
+{
+    public Token LINEAR { get; set; }
+}
+
+public sealed class RelevantModifierModifierNode : ModifierNode
+{
+    public Token RELEVANT { get; set; }
+}
+
+public sealed class AsyncModifierModifierNode : ModifierNode
+{
+    public Token ASYNC { get; set; }
+}
+
+public sealed class RefModifierModifierNode : ModifierNode
+{
+    public Token REF { get; set; }
+}
+
+public class OwnershipSpecifierNode : SyntaxNode
+{
+}
+
+public sealed class OwnedSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+{
+    public Token OWNED { get; set; }
+}
+
+public sealed class FrozenSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+{
+    public Token FROZEN { get; set; }
+}
+
+public sealed class ReadonlyRefSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+{
+    public Token First { get; set; }
+    public Token Second { get; set; }
+}
+
+public sealed class BorrowedSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+{
+    public Token BORROWED { get; set; }
+}
+
+public sealed class RefSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+{
+    public Token REF { get; set; }
+}
+
+public class MemberDeclarationNode : SyntaxNode
+{
+}
+
+public sealed class ConstructorMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public ConstructorDeclarationNode Constructor { get; set; }
+
+    public ConstructorMemberMemberDeclarationNode(ConstructorDeclarationNode constructorValue)
+    {
+        Constructor = constructorValue;
+    }
+}
+
+public sealed class MethodMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public MethodDeclarationNode Method { get; set; }
+
+    public MethodMemberMemberDeclarationNode(MethodDeclarationNode methodValue)
+    {
+        Method = methodValue;
+    }
+}
+
+public sealed class OperatorMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public OperatorDeclarationNode Operator { get; set; }
+
+    public OperatorMemberMemberDeclarationNode(OperatorDeclarationNode operatorValue)
+    {
+        Operator = operatorValue;
+    }
+}
+
+public sealed class CastOperatorMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public CastOperatorDeclarationNode CastOperator { get; set; }
+
+    public CastOperatorMemberMemberDeclarationNode(CastOperatorDeclarationNode castOperatorValue)
+    {
+        CastOperator = castOperatorValue;
+    }
+}
+
+public sealed class PropertyMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public PropertyDeclarationNode Property { get; set; }
+
+    public PropertyMemberMemberDeclarationNode(PropertyDeclarationNode propertyValue)
+    {
+        Property = propertyValue;
+    }
+}
+
+public sealed class IndexerMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public IndexerDeclarationNode Indexer { get; set; }
+
+    public IndexerMemberMemberDeclarationNode(IndexerDeclarationNode indexerValue)
+    {
+        Indexer = indexerValue;
+    }
+}
+
+public sealed class DefaultBlockMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public DefaultBlockDeclarationNode DefaultBlock { get; set; }
+
+    public DefaultBlockMemberMemberDeclarationNode(DefaultBlockDeclarationNode defaultBlockValue)
+    {
+        DefaultBlock = defaultBlockValue;
+    }
+}
+
+public sealed class PackedGroupMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public PackedGroupDeclarationNode PackedGroup { get; set; }
+
+    public PackedGroupMemberMemberDeclarationNode(PackedGroupDeclarationNode packedGroupValue)
+    {
+        PackedGroup = packedGroupValue;
+    }
+}
+
+public sealed class PackedSkipMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public PackedSkipDeclarationNode PackedSkip { get; set; }
+
+    public PackedSkipMemberMemberDeclarationNode(PackedSkipDeclarationNode packedSkipValue)
+    {
+        PackedSkip = packedSkipValue;
+    }
+}
+
+public sealed class FieldMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public FieldDeclarationNode Field { get; set; }
+
+    public FieldMemberMemberDeclarationNode(FieldDeclarationNode fieldValue)
+    {
+        Field = fieldValue;
+    }
+}
+
+public sealed class NestedBodyTypeMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public TypeBodyDeclarationNode NestedBody { get; set; }
+
+    public NestedBodyTypeMemberMemberDeclarationNode(TypeBodyDeclarationNode nestedBodyValue)
+    {
+        NestedBody = nestedBodyValue;
+    }
+}
+
+public sealed class NestedEnumMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public EnumDeclarationNode NestedEnum { get; set; }
+
+    public NestedEnumMemberMemberDeclarationNode(EnumDeclarationNode nestedEnumValue)
+    {
+        NestedEnum = nestedEnumValue;
+    }
+}
+
+public sealed class NestedNewtypeMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public NewtypeDeclarationNode NestedNewtype { get; set; }
+
+    public NestedNewtypeMemberMemberDeclarationNode(NewtypeDeclarationNode nestedNewtypeValue)
+    {
+        NestedNewtype = nestedNewtypeValue;
+    }
+}
+
+public sealed class NestedTypeAliasMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public TypeAliasDeclarationNode NestedTypeAlias { get; set; }
+
+    public NestedTypeAliasMemberMemberDeclarationNode(TypeAliasDeclarationNode nestedTypeAliasValue)
+    {
+        NestedTypeAlias = nestedTypeAliasValue;
+    }
+}
+
+public sealed class AssociatedTypeMemberMemberDeclarationNode : MemberDeclarationNode
+{
+    public AssociatedTypeSlotDeclarationNode AssociatedType { get; set; }
+
+    public AssociatedTypeMemberMemberDeclarationNode(AssociatedTypeSlotDeclarationNode associatedTypeValue)
+    {
+        AssociatedType = associatedTypeValue;
+    }
+}
+
+public sealed class TypeKeywordMemberHeadNode : SyntaxNode
+{
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public Token TYPE { get; set; }
+    public Token Name { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public Token EQUAL { get; set; }
+}
+
+public sealed class DefaultNestedOverrideNode : SyntaxNode
+{
+    public Token FieldName { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Value { get; set; }
+
+    public DefaultNestedOverrideNode(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public class DefaultFieldInitializerNode : SyntaxNode
+{
+}
+
+public sealed class DefaultFieldOverrideDefaultFieldInitializerNode : DefaultFieldInitializerNode
+{
+    public Token FieldName { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Value { get; set; }
+
+    public DefaultFieldOverrideDefaultFieldInitializerNode(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public sealed class DefaultTypeBindingDefaultFieldInitializerNode : DefaultFieldInitializerNode
+{
+    public Token FieldName { get; set; }
+    public Token COLON { get; set; }
+    public TypeReferenceNode TypeName { get; set; }
+    public ImmutableArray<DefaultNestedOverrideNode> NestedEntries { get; set; } = ImmutableArray<DefaultNestedOverrideNode>.Empty;
+    public Token? RIGHT_BRACE { get; set; }
+
+    public DefaultTypeBindingDefaultFieldInitializerNode(TypeReferenceNode typeNameValue)
+    {
+        TypeName = typeNameValue;
+    }
+}
+
+public sealed class DefaultBlockDeclarationNode : SyntaxNode
+{
+    public Token DEFAULT { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<DefaultFieldInitializerNode> Entries { get; set; } = ImmutableArray<DefaultFieldInitializerNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+}
+
+public sealed class FieldDeclarationNode : SyntaxNode, IHasModifiersNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public OwnershipSpecifierNode? OwnershipSpecifier { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+    public PackedWidthNode? Width { get; set; }
+    public ExpressionNode? Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public FieldDeclarationNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class PackedSpecifierNode : SyntaxNode
+{
+    public Token Word { get; set; }
+    public ExpressionNode? Length { get; set; }
+    public ExpressionNode? Expression { get; set; }
+}
+
+public sealed class PackedGroupDeclarationNode : SyntaxNode
+{
+    public PackedSpecifierNode Packed { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<MemberDeclarationNode> Members { get; set; } = ImmutableArray<MemberDeclarationNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+
+    public PackedGroupDeclarationNode(PackedSpecifierNode packedValue)
+    {
+        Packed = packedValue;
+    }
+}
+
+public sealed class PackedSkipDeclarationNode : SyntaxNode
+{
+    public Token DISCARD { get; set; }
+    public Token COLON { get; set; }
+    public ExpressionNode Count { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public PackedSkipDeclarationNode(ExpressionNode countValue)
+    {
+        Count = countValue;
+    }
+}
+
+public sealed class PackedWidthNode : SyntaxNode
+{
+    public Token COLON { get; set; }
+    public ExpressionNode Bits { get; set; }
+
+    public PackedWidthNode(ExpressionNode bitsValue)
+    {
+        Bits = bitsValue;
+    }
+}
+
+public class PropertyDeclarationNode : SyntaxNode
+{
+}
+
+public sealed class BlockPropertyPropertyDeclarationNode : PropertyDeclarationNode, IHasModifiersNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public TypeReferenceNode Type { get; set; }
+    public ClosingQualifierNode? Closing { get; set; }
+    public Token Name { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<AccessorDeclarationNode> Accessors { get; set; } = ImmutableArray<AccessorDeclarationNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+    public ExpressionNode? Initializer { get; set; }
+
+    public BlockPropertyPropertyDeclarationNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class ExpressionBodiedPropertyPropertyDeclarationNode : PropertyDeclarationNode, IHasModifiersNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public TypeReferenceNode Type { get; set; }
+    public ClosingQualifierNode? Closing { get; set; }
+    public Token Name { get; set; }
+    public Token SUCH_THAT { get; set; }
+    public ExpressionNode Body { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public ExpressionBodiedPropertyPropertyDeclarationNode(TypeReferenceNode typeValue, ExpressionNode bodyValue)
+    {
+        Type = typeValue;
+        Body = bodyValue;
+    }
+}
+
+public class AccessorDeclarationNode : SyntaxNode
+{
+}
+
+public sealed class AutoGetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token GET { get; set; }
+    public Token SEMICOLON { get; set; }
+}
+
+public sealed class BlockGetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token GET { get; set; }
+    public BlockNode Body { get; set; }
+
+    public BlockGetAccessorAccessorDeclarationNode(BlockNode bodyValue)
+    {
+        Body = bodyValue;
+    }
+}
+
+public sealed class ExpressionGetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token GET { get; set; }
+    public Token SUCH_THAT { get; set; }
+    public ExpressionNode Expression { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public ExpressionGetAccessorAccessorDeclarationNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public sealed class AutoSetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token SET { get; set; }
+    public Token SEMICOLON { get; set; }
+}
+
+public sealed class BlockSetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token SET { get; set; }
+    public BlockNode Body { get; set; }
+
+    public BlockSetAccessorAccessorDeclarationNode(BlockNode bodyValue)
+    {
+        Body = bodyValue;
+    }
+}
+
+public sealed class ExpressionSetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token SET { get; set; }
+    public Token SUCH_THAT { get; set; }
+    public ExpressionNode Expression { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public ExpressionSetAccessorAccessorDeclarationNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public sealed class AutoInitAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token INIT { get; set; }
+    public Token SEMICOLON { get; set; }
+}
+
+public sealed class BlockInitAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token INIT { get; set; }
+    public BlockNode Body { get; set; }
+
+    public BlockInitAccessorAccessorDeclarationNode(BlockNode bodyValue)
+    {
+        Body = bodyValue;
+    }
+}
+
+public sealed class ExpressionInitAccessorAccessorDeclarationNode : AccessorDeclarationNode
+{
+    public AccessorPromiseNode? Promise { get; set; }
+    public ModifierNode? AccessorModifier { get; set; }
+    public Token INIT { get; set; }
+    public Token SUCH_THAT { get; set; }
+    public ExpressionNode Expression { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public ExpressionInitAccessorAccessorDeclarationNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public class AccessorPromiseNode : SyntaxNode
+{
+}
+
+public sealed class LocalReadonlyAccessorPromiseAccessorPromiseNode : AccessorPromiseNode
+{
+    public Token LOCAL { get; set; }
+    public Token READONLY { get; set; }
+}
+
+public sealed class LocalAccessorPromiseAccessorPromiseNode : AccessorPromiseNode
+{
+    public Token LOCAL { get; set; }
+}
+
+public sealed class PureAccessorPromiseAccessorPromiseNode : AccessorPromiseNode
+{
+    public Token PURE { get; set; }
+}
+
+public sealed class IndexerDeclarationNode : SyntaxNode, IHasModifiersNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public TypeReferenceNode Type { get; set; }
+    public Token THIS { get; set; }
+    public Token LEFT_BRACKET { get; set; }
+    public ParameterListNode Parameters { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+    public ImmutableArray<WhereClauseNode> Constraints { get; set; } = ImmutableArray<WhereClauseNode>.Empty;
+    public IndexerBodyNode Body { get; set; }
+
+    public IndexerDeclarationNode(TypeReferenceNode typeValue, ParameterListNode parametersValue, IndexerBodyNode bodyValue)
+    {
+        Type = typeValue;
+        Parameters = parametersValue;
+        Body = bodyValue;
+    }
+}
+
+public class IndexerBodyNode : SyntaxNode
+{
+}
+
+public sealed class BlockIndexerBodyIndexerBodyNode : IndexerBodyNode
+{
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<AccessorDeclarationNode> Accessors { get; set; } = ImmutableArray<AccessorDeclarationNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+}
+
+public sealed class ConstructorDeclarationNode : SyntaxNode, IFullDelegateNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public Token Name { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ParameterListNode? Parameters { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public ImmutableArray<WithClauseNode> WithClauses { get; set; } = ImmutableArray<WithClauseNode>.Empty;
+    public ImmutableArray<WhereClauseNode> Constraints { get; set; } = ImmutableArray<WhereClauseNode>.Empty;
+    public ConstructorChainNode? Chain { get; set; }
+    public CallableBodyNode Body { get; set; }
+
+    public ConstructorDeclarationNode(CallableBodyNode bodyValue)
+    {
+        Body = bodyValue;
+    }
+}
+
+public class ConstructorChainNode : SyntaxNode
+{
+}
+
+public sealed class ThisChainConstructorChainNode : ConstructorChainNode
+{
+    public Token COLON { get; set; }
+    public Token THIS { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class BaseChainConstructorChainNode : ConstructorChainNode
+{
+    public Token COLON { get; set; }
+    public Token BASE { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class ReturnLoanNode : SyntaxNode
+{
+    public Token BORROW { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public Token Source { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class MethodDeclarationNode : SyntaxNode, IFullDelegateNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public ReturnLoanNode? Loan { get; set; }
+    public OwnershipSpecifierNode? ReturnOwnership { get; set; }
+    public TypeReferenceNode ReturnType { get; set; }
+    public ClosingQualifierNode? Closing { get; set; }
+    public Token Name { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ParameterListNode? Parameters { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public ImmutableArray<WithClauseNode> WithClauses { get; set; } = ImmutableArray<WithClauseNode>.Empty;
+    public ImmutableArray<WhereClauseNode> Constraints { get; set; } = ImmutableArray<WhereClauseNode>.Empty;
+    public CallableBodyNode Body { get; set; }
+
+    public MethodDeclarationNode(TypeReferenceNode returnTypeValue, CallableBodyNode bodyValue)
+    {
+        ReturnType = returnTypeValue;
+        Body = bodyValue;
+    }
+}
+
+public class CallableBodyNode : SyntaxNode
+{
+}
+
+public sealed class CallableBlockBodyCallableBodyNode : CallableBodyNode
+{
+    public BlockNode Block { get; set; }
+
+    public CallableBlockBodyCallableBodyNode(BlockNode blockValue)
+    {
+        Block = blockValue;
+    }
+}
+
+public sealed class CallableNoBodyCallableBodyNode : CallableBodyNode
+{
+    public Token SEMICOLON { get; set; }
+}
+
+public sealed class OperatorDeclarationNode : SyntaxNode, IDelegateNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public TypeReferenceNode ReturnType { get; set; }
+    public Token OPERATOR { get; set; }
+    public OperatorSymbolNode Symbol { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ParameterListNode? Parameters { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public ImmutableArray<WhereClauseNode> Constraints { get; set; } = ImmutableArray<WhereClauseNode>.Empty;
+    public CallableBodyNode Body { get; set; }
+
+    public OperatorDeclarationNode(TypeReferenceNode returnTypeValue, OperatorSymbolNode symbolValue, CallableBodyNode bodyValue)
+    {
+        ReturnType = returnTypeValue;
+        Symbol = symbolValue;
+        Body = bodyValue;
+    }
+}
+
+public sealed class CastOperatorDeclarationNode : SyntaxNode, IDelegateNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public CastOperatorKindNode CastKind { get; set; }
+    public Token OPERATOR { get; set; }
+    public TypeReferenceNode TargetType { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ParameterListNode? Parameters { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public CallableBodyNode Body { get; set; }
+
+    public CastOperatorDeclarationNode(CastOperatorKindNode castKindValue, TypeReferenceNode targetTypeValue, CallableBodyNode bodyValue)
+    {
+        CastKind = castKindValue;
+        TargetType = targetTypeValue;
+        Body = bodyValue;
+    }
+}
+
+public class CastOperatorKindNode : SyntaxNode
+{
+}
+
+public sealed class ImplicitCastCastOperatorKindNode : CastOperatorKindNode
+{
+    public Token IMPLICIT { get; set; }
+}
+
+public sealed class ExplicitCastCastOperatorKindNode : CastOperatorKindNode
+{
+    public Token EXPLICIT { get; set; }
+}
+
+public class OperatorSymbolNode : SyntaxNode
+{
+}
+
+public sealed class PlusOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token PLUS { get; set; }
+}
+
+public sealed class MinusOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token MINUS { get; set; }
+}
+
+public sealed class StarOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token STAR { get; set; }
+}
+
+public sealed class SlashOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token SLASH { get; set; }
+}
+
+public sealed class ModuloOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token MODULO { get; set; }
+}
+
+public sealed class EqualEqualOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token EQUAL_EQUAL { get; set; }
+}
+
+public sealed class NotEqualOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token NOT_EQUAL { get; set; }
+}
+
+public sealed class LessThanOrEqualOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token LESS_THAN_OR_EQUAL { get; set; }
+}
+
+public sealed class GreaterThanOrEqualOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token GREATER_THAN_OR_EQUAL { get; set; }
+}
+
+public sealed class LessThanOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token LESS_THAN { get; set; }
+}
+
+public sealed class GreaterThanOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token GREATER_THAN { get; set; }
+}
+
+public sealed class LogicalAndOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token LOGICAL_AND { get; set; }
+}
+
+public sealed class LogicalOrOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token LOGICAL_OR { get; set; }
+}
+
+public sealed class ExclamationOpOperatorSymbolNode : OperatorSymbolNode
+{
+    public Token EXCLAMATION { get; set; }
+}
+
+public sealed class ParameterListNode : SyntaxNode
+{
+    public ParameterNode Parameter { get; set; }
+    public ImmutableArray<ParameterNode> Parameters { get; set; } = ImmutableArray<ParameterNode>.Empty;
+
+    public ParameterListNode(ParameterNode parameterValue)
+    {
+        Parameter = parameterValue;
+    }
+}
+
+public sealed class ParameterNode : SyntaxNode
+{
+    public ImmutableArray<AttributeListNode> Attributes { get; set; } = ImmutableArray<AttributeListNode>.Empty;
+    public Token? ParamsModifier { get; set; }
+    public Token? Modifier { get; set; }
+    public Token? RefModifier { get; set; }
+    public ParameterOwnershipSpecifierNode? OwnershipSpecifier { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+
+    public ParameterNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public class ParameterOwnershipSpecifierNode : SyntaxNode
+{
+}
+
+public sealed class SlotBorrowSpecifierParameterOwnershipSpecifierNode : ParameterOwnershipSpecifierNode
+{
+    public Token BORROWED { get; set; }
+    public Token REF { get; set; }
+}
+
+public sealed class WrittenOwnershipSpecifierParameterOwnershipSpecifierNode : ParameterOwnershipSpecifierNode
+{
+    public OwnershipSpecifierNode Specifier { get; set; }
+
+    public WrittenOwnershipSpecifierParameterOwnershipSpecifierNode(OwnershipSpecifierNode specifierValue)
+    {
+        Specifier = specifierValue;
+    }
+}
+
+public sealed class ArgumentListNode : SyntaxNode
+{
+    public ArgumentNode Argument { get; set; }
+    public ImmutableArray<ArgumentNode> Arguments { get; set; } = ImmutableArray<ArgumentNode>.Empty;
+
+    public ArgumentListNode(ArgumentNode argumentValue)
+    {
+        Argument = argumentValue;
+    }
+}
+
+public class ArgumentNode : SyntaxNode
+{
+}
+
+public sealed class RefArgumentArgumentNode : ArgumentNode
+{
+    public Token REF { get; set; }
+    public ExpressionNode Expression { get; set; }
+
+    public RefArgumentArgumentNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public sealed class ValueArgumentArgumentNode : ArgumentNode
+{
+    public ExpressionNode Expression { get; set; }
+
+    public ValueArgumentArgumentNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public sealed class ArrayElementListNode : SyntaxNode
+{
+    public ExpressionNode First { get; set; }
+    public ImmutableArray<ExpressionNode> Expressions { get; set; } = ImmutableArray<ExpressionNode>.Empty;
+    public Token? COMMA { get; set; }
+
+    public ArrayElementListNode(ExpressionNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public class ArrayRankSuffixNode : SyntaxNode
+{
+}
+
+public sealed class SizedArrayRankArrayRankSuffixNode : ArrayRankSuffixNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public Token Size { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+}
+
+public sealed class NamedSizedArrayRankArrayRankSuffixNode : ArrayRankSuffixNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public QualifiedIdentifierNode Length { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+
+    public NamedSizedArrayRankArrayRankSuffixNode(QualifiedIdentifierNode lengthValue)
+    {
+        Length = lengthValue;
+    }
+}
+
+public sealed class UnsizedArrayRankArrayRankSuffixNode : ArrayRankSuffixNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+}
+
+public sealed class IndexReadNode : SyntaxNode
+{
+    internal int __StormAlternative { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public IndexReadNode? IndexRead { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public TypeReferenceNode? TypeReference { get; set; }
+    public Token LEFT_BRACKET { get; set; }
+    public QualifiedIdentifierNode? QualifiedIdentifier { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+    public TypeArgumentListNode? TypeArgumentList { get; set; }
+    public Token DOT { get; set; }
+    public QualifiedIdentifierNode? QualifiedIdentifier2 { get; set; }
+    public QualifiedIdentifierNode? QualifiedIdentifier3 { get; set; }
+}
+
+public sealed class ParenthesizedIndexReadNode : SyntaxNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public IndexReadNode IndexRead { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public ParenthesizedIndexReadNode(IndexReadNode indexReadValue)
+    {
+        IndexRead = indexReadValue;
+    }
+}
+
+public sealed class IndexReadArgumentNode : SyntaxNode
+{
+    public Token LESS_THAN { get; set; }
+    public IndexReadArgumentsNode IndexReadArguments { get; set; }
+
+    public IndexReadArgumentNode(IndexReadArgumentsNode indexReadArgumentsValue)
+    {
+        IndexReadArguments = indexReadArgumentsValue;
+    }
+}
+
+public sealed class IndexReadArgumentsNode : SyntaxNode
+{
+    internal int __StormAlternative { get; set; }
+    public IndexReadNode? IndexRead { get; set; }
+    public TypeArgumentNode? TypeArgument { get; set; }
+    public Token COMMA { get; set; }
+    public IndexReadArgumentsNode? IndexReadArguments { get; set; }
+}
+
+public sealed class NamedArrayLengthNode : SyntaxNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public QualifiedIdentifierNode QualifiedIdentifier { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+
+    public NamedArrayLengthNode(QualifiedIdentifierNode qualifiedIdentifierValue)
+    {
+        QualifiedIdentifier = qualifiedIdentifierValue;
+    }
+}
+
+public class ResultlessFunctionTypeNode : SyntaxNode
+{
+}
+
+public sealed class BareKeywordFunctionTypeResultlessFunctionTypeNode : ResultlessFunctionTypeNode
+{
+    public Token? PURE { get; set; }
+    public Token FUNC { get; set; }
+}
+
+public sealed class EmptyKeywordFunctionTypeResultlessFunctionTypeNode : ResultlessFunctionTypeNode
+{
+    public Token? PURE { get; set; }
+    public Token FUNC { get; set; }
+    public Token LESS_THAN { get; set; }
+    public Token GREATER_THAN { get; set; }
+}
+
+public sealed class EmptyNamedFunctionTypeResultlessFunctionTypeNode : ResultlessFunctionTypeNode
+{
+    public Token? PURE { get; set; }
+    public Token __SYNTH_Func { get; set; }
+    public Token LESS_THAN { get; set; }
+    public Token Close { get; set; }
+}
+
+public sealed class EmptyQualifiedFunctionTypeResultlessFunctionTypeNode : ResultlessFunctionTypeNode
+{
+    public Token? PURE { get; set; }
+    public Token __SYNTH_Standard { get; set; }
+    public Token DOT { get; set; }
+    public Token __SYNTH_Func { get; set; }
+    public Token LESS_THAN { get; set; }
+    public Token Close { get; set; }
+}
+
+public class ElementTypeRefNode : SyntaxNode
+{
+}
+
+public sealed class PrimitiveElementTypeRefElementTypeRefNode : ElementTypeRefNode
+{
+    public Token? Pure { get; set; }
+    public PrimitiveTypeNode PrimitiveType { get; set; }
+
+    public PrimitiveElementTypeRefElementTypeRefNode(PrimitiveTypeNode primitiveTypeValue)
+    {
+        PrimitiveType = primitiveTypeValue;
+    }
+}
+
+public sealed class UnknownElementTypeRefElementTypeRefNode : ElementTypeRefNode
+{
+    public Token UNKNOWN { get; set; }
+}
+
+public sealed class ResultlessFuncElementTypeRefElementTypeRefNode : ElementTypeRefNode
+{
+    public ResultlessFunctionTypeNode ResultlessFunctionType { get; set; }
+
+    public ResultlessFuncElementTypeRefElementTypeRefNode(ResultlessFunctionTypeNode resultlessFunctionTypeValue)
+    {
+        ResultlessFunctionType = resultlessFunctionTypeValue;
+    }
+}
+
+public sealed class NamedElementTypeRefElementTypeRefNode : ElementTypeRefNode
+{
+    public Token? Pure { get; set; }
+    public QualifiedIdentifierNode Name { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+
+    public NamedElementTypeRefElementTypeRefNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public sealed class FuncElementTypeRefElementTypeRefNode : ElementTypeRefNode
+{
+    public Token? Pure { get; set; }
+    public Token FUNC { get; set; }
+    public TypeArgumentListNode TypeArgs { get; set; }
+
+    public FuncElementTypeRefElementTypeRefNode(TypeArgumentListNode typeArgsValue)
+    {
+        TypeArgs = typeArgsValue;
+    }
+}
+
+public sealed class TupleElementTypeRefElementTypeRefNode : ElementTypeRefNode
+{
+    public SingleTypeRefNode Tuple { get; set; }
+
+    public TupleElementTypeRefElementTypeRefNode(SingleTypeRefNode tupleValue)
+    {
+        Tuple = tupleValue;
+    }
+}
+
+public sealed class UnionElementTypeRefElementTypeRefNode : ElementTypeRefNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TypeReferenceNode Union { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public UnionElementTypeRefElementTypeRefNode(TypeReferenceNode unionValue)
+    {
+        Union = unionValue;
+    }
+}
+
+public sealed class TupleTypeStartNode : SyntaxNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TupleTypeElementNode TupleTypeElement { get; set; }
+    public Token COMMA { get; set; }
+
+    public TupleTypeStartNode(TupleTypeElementNode tupleTypeElementValue)
+    {
+        TupleTypeElement = tupleTypeElementValue;
+    }
+}
+
+public sealed class UnionTypeStartNode : SyntaxNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public SingleTypeRefNode SingleTypeRef { get; set; }
+    public Token PIPE { get; set; }
+
+    public UnionTypeStartNode(SingleTypeRefNode singleTypeRefValue)
+    {
+        SingleTypeRef = singleTypeRefValue;
+    }
+}
+
+public sealed class TypeReferenceNode : SyntaxNode
+{
+    public SingleTypeRefNode First { get; set; }
+    public ImmutableArray<SingleTypeRefNode> SingleTypeRefs { get; set; } = ImmutableArray<SingleTypeRefNode>.Empty;
+
+    public TypeReferenceNode(SingleTypeRefNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public class SingleTypeRefNode : SyntaxNode
+{
+}
+
+public sealed class PrimitiveSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public Token? Pure { get; set; }
+    public PrimitiveTypeNode PrimitiveType { get; set; }
+    public ArrayRankSuffixNode? ArrayRank { get; set; }
+    public Token? Optional { get; set; }
+
+    public PrimitiveSingleTypeRefSingleTypeRefNode(PrimitiveTypeNode primitiveTypeValue)
+    {
+        PrimitiveType = primitiveTypeValue;
+    }
+}
+
+public sealed class VoidSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public Token VOID { get; set; }
+}
+
+public sealed class UnknownSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public Token UNKNOWN { get; set; }
+}
+
+public sealed class SpreadSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public QualifiedIdentifierNode Name { get; set; }
+    public Token ELLIPSIS { get; set; }
+
+    public SpreadSingleTypeRefSingleTypeRefNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public sealed class NestedGenericSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public QualifiedIdentifierNode Outer { get; set; }
+    public TypeArgumentListNode OuterArgs { get; set; }
+    public Token DOT { get; set; }
+    public QualifiedIdentifierNode Nested { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+    public ArrayRankSuffixNode? ArrayRank { get; set; }
+    public Token? Optional { get; set; }
+
+    public NestedGenericSingleTypeRefSingleTypeRefNode(QualifiedIdentifierNode outerValue, TypeArgumentListNode outerArgsValue, QualifiedIdentifierNode nestedValue)
+    {
+        Outer = outerValue;
+        OuterArgs = outerArgsValue;
+        Nested = nestedValue;
+    }
+}
+
+public sealed class ResultlessFuncSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public ResultlessFunctionTypeNode ResultlessFunctionType { get; set; }
+    public ArrayRankSuffixNode? ArrayRank { get; set; }
+    public Token? QUESTION { get; set; }
+
+    public ResultlessFuncSingleTypeRefSingleTypeRefNode(ResultlessFunctionTypeNode resultlessFunctionTypeValue)
+    {
+        ResultlessFunctionType = resultlessFunctionTypeValue;
+    }
+}
+
+public sealed class NamedSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public Token? Pure { get; set; }
+    public QualifiedIdentifierNode Name { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+    public ArrayRankSuffixNode? ArrayRank { get; set; }
+    public Token? Optional { get; set; }
+
+    public NamedSingleTypeRefSingleTypeRefNode(QualifiedIdentifierNode nameValue)
+    {
+        Name = nameValue;
+    }
+}
+
+public sealed class ParenthesizedTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TypeReferenceNode Inner { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public ArrayRankSuffixNode? ArrayRank { get; set; }
+    public Token? Optional { get; set; }
+
+    public ParenthesizedTypeRefSingleTypeRefNode(TypeReferenceNode innerValue)
+    {
+        Inner = innerValue;
+    }
+}
+
+public sealed class TupleSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TupleTypeElementNode First { get; set; }
+    public Token COMMA { get; set; }
+    public TupleTypeElementNode Rest { get; set; }
+    public ImmutableArray<TupleTypeElementNode> TupleTypeElements { get; set; } = ImmutableArray<TupleTypeElementNode>.Empty;
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public TupleSingleTypeRefSingleTypeRefNode(TupleTypeElementNode firstValue, TupleTypeElementNode restValue)
+    {
+        First = firstValue;
+        Rest = restValue;
+    }
+}
+
+public sealed class FuncSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+{
+    public Token? Pure { get; set; }
+    public Token FUNC { get; set; }
+    public TypeArgumentListNode TypeArgs { get; set; }
+    public ArrayRankSuffixNode? ArrayRank { get; set; }
+    public Token? Optional { get; set; }
+
+    public FuncSingleTypeRefSingleTypeRefNode(TypeArgumentListNode typeArgsValue)
+    {
+        TypeArgs = typeArgsValue;
+    }
+}
+
+public sealed class TupleTypeElementNode : SyntaxNode
+{
+    public TypeReferenceNode Type { get; set; }
+    public Token? Name { get; set; }
+
+    public TupleTypeElementNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public class PrimitiveTypeNode : SyntaxNode
+{
+}
+
+public sealed class IntTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token INT { get; set; }
+}
+
+public sealed class UintTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token UINT { get; set; }
+}
+
+public sealed class LongTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token LONG { get; set; }
+}
+
+public sealed class UlongTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token ULONG { get; set; }
+}
+
+public sealed class ShortTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token SHORT { get; set; }
+}
+
+public sealed class UshortTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token USHORT { get; set; }
+}
+
+public sealed class ByteTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token BYTE { get; set; }
+}
+
+public sealed class SbyteTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token SBYTE { get; set; }
+}
+
+public sealed class FloatTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token FLOAT { get; set; }
+}
+
+public sealed class DoubleTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token DOUBLE { get; set; }
+}
+
+public sealed class DecimalTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token DECIMAL { get; set; }
+}
+
+public sealed class BoolTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token BOOL { get; set; }
+}
+
+public sealed class CharTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token CHAR { get; set; }
+}
+
+public sealed class StringTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token STRING { get; set; }
+}
+
+public sealed class RegexTypePrimitiveTypeNode : PrimitiveTypeNode
+{
+    public Token REGEX { get; set; }
+}
+
+public sealed class BlockNode : SyntaxNode
+{
+    public Token LEFT_BRACE { get; set; }
+    public ImmutableArray<StatementNode> Statements { get; set; } = ImmutableArray<StatementNode>.Empty;
+    public Token RIGHT_BRACE { get; set; }
+}
+
+public class StatementNode : SyntaxNode
+{
+}
+
+public sealed class LocalFunctionDeclarationStatementStatementNode : StatementNode
+{
+    public LocalFunctionDeclarationNode LocalFunction { get; set; }
+
+    public LocalFunctionDeclarationStatementStatementNode(LocalFunctionDeclarationNode localFunctionValue)
+    {
+        LocalFunction = localFunctionValue;
+    }
+}
+
+public sealed class VariableDeclarationStatementStatementNode : StatementNode
+{
+    public VariableDeclarationStatementNode VariableDeclaration { get; set; }
+
+    public VariableDeclarationStatementStatementNode(VariableDeclarationStatementNode variableDeclarationValue)
+    {
+        VariableDeclaration = variableDeclarationValue;
+    }
+}
+
+public sealed class ReturnStatementStatementNode : StatementNode
+{
+    public ReturnStatementNode ReturnStatement { get; set; }
+
+    public ReturnStatementStatementNode(ReturnStatementNode returnStatementValue)
+    {
+        ReturnStatement = returnStatementValue;
+    }
+}
+
+public sealed class IfStatementStatementNode : StatementNode
+{
+    public IfStatementNode IfStatement { get; set; }
+
+    public IfStatementStatementNode(IfStatementNode ifStatementValue)
+    {
+        IfStatement = ifStatementValue;
+    }
+}
+
+public sealed class WhileStatementStatementNode : StatementNode
+{
+    public WhileStatementNode WhileStatement { get; set; }
+
+    public WhileStatementStatementNode(WhileStatementNode whileStatementValue)
+    {
+        WhileStatement = whileStatementValue;
+    }
+}
+
+public sealed class ForStatementStatementNode : StatementNode
+{
+    public ForStatementNode ForStatement { get; set; }
+
+    public ForStatementStatementNode(ForStatementNode forStatementValue)
+    {
+        ForStatement = forStatementValue;
+    }
+}
+
+public sealed class ForeachStatementStatementNode : StatementNode
+{
+    public ForeachStatementNode ForeachStatement { get; set; }
+
+    public ForeachStatementStatementNode(ForeachStatementNode foreachStatementValue)
+    {
+        ForeachStatement = foreachStatementValue;
+    }
+}
+
+public sealed class BreakStatementStatementNode : StatementNode
+{
+    public BreakStatementNode BreakStatement { get; set; }
+
+    public BreakStatementStatementNode(BreakStatementNode breakStatementValue)
+    {
+        BreakStatement = breakStatementValue;
+    }
+}
+
+public sealed class ReadonlyBlockStatementStatementNode : StatementNode
+{
+    public ReadonlyBlockStatementNode ReadonlyBlock { get; set; }
+
+    public ReadonlyBlockStatementStatementNode(ReadonlyBlockStatementNode readonlyBlockValue)
+    {
+        ReadonlyBlock = readonlyBlockValue;
+    }
+}
+
+public sealed class WithVarDeclarationStatementStatementNode : StatementNode
+{
+    public WithVarDeclarationStatementNode WithVarDeclaration { get; set; }
+
+    public WithVarDeclarationStatementStatementNode(WithVarDeclarationStatementNode withVarDeclarationValue)
+    {
+        WithVarDeclaration = withVarDeclarationValue;
+    }
+}
+
+public sealed class WithTypedDeclarationStatementStatementNode : StatementNode
+{
+    public WithTypedDeclarationStatementNode WithTypedDeclaration { get; set; }
+
+    public WithTypedDeclarationStatementStatementNode(WithTypedDeclarationStatementNode withTypedDeclarationValue)
+    {
+        WithTypedDeclaration = withTypedDeclarationValue;
+    }
+}
+
+public sealed class WithDiscardDeclarationStatementStatementNode : StatementNode
+{
+    public WithDiscardDeclarationStatementNode WithDiscardDeclaration { get; set; }
+
+    public WithDiscardDeclarationStatementStatementNode(WithDiscardDeclarationStatementNode withDiscardDeclarationValue)
+    {
+        WithDiscardDeclaration = withDiscardDeclarationValue;
+    }
+}
+
+public sealed class WithPushStatementStatementNode : StatementNode
+{
+    public WithPushStatementNode WithPushStatement { get; set; }
+
+    public WithPushStatementStatementNode(WithPushStatementNode withPushStatementValue)
+    {
+        WithPushStatement = withPushStatementValue;
+    }
+}
+
+public sealed class WithVarBlockStatementStatementNode : StatementNode
+{
+    public WithVarBlockStatementNode WithVarBlockStatement { get; set; }
+
+    public WithVarBlockStatementStatementNode(WithVarBlockStatementNode withVarBlockStatementValue)
+    {
+        WithVarBlockStatement = withVarBlockStatementValue;
+    }
+}
+
+public sealed class WithBlockStatementStatementNode : StatementNode
+{
+    public WithBlockStatementNode WithBlockStatement { get; set; }
+
+    public WithBlockStatementStatementNode(WithBlockStatementNode withBlockStatementValue)
+    {
+        WithBlockStatement = withBlockStatementValue;
+    }
+}
+
+public sealed class BlockStatementStatementNode : StatementNode
+{
+    public BlockNode BlockStatement { get; set; }
+
+    public BlockStatementStatementNode(BlockNode blockStatementValue)
+    {
+        BlockStatement = blockStatementValue;
+    }
+}
+
+public sealed class UninitializedVariableStatementStatementNode : StatementNode
+{
+    public UninitializedVariableDeclarationNode UninitializedVariable { get; set; }
+
+    public UninitializedVariableStatementStatementNode(UninitializedVariableDeclarationNode uninitializedVariableValue)
+    {
+        UninitializedVariable = uninitializedVariableValue;
+    }
+}
+
+public sealed class RefRebindStatementStatementNode : StatementNode
+{
+    public RefRebindStatementNode RefRebind { get; set; }
+
+    public RefRebindStatementStatementNode(RefRebindStatementNode refRebindValue)
+    {
+        RefRebind = refRebindValue;
+    }
+}
+
+public sealed class ExpressionStatementStatementNode : StatementNode
+{
+    public ExpressionStatementNode ExpressionStatement { get; set; }
+
+    public ExpressionStatementStatementNode(ExpressionStatementNode expressionStatementValue)
+    {
+        ExpressionStatement = expressionStatementValue;
+    }
+}
+
+public sealed class TakeDeclarationStatementStatementNode : StatementNode
+{
+    public TakeDeclarationStatementNode TakeDeclaration { get; set; }
+
+    public TakeDeclarationStatementStatementNode(TakeDeclarationStatementNode takeDeclarationValue)
+    {
+        TakeDeclaration = takeDeclarationValue;
+    }
+}
+
+public sealed class ExchangeStatementStatementNode : StatementNode
+{
+    public ExchangeStatementNode Exchange { get; set; }
+
+    public ExchangeStatementStatementNode(ExchangeStatementNode exchangeValue)
+    {
+        Exchange = exchangeValue;
+    }
+}
+
+public sealed class LocalFunctionDeclarationNode : SyntaxNode, IHasModifiersNode
+{
+    public ImmutableArray<ModifierNode> Modifiers { get; set; } = ImmutableArray<ModifierNode>.Empty;
+    public TypeReferenceNode ReturnType { get; set; }
+    public Token Name { get; set; }
+    public TypeParameterListNode? TypeParams { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ParameterListNode? Parameters { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public ImmutableArray<WhereClauseNode> Constraints { get; set; } = ImmutableArray<WhereClauseNode>.Empty;
+    public BlockNode Body { get; set; }
+
+    public LocalFunctionDeclarationNode(TypeReferenceNode returnTypeValue, BlockNode bodyValue)
+    {
+        ReturnType = returnTypeValue;
+        Body = bodyValue;
+    }
+}
+
+public sealed class UninitializedVariableDeclarationNode : SyntaxNode
+{
+    public OwnershipSpecifierNode? OwnershipSpecifier { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public UninitializedVariableDeclarationNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class CastStatementPrefixNode : SyntaxNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public Token Name { get; set; }
+
+    public CastStatementPrefixNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class ReadonlyBlockStatementNode : SyntaxNode
+{
+    public Token READONLY { get; set; }
+    public BlockNode Body { get; set; }
+
+    public ReadonlyBlockStatementNode(BlockNode bodyValue)
+    {
+        Body = bodyValue;
+    }
+}
+
+public class VariableDeclarationStatementNode : SyntaxNode
+{
+}
+
+public sealed class TypedVariableDeclarationVariableDeclarationStatementNode : VariableDeclarationStatementNode
+{
+    public Token? ReadonlyModifier { get; set; }
+    public Token? READONLY { get; set; }
+    public OwnershipSpecifierNode? OwnershipSpecifier { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public TypedVariableDeclarationVariableDeclarationStatementNode(TypeReferenceNode typeValue, ExpressionNode initializerValue)
+    {
+        Type = typeValue;
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class VarTupleDeconstructionVariableDeclarationStatementNode : VariableDeclarationStatementNode
+{
+    public Token? ReadonlyModifier { get; set; }
+    public Token VAR { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public Token FirstName { get; set; }
+    public ImmutableArray<Token> RestNames { get; set; } = ImmutableArray<Token>.Empty;
+    public ImmutableArray<Token> IDENTIFIERs { get; set; } = ImmutableArray<Token>.Empty;
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public VarTupleDeconstructionVariableDeclarationStatementNode(ExpressionNode initializerValue)
+    {
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class InferredVariableDeclarationVariableDeclarationStatementNode : VariableDeclarationStatementNode
+{
+    public Token? ReadonlyModifier { get; set; }
+    public Token? READONLY { get; set; }
+    public OwnershipSpecifierNode? OwnershipSpecifier { get; set; }
+    public Token VAR { get; set; }
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public InferredVariableDeclarationVariableDeclarationStatementNode(ExpressionNode initializerValue)
+    {
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class TypedTupleDeconstructionVariableDeclarationStatementNode : VariableDeclarationStatementNode
+{
+    public Token? ReadonlyModifier { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TupleDeconstructionElementNode First { get; set; }
+    public Token COMMA { get; set; }
+    public TupleDeconstructionElementNode Rest { get; set; }
+    public ImmutableArray<TupleDeconstructionElementNode> TupleDeconstructionElements { get; set; } = ImmutableArray<TupleDeconstructionElementNode>.Empty;
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public TypedTupleDeconstructionVariableDeclarationStatementNode(TupleDeconstructionElementNode firstValue, TupleDeconstructionElementNode restValue, ExpressionNode initializerValue)
+    {
+        First = firstValue;
+        Rest = restValue;
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class TupleDeconstructionElementNode : SyntaxNode
+{
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+
+    public TupleDeconstructionElementNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class ReturnStatementNode : SyntaxNode
+{
+    public Token RETURN { get; set; }
+    public Token? RefKeyword { get; set; }
+    public ExpressionNode? Value { get; set; }
+    public Token SEMICOLON { get; set; }
+}
+
+public sealed class IfStatementNode : SyntaxNode
+{
+    public Token IF { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ExpressionNode Condition { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public BlockNode ThenBranch { get; set; }
+    public ElseClauseNode? ElseBranch { get; set; }
+
+    public IfStatementNode(ExpressionNode conditionValue, BlockNode thenBranchValue)
+    {
+        Condition = conditionValue;
+        ThenBranch = thenBranchValue;
+    }
+}
+
+public class ElseClauseNode : SyntaxNode
+{
+}
+
+public sealed class ElseIfElseClauseNode : ElseClauseNode
+{
+    public Token ELSE { get; set; }
+    public IfStatementNode ElseIf { get; set; }
+
+    public ElseIfElseClauseNode(IfStatementNode elseIfValue)
+    {
+        ElseIf = elseIfValue;
+    }
+}
+
+public sealed class ElseBlockElseClauseNode : ElseClauseNode
+{
+    public Token ELSE { get; set; }
+    public BlockNode ElseBlock { get; set; }
+
+    public ElseBlockElseClauseNode(BlockNode elseBlockValue)
+    {
+        ElseBlock = elseBlockValue;
+    }
+}
+
+public sealed class WhileStatementNode : SyntaxNode
+{
+    public Token WHILE { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ExpressionNode Condition { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public BlockNode Body { get; set; }
+
+    public WhileStatementNode(ExpressionNode conditionValue, BlockNode bodyValue)
+    {
+        Condition = conditionValue;
+        Body = bodyValue;
+    }
+}
+
+public sealed class ForStatementNode : SyntaxNode
+{
+    public Token FOR { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ForInitializerNode? Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+    public ExpressionNode? Condition { get; set; }
+    public Token SEMICOLON2 { get; set; }
+    public ExpressionNode? Iterator { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public BlockNode Body { get; set; }
+
+    public ForStatementNode(BlockNode bodyValue)
+    {
+        Body = bodyValue;
+    }
+}
+
+public class ForInitializerNode : SyntaxNode
+{
+}
+
+public sealed class ForInitializerVariableDeclarationForInitializerNode : ForInitializerNode
+{
+    public TypeReferenceNode VariableDeclaration { get; set; }
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+
+    public ForInitializerVariableDeclarationForInitializerNode(TypeReferenceNode variableDeclarationValue, ExpressionNode initializerValue)
+    {
+        VariableDeclaration = variableDeclarationValue;
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class ForInitializerVarDeclarationForInitializerNode : ForInitializerNode
+{
+    public Token VarDeclaration { get; set; }
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+
+    public ForInitializerVarDeclarationForInitializerNode(ExpressionNode initializerValue)
+    {
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class ForInitializerTypedTakeForInitializerNode : ForInitializerNode
+{
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+    public Token COLON_EQUAL { get; set; }
+    public VoidCoalescingNode Source { get; set; }
+
+    public ForInitializerTypedTakeForInitializerNode(TypeReferenceNode typeValue, VoidCoalescingNode sourceValue)
+    {
+        Type = typeValue;
+        Source = sourceValue;
+    }
+}
+
+public sealed class ForInitializerInferredTakeForInitializerNode : ForInitializerNode
+{
+    public Token VAR { get; set; }
+    public Token Name { get; set; }
+    public Token COLON_EQUAL { get; set; }
+    public VoidCoalescingNode Source { get; set; }
+
+    public ForInitializerInferredTakeForInitializerNode(VoidCoalescingNode sourceValue)
+    {
+        Source = sourceValue;
+    }
+}
+
+public sealed class ForInitializerExpressionForInitializerNode : ForInitializerNode
+{
+    public ExpressionNode Expression { get; set; }
+
+    public ForInitializerExpressionForInitializerNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public class ForeachStatementNode : SyntaxNode
+{
+}
+
+public sealed class TypedForeachForeachStatementNode : ForeachStatementNode
+{
+    public Token FOREACH { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+    public Token IN { get; set; }
+    public ExpressionNode Collection { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public BlockNode Body { get; set; }
+
+    public TypedForeachForeachStatementNode(TypeReferenceNode typeValue, ExpressionNode collectionValue, BlockNode bodyValue)
+    {
+        Type = typeValue;
+        Collection = collectionValue;
+        Body = bodyValue;
+    }
+}
+
+public sealed class VarForeachForeachStatementNode : ForeachStatementNode
+{
+    public Token FOREACH { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public Token VAR { get; set; }
+    public Token Name { get; set; }
+    public Token IN { get; set; }
+    public ExpressionNode Collection { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public BlockNode Body { get; set; }
+
+    public VarForeachForeachStatementNode(ExpressionNode collectionValue, BlockNode bodyValue)
+    {
+        Collection = collectionValue;
+        Body = bodyValue;
+    }
+}
+
+public sealed class BreakStatementNode : SyntaxNode
+{
+    public Token BREAK { get; set; }
+    public Token SEMICOLON { get; set; }
+}
+
+public sealed class RefRebindStatementNode : SyntaxNode
+{
+    public Token REF { get; set; }
+    public RefRebindNameNode Name { get; set; }
+    public Token EQUAL { get; set; }
+    public Token REF2 { get; set; }
+    public ExpressionNode Source { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public RefRebindStatementNode(RefRebindNameNode nameValue, ExpressionNode sourceValue)
+    {
+        Name = nameValue;
+        Source = sourceValue;
+    }
+}
+
+public sealed class RefRebindNameNode : SyntaxNode
+{
+    public Token Identifier { get; set; }
+}
+
+public sealed class ExpressionStatementNode : SyntaxNode
+{
+    public DiscardPrefixNode? Discard { get; set; }
+    public ExpressionNode Expression { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public ExpressionStatementNode(ExpressionNode expressionValue)
+    {
+        Expression = expressionValue;
+    }
+}
+
+public sealed class DiscardPrefixNode : SyntaxNode
+{
+    public Token DISCARD { get; set; }
+    public Token EQUAL { get; set; }
+}
+
+public class TakeDeclarationStatementNode : SyntaxNode
+{
+}
+
+public sealed class TypedTakeDeclarationTakeDeclarationStatementNode : TakeDeclarationStatementNode
+{
+    public Token? ReadonlyModifier { get; set; }
+    public OwnershipSpecifierNode? OwnershipSpecifier { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+    public Token COLON_EQUAL { get; set; }
+    public VoidCoalescingNode Source { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public TypedTakeDeclarationTakeDeclarationStatementNode(TypeReferenceNode typeValue, VoidCoalescingNode sourceValue)
+    {
+        Type = typeValue;
+        Source = sourceValue;
+    }
+}
+
+public sealed class InferredTakeDeclarationTakeDeclarationStatementNode : TakeDeclarationStatementNode
+{
+    public Token? ReadonlyModifier { get; set; }
+    public OwnershipSpecifierNode? OwnershipSpecifier { get; set; }
+    public Token VAR { get; set; }
+    public Token Name { get; set; }
+    public Token COLON_EQUAL { get; set; }
+    public VoidCoalescingNode Source { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public InferredTakeDeclarationTakeDeclarationStatementNode(VoidCoalescingNode sourceValue)
+    {
+        Source = sourceValue;
+    }
+}
+
+public sealed class ExchangeStatementNode : SyntaxNode
+{
+    public VoidCoalescingNode Left { get; set; }
+    public Token Operator { get; set; }
+    public VoidCoalescingNode Right { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public ExchangeStatementNode(VoidCoalescingNode leftValue, VoidCoalescingNode rightValue)
+    {
+        Left = leftValue;
+        Right = rightValue;
+    }
+}
+
+public sealed class WithVarDeclarationStatementNode : SyntaxNode
+{
+    public Token WITH { get; set; }
+    public Token VAR { get; set; }
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public WithVarDeclarationStatementNode(ExpressionNode initializerValue)
+    {
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class WithTypedDeclarationStatementNode : SyntaxNode
+{
+    public Token WITH { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public WithTypedDeclarationStatementNode(TypeReferenceNode typeValue, ExpressionNode initializerValue)
+    {
+        Type = typeValue;
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class WithDiscardDeclarationStatementNode : SyntaxNode
+{
+    public Token WITH { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token DISCARD { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public WithDiscardDeclarationStatementNode(TypeReferenceNode typeValue, ExpressionNode initializerValue)
+    {
+        Type = typeValue;
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class WithPushStatementNode : SyntaxNode
+{
+    public Token WITH { get; set; }
+    public ExpressionNode Value { get; set; }
+    public Token SEMICOLON { get; set; }
+
+    public WithPushStatementNode(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public sealed class WithBlockStatementNode : SyntaxNode
+{
+    public Token WITH { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ExpressionNode Expression { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public BlockNode Body { get; set; }
+
+    public WithBlockStatementNode(ExpressionNode expressionValue, BlockNode bodyValue)
+    {
+        Expression = expressionValue;
+        Body = bodyValue;
+    }
+}
+
+public sealed class WithVarBlockStatementNode : SyntaxNode
+{
+    public Token WITH { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public Token VAR { get; set; }
+    public Token Name { get; set; }
+    public Token EQUAL { get; set; }
+    public ExpressionNode Initializer { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public BlockNode Body { get; set; }
+
+    public WithVarBlockStatementNode(ExpressionNode initializerValue, BlockNode bodyValue)
+    {
+        Initializer = initializerValue;
+        Body = bodyValue;
+    }
+}
+
+public class WithClauseNode : SyntaxNode
+{
+}
+
+public sealed class ProjectedCaptureClauseWithClauseNode : WithClauseNode
+{
+    public Token WITH { get; set; }
+    public Token DISCIPLINE_SLOT { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public Token Parameter { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class LiveCaptureClauseWithClauseNode : WithClauseNode
+{
+    public Token WITH { get; set; }
+    public Token READONLY { get; set; }
+    public Token REF { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public Token Parameter { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class ReceiverCaptureClauseWithClauseNode : WithClauseNode
+{
+    public Token WITH { get; set; }
+    public Token CaptureKind { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public Token Parameter { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class ThisTierWithClauseWithClauseNode : WithClauseNode
+{
+    public Token WITH { get; set; }
+    public OwnershipSpecifierNode Tier { get; set; }
+
+    public ThisTierWithClauseWithClauseNode(OwnershipSpecifierNode tierValue)
+    {
+        Tier = tierValue;
+    }
+}
+
+public sealed class ContextWithClauseWithClauseNode : WithClauseNode
+{
+    public Token WITH { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token Name { get; set; }
+
+    public ContextWithClauseWithClauseNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public class ExpressionNode : SyntaxNode
+{
+}
+
+public sealed class LambdaFormExpressionNode : ExpressionNode
+{
+    public LambdaExpressionNode Lambda { get; set; }
+
+    public LambdaFormExpressionNode(LambdaExpressionNode lambdaValue)
+    {
+        Lambda = lambdaValue;
+    }
+}
+
+public sealed class AssignmentFormExpressionNode : ExpressionNode
+{
+    public AssignmentNode Assignment { get; set; }
+
+    public AssignmentFormExpressionNode(AssignmentNode assignmentValue)
+    {
+        Assignment = assignmentValue;
+    }
+}
+
+public sealed class AssignmentNode : SyntaxNode
+{
+    public VoidCoalescingNode Target { get; set; }
+    public AssignmentNodeGroup0? Group0 { get; set; }
+
+    public AssignmentNode(VoidCoalescingNode targetValue)
+    {
+        Target = targetValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public Token? Operator
+    {
+        get
+        {
+            if (Group0 is AssignmentNodeGroup0 present)
+            {
+                return present.Operator;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ExpressionNode? Value
+    {
+        get
+        {
+            if (Group0 is AssignmentNodeGroup0 present)
+            {
+                return present.Value;
+            }
+            return void;
+        }
+    }
+}
+
+public struct AssignmentNodeGroup0
+{
+    public Token Operator;
+    public ExpressionNode Value;
+
+    public AssignmentNodeGroup0(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public sealed class VoidCoalescingNode : SyntaxNode
+{
+    public LogicalOrNode Left { get; set; }
+    public ImmutableArray<LogicalOrNode> LogicalOrs { get; set; } = ImmutableArray<LogicalOrNode>.Empty;
+
+    public VoidCoalescingNode(LogicalOrNode leftValue)
+    {
+        Left = leftValue;
+    }
+}
+
+public sealed class LogicalOrNode : SyntaxNode
+{
+    public LogicalAndNode Left { get; set; }
+    public ImmutableArray<LogicalAndNode> LogicalAnds { get; set; } = ImmutableArray<LogicalAndNode>.Empty;
+
+    public LogicalOrNode(LogicalAndNode leftValue)
+    {
+        Left = leftValue;
+    }
+}
+
+public sealed class LogicalAndNode : SyntaxNode
+{
+    public EqualityNode Left { get; set; }
+    public ImmutableArray<EqualityNode> Equalitys { get; set; } = ImmutableArray<EqualityNode>.Empty;
+
+    public LogicalAndNode(EqualityNode leftValue)
+    {
+        Left = leftValue;
+    }
+}
+
+public sealed class EqualityNode : SyntaxNode
+{
+    public RelationalNode Left { get; set; }
+    public ImmutableArray<EqualityNodeGroup0> Group0 { get; set; } = ImmutableArray<EqualityNodeGroup0>.Empty;
+
+    public EqualityNode(RelationalNode leftValue)
+    {
+        Left = leftValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public Token Operator
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Operator;
+            }
+            return default;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public RelationalNode? Right
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Right;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<RelationalNode> Relationals
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<RelationalNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Right);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct EqualityNodeGroup0
+{
+    public Token Operator;
+    public RelationalNode Right;
+
+    public EqualityNodeGroup0(RelationalNode rightValue)
+    {
+        Right = rightValue;
+    }
+}
+
+public class RelationalNode : SyntaxNode
+{
+}
+
+public sealed class IsExpressionRelationalNode : RelationalNode
+{
+    public BitwiseOrNode Left { get; set; }
+    public Token IS { get; set; }
+    public PatternNode Pattern { get; set; }
+
+    public IsExpressionRelationalNode(BitwiseOrNode leftValue, PatternNode patternValue)
+    {
+        Left = leftValue;
+        Pattern = patternValue;
+    }
+}
+
+public sealed class AsExpressionRelationalNode : RelationalNode
+{
+    public BitwiseOrNode Left { get; set; }
+    public Token AS { get; set; }
+    public TypeReferenceNode TargetType { get; set; }
+
+    public AsExpressionRelationalNode(BitwiseOrNode leftValue, TypeReferenceNode targetTypeValue)
+    {
+        Left = leftValue;
+        TargetType = targetTypeValue;
+    }
+}
+
+public sealed class RelationalComparisonRelationalNode : RelationalNode
+{
+    public BitwiseOrNode Left { get; set; }
+    public ImmutableArray<RelationalComparisonRelationalNodeGroup0> Group0 { get; set; } = ImmutableArray<RelationalComparisonRelationalNodeGroup0>.Empty;
+
+    public RelationalComparisonRelationalNode(BitwiseOrNode leftValue)
+    {
+        Left = leftValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public Token Operator
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Operator;
+            }
+            return default;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public BitwiseOrNode? Right
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Right;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<BitwiseOrNode> BitwiseOrs
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<BitwiseOrNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Right);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct RelationalComparisonRelationalNodeGroup0
+{
+    public Token Operator;
+    public BitwiseOrNode Right;
+
+    public RelationalComparisonRelationalNodeGroup0(BitwiseOrNode rightValue)
+    {
+        Right = rightValue;
+    }
+}
+
+public sealed class BitwiseOrNode : SyntaxNode
+{
+    public BitwiseXorNode Left { get; set; }
+    public ImmutableArray<BitwiseXorNode> BitwiseXors { get; set; } = ImmutableArray<BitwiseXorNode>.Empty;
+
+    public BitwiseOrNode(BitwiseXorNode leftValue)
+    {
+        Left = leftValue;
+    }
+}
+
+public sealed class BitwiseXorNode : SyntaxNode
+{
+    public BitwiseAndNode Left { get; set; }
+    public ImmutableArray<BitwiseAndNode> BitwiseAnds { get; set; } = ImmutableArray<BitwiseAndNode>.Empty;
+
+    public BitwiseXorNode(BitwiseAndNode leftValue)
+    {
+        Left = leftValue;
+    }
+}
+
+public sealed class BitwiseAndNode : SyntaxNode
+{
+    public ShiftNode Left { get; set; }
+    public ImmutableArray<ShiftNode> Shifts { get; set; } = ImmutableArray<ShiftNode>.Empty;
+
+    public BitwiseAndNode(ShiftNode leftValue)
+    {
+        Left = leftValue;
+    }
+}
+
+public sealed class ShiftNode : SyntaxNode
+{
+    public AdditiveNode Left { get; set; }
+    public ImmutableArray<ShiftNodeGroup0> Group0 { get; set; } = ImmutableArray<ShiftNodeGroup0>.Empty;
+
+    public ShiftNode(AdditiveNode leftValue)
+    {
+        Left = leftValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ShiftOperatorNode? Operator
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Operator;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<ShiftOperatorNode> ShiftOperators
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<ShiftOperatorNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Operator);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public AdditiveNode? Right
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Right;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<AdditiveNode> Additives
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<AdditiveNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Right);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct ShiftNodeGroup0
+{
+    public ShiftOperatorNode Operator;
+    public AdditiveNode Right;
+
+    public ShiftNodeGroup0(ShiftOperatorNode operatorValue, AdditiveNode rightValue)
+    {
+        Operator = operatorValue;
+        Right = rightValue;
+    }
+}
+
+public class ShiftOperatorNode : SyntaxNode
+{
+}
+
+public sealed class LeftShiftShiftOperatorNode : ShiftOperatorNode
+{
+    public Token First { get; set; }
+    public Token Second { get; set; }
+}
+
+public sealed class RightShiftShiftOperatorNode : ShiftOperatorNode
+{
+    public Token First { get; set; }
+    public Token Second { get; set; }
+}
+
+public sealed class AdditiveNode : SyntaxNode
+{
+    public MultiplicativeNode Left { get; set; }
+    public ImmutableArray<AdditiveNodeGroup0> Group0 { get; set; } = ImmutableArray<AdditiveNodeGroup0>.Empty;
+
+    public AdditiveNode(MultiplicativeNode leftValue)
+    {
+        Left = leftValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public Token Operator
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Operator;
+            }
+            return default;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public MultiplicativeNode? Right
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Right;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<MultiplicativeNode> Multiplicatives
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<MultiplicativeNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Right);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct AdditiveNodeGroup0
+{
+    public Token Operator;
+    public MultiplicativeNode Right;
+
+    public AdditiveNodeGroup0(MultiplicativeNode rightValue)
+    {
+        Right = rightValue;
+    }
+}
+
+public sealed class MultiplicativeNode : SyntaxNode
+{
+    public RangeNode Left { get; set; }
+    public ImmutableArray<MultiplicativeNodeGroup0> Group0 { get; set; } = ImmutableArray<MultiplicativeNodeGroup0>.Empty;
+
+    public MultiplicativeNode(RangeNode leftValue)
+    {
+        Left = leftValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public Token Operator
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Operator;
+            }
+            return default;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public RangeNode? Right
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Right;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<RangeNode> Ranges
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<RangeNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.Right);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct MultiplicativeNodeGroup0
+{
+    public Token Operator;
+    public RangeNode Right;
+
+    public MultiplicativeNodeGroup0(RangeNode rightValue)
+    {
+        Right = rightValue;
+    }
+}
+
+public class RangeNode : SyntaxNode
+{
+}
+
+public sealed class RangeExpressionRangeNode : RangeNode
+{
+    public UnaryNode? Start { get; set; }
+    public Token DOTDOT { get; set; }
+    public UnaryNode? End { get; set; }
+}
+
+public sealed class NonRangeRangeNode : RangeNode
+{
+    public UnaryNode Operand { get; set; }
+
+    public NonRangeRangeNode(UnaryNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public class UnaryNode : SyntaxNode
+{
+}
+
+public sealed class CastExpressionUnaryNode : UnaryNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TypeReferenceNode TargetType { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public UnaryNode Operand { get; set; }
+
+    public CastExpressionUnaryNode(TypeReferenceNode targetTypeValue, UnaryNode operandValue)
+    {
+        TargetType = targetTypeValue;
+        Operand = operandValue;
+    }
+}
+
+public sealed class PostfixExpressionUnaryNode : UnaryNode
+{
+    public PostfixNode Primary { get; set; }
+
+    public PostfixExpressionUnaryNode(PostfixNode primaryValue)
+    {
+        Primary = primaryValue;
+    }
+}
+
+public sealed class AsyncHintBlockExpressionUnaryNode : UnaryNode
+{
+    public Token ASYNC { get; set; }
+    public Token Hint { get; set; }
+    public BlockNode Body { get; set; }
+
+    public AsyncHintBlockExpressionUnaryNode(BlockNode bodyValue)
+    {
+        Body = bodyValue;
+    }
+}
+
+public sealed class AsyncBlockExpressionUnaryNode : UnaryNode
+{
+    public Token ASYNC { get; set; }
+    public BlockNode Body { get; set; }
+
+    public AsyncBlockExpressionUnaryNode(BlockNode bodyValue)
+    {
+        Body = bodyValue;
+    }
+}
+
+public sealed class AsyncExpressionUnaryNode : UnaryNode
+{
+    public Token ASYNC { get; set; }
+    public UnaryNode Operand { get; set; }
+
+    public AsyncExpressionUnaryNode(UnaryNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public sealed class AwaitExpressionUnaryNode : UnaryNode
+{
+    public Token AWAIT { get; set; }
+    public UnaryNode Operand { get; set; }
+
+    public AwaitExpressionUnaryNode(UnaryNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public sealed class BitwiseNotUnaryNode : UnaryNode
+{
+    public Token TILDE { get; set; }
+    public UnaryNode Operand { get; set; }
+
+    public BitwiseNotUnaryNode(UnaryNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public sealed class LogicalNotUnaryNode : UnaryNode
+{
+    public Token EXCLAMATION { get; set; }
+    public UnaryNode Operand { get; set; }
+
+    public LogicalNotUnaryNode(UnaryNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public sealed class PrefixIncrementUnaryNode : UnaryNode
+{
+    public Token Operator { get; set; }
+    public UnaryNode Operand { get; set; }
+
+    public PrefixIncrementUnaryNode(UnaryNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public sealed class NegateUnaryNode : UnaryNode
+{
+    public Token MINUS { get; set; }
+    public UnaryNode Operand { get; set; }
+
+    public NegateUnaryNode(UnaryNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public sealed class FromEndExpressionUnaryNode : UnaryNode
+{
+    public Token CARET { get; set; }
+    public UnaryNode Operand { get; set; }
+
+    public FromEndExpressionUnaryNode(UnaryNode operandValue)
+    {
+        Operand = operandValue;
+    }
+}
+
+public sealed class PostfixNode : SyntaxNode
+{
+    public PrimaryNode Target { get; set; }
+    public ImmutableArray<PostfixSuffixNode> Suffix { get; set; } = ImmutableArray<PostfixSuffixNode>.Empty;
+
+    public PostfixNode(PrimaryNode targetValue)
+    {
+        Target = targetValue;
+    }
+}
+
+public class PostfixSuffixNode : SyntaxNode
+{
+}
+
+public sealed class OptionalMethodCallSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token QUESTION_DOT { get; set; }
+    public Token Name { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class OptionalMemberAccessSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token QUESTION_DOT { get; set; }
+    public Token Name { get; set; }
+}
+
+public sealed class MethodCallSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token DOT { get; set; }
+    public Token Name { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class GenericMethodGroupSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token DOT { get; set; }
+    public Token Name { get; set; }
+    public TypeArgumentListNode TypeArgs { get; set; }
+
+    public GenericMethodGroupSuffixPostfixSuffixNode(TypeArgumentListNode typeArgsValue)
+    {
+        TypeArgs = typeArgsValue;
+    }
+}
+
+public sealed class MemberAccessSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token DOT { get; set; }
+    public Token Name { get; set; }
+}
+
+public sealed class IndexSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public ExpressionNode Index { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+
+    public IndexSuffixPostfixSuffixNode(ExpressionNode indexValue)
+    {
+        Index = indexValue;
+    }
+}
+
+public sealed class InvocationSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+}
+
+public sealed class SwitchExpressionSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token SWITCH { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public SwitchArmListNode? Arms { get; set; }
+    public Token RIGHT_BRACE { get; set; }
+}
+
+public sealed class PropagationSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token EXCLAMATION { get; set; }
+}
+
+public sealed class IncrementSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token Operator { get; set; }
+}
+
+public sealed class SpreadSuffixPostfixSuffixNode : PostfixSuffixNode
+{
+    public Token ELLIPSIS { get; set; }
+}
+
+public sealed class SwitchArmListNode : SyntaxNode
+{
+    public SwitchArmNode SwitchArm { get; set; }
+    public ImmutableArray<SwitchArmNode> SwitchArms { get; set; } = ImmutableArray<SwitchArmNode>.Empty;
+    public Token? COMMA { get; set; }
+
+    public SwitchArmListNode(SwitchArmNode switchArmValue)
+    {
+        SwitchArm = switchArmValue;
+    }
+}
+
+public sealed class SwitchArmNode : SyntaxNode
+{
+    public PatternNode Pattern { get; set; }
+    public WhenGuardNode? Guard { get; set; }
+    public Token SUCH_THAT { get; set; }
+    public ExpressionNode Result { get; set; }
+
+    public SwitchArmNode(PatternNode patternValue, ExpressionNode resultValue)
+    {
+        Pattern = patternValue;
+        Result = resultValue;
+    }
+}
+
+public sealed class WhenGuardNode : SyntaxNode
+{
+    public Token WHEN { get; set; }
+    public VoidCoalescingNode Condition { get; set; }
+
+    public WhenGuardNode(VoidCoalescingNode conditionValue)
+    {
+        Condition = conditionValue;
+    }
+}
+
+public class PrimaryNode : SyntaxNode
+{
+}
+
+public sealed class IntegerLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token IntegerLiteral { get; set; }
+}
+
+public sealed class HexLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token HexLiteral { get; set; }
+}
+
+public sealed class BinaryLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token BinaryLiteral { get; set; }
+}
+
+public sealed class FloatLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token FloatLiteral { get; set; }
+}
+
+public sealed class StringLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token StringLiteral { get; set; }
+}
+
+public sealed class RegexLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token RegexLiteral { get; set; }
+}
+
+public sealed class InterpolatedStringExpressionPrimaryNode : PrimaryNode
+{
+    public InterpolatedStringNode InterpolatedString { get; set; }
+
+    public InterpolatedStringExpressionPrimaryNode(InterpolatedStringNode interpolatedStringValue)
+    {
+        InterpolatedString = interpolatedStringValue;
+    }
+}
+
+public sealed class CharLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token CharLiteral { get; set; }
+}
+
+public sealed class TrueLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token TRUE { get; set; }
+}
+
+public sealed class FalseLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token FALSE { get; set; }
+}
+
+public sealed class ThisExpressionPrimaryNode : PrimaryNode
+{
+    public Token THIS { get; set; }
+}
+
+public sealed class FieldKeywordExpressionPrimaryNode : PrimaryNode
+{
+    public Token FIELD { get; set; }
+}
+
+public sealed class ArrayCreationExpressionPrimaryNode : PrimaryNode
+{
+    public Token NEW { get; set; }
+    public ElementTypeRefNode Type { get; set; }
+    public Token LEFT_BRACKET { get; set; }
+    public ExpressionNode Size { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+
+    public ArrayCreationExpressionPrimaryNode(ElementTypeRefNode typeValue, ExpressionNode sizeValue)
+    {
+        Type = typeValue;
+        Size = sizeValue;
+    }
+}
+
+public sealed class StackallocExpressionPrimaryNode : PrimaryNode
+{
+    public Token STACKALLOC { get; set; }
+    public ElementTypeRefNode Type { get; set; }
+    public Token LEFT_BRACKET { get; set; }
+    public ExpressionNode Size { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+
+    public StackallocExpressionPrimaryNode(ElementTypeRefNode typeValue, ExpressionNode sizeValue)
+    {
+        Type = typeValue;
+        Size = sizeValue;
+    }
+}
+
+public sealed class ObjectCreationExpressionPrimaryNode : PrimaryNode
+{
+    public Token NEW { get; set; }
+    public QualifiedIdentifierNode Type { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public PropertyInitializerBlockNode? Initializer { get; set; }
+
+    public ObjectCreationExpressionPrimaryNode(QualifiedIdentifierNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class ObjectCreationExpressionNoArgsPrimaryNode : PrimaryNode
+{
+    public Token NEW { get; set; }
+    public QualifiedIdentifierNode Type { get; set; }
+    public TypeArgumentListNode? TypeArgs { get; set; }
+    public PropertyInitializerBlockNode Initializer { get; set; }
+
+    public ObjectCreationExpressionNoArgsPrimaryNode(QualifiedIdentifierNode typeValue, PropertyInitializerBlockNode initializerValue)
+    {
+        Type = typeValue;
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class TargetTypedNewExpressionPrimaryNode : PrimaryNode
+{
+    public Token NEW { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+    public PropertyInitializerBlockNode? Initializer { get; set; }
+}
+
+public sealed class AnonymousTypeExpressionPrimaryNode : PrimaryNode
+{
+    public Token NEW { get; set; }
+    public Token LEFT_BRACE { get; set; }
+    public AnonymousPropertyListNode Properties { get; set; }
+    public Token RIGHT_BRACE { get; set; }
+
+    public AnonymousTypeExpressionPrimaryNode(AnonymousPropertyListNode propertiesValue)
+    {
+        Properties = propertiesValue;
+    }
+}
+
+public sealed class TargetTypedNewExpressionNoArgsPrimaryNode : PrimaryNode
+{
+    public Token NEW { get; set; }
+    public PropertyInitializerBlockNode Initializer { get; set; }
+
+    public TargetTypedNewExpressionNoArgsPrimaryNode(PropertyInitializerBlockNode initializerValue)
+    {
+        Initializer = initializerValue;
+    }
+}
+
+public sealed class TupleLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TupleLiteralElementNode First { get; set; }
+    public Token COMMA { get; set; }
+    public TupleLiteralElementNode Rest { get; set; }
+    public ImmutableArray<TupleLiteralElementNode> TupleLiteralElements { get; set; } = ImmutableArray<TupleLiteralElementNode>.Empty;
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public TupleLiteralExpressionPrimaryNode(TupleLiteralElementNode firstValue, TupleLiteralElementNode restValue)
+    {
+        First = firstValue;
+        Rest = restValue;
+    }
+}
+
+public sealed class ParenthesizedExpressionPrimaryNode : PrimaryNode
+{
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ExpressionNode Inner { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public ParenthesizedExpressionPrimaryNode(ExpressionNode innerValue)
+    {
+        Inner = innerValue;
+    }
+}
+
+public sealed class DefaultExpressionPrimaryNode : PrimaryNode
+{
+    public Token DEFAULT { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public TypeReferenceNode Type { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public DefaultExpressionPrimaryNode(TypeReferenceNode typeValue)
+    {
+        Type = typeValue;
+    }
+}
+
+public sealed class DefaultLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token DEFAULT { get; set; }
+}
+
+public sealed class ArrayLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public Token LEFT_BRACKET { get; set; }
+    public ArrayElementListNode? Elements { get; set; }
+    public Token RIGHT_BRACKET { get; set; }
+}
+
+public sealed class GenericInvocationExpressionPrimaryNode : PrimaryNode
+{
+    public Token Name { get; set; }
+    public TypeArgumentListNode TypeArgs { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public GenericInvocationExpressionPrimaryNode(TypeArgumentListNode typeArgsValue)
+    {
+        TypeArgs = typeArgsValue;
+    }
+}
+
+public sealed class GenericTypeMethodCallExpressionPrimaryNode : PrimaryNode
+{
+    public QualifiedIdentifierNode Type { get; set; }
+    public TypeArgumentListNode TypeArgs { get; set; }
+    public Token DOT { get; set; }
+    public Token Member { get; set; }
+    public TypeArgumentListNode MethodTypeArgs { get; set; }
+    public Token LEFT_PARENTHESIS { get; set; }
+    public ArgumentListNode? Arguments { get; set; }
+    public Token RIGHT_PARENTHESIS { get; set; }
+
+    public GenericTypeMethodCallExpressionPrimaryNode(QualifiedIdentifierNode typeValue, TypeArgumentListNode typeArgsValue, TypeArgumentListNode methodTypeArgsValue)
+    {
+        Type = typeValue;
+        TypeArgs = typeArgsValue;
+        MethodTypeArgs = methodTypeArgsValue;
+    }
+}
+
+public sealed class GenericTypeMemberAccessExpressionPrimaryNode : PrimaryNode
+{
+    public QualifiedIdentifierNode Type { get; set; }
+    public TypeArgumentListNode TypeArgs { get; set; }
+    public Token DOT { get; set; }
+    public Token Member { get; set; }
+
+    public GenericTypeMemberAccessExpressionPrimaryNode(QualifiedIdentifierNode typeValue, TypeArgumentListNode typeArgsValue)
+    {
+        Type = typeValue;
+        TypeArgs = typeArgsValue;
+    }
+}
+
+public sealed class GenericNameExpressionPrimaryNode : PrimaryNode
+{
+    public Token Name { get; set; }
+    public TypeArgumentListNode TypeArgs { get; set; }
+
+    public GenericNameExpressionPrimaryNode(TypeArgumentListNode typeArgsValue)
+    {
+        TypeArgs = typeArgsValue;
+    }
+}
+
+public sealed class IdentifierExpressionPrimaryNode : PrimaryNode
+{
+    public Token Name { get; set; }
+}
+
+public sealed class TypeLiteralExpressionPrimaryNode : PrimaryNode
+{
+    public TypeReferenceNode TypeRef { get; set; }
+
+    public TypeLiteralExpressionPrimaryNode(TypeReferenceNode typeRefValue)
+    {
+        TypeRef = typeRefValue;
+    }
+}
+
+public class TupleLiteralElementNode : SyntaxNode
+{
+}
+
+public sealed class NamedTupleLiteralElementTupleLiteralElementNode : TupleLiteralElementNode
+{
+    public Token Name { get; set; }
+    public Token COLON { get; set; }
+    public ExpressionNode Value { get; set; }
+
+    public NamedTupleLiteralElementTupleLiteralElementNode(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public sealed class UnnamedTupleLiteralElementTupleLiteralElementNode : TupleLiteralElementNode
+{
+    public ExpressionNode Value { get; set; }
+
+    public UnnamedTupleLiteralElementTupleLiteralElementNode(ExpressionNode valueValue)
+    {
+        Value = valueValue;
+    }
+}
+
+public abstract IHasAttributesNode
+{
+    ImmutableArray<AttributeListNode> Attributes { get; }
+}
+
+public abstract IHasModifiersNode
+{
+    ImmutableArray<ModifierNode> Modifiers { get; }
+}
+
+public abstract IHasParametersNode
+{
+    ParameterListNode? Parameters { get; }
+}
+
+public abstract IHasBodyNode
+{
+    CallableBodyNode Body { get; }
+}
+
+public abstract IDelegateNode : IHasAttributesNode, IHasModifiersNode, IHasParametersNode, IHasBodyNode
+{
+}
+
+public abstract IFullDelegateNode : IDelegateNode
+{
+    ImmutableArray<WithClauseNode> WithClauses { get; }
+    ImmutableArray<WhereClauseNode> Constraints { get; }
+}

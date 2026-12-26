@@ -2,7 +2,7 @@
 
 C# Storm is the reference. `EmissionFixtureTests` checks that it still lowers and emits what is recorded here, and the Mist suite checks that `Source/Storm/Emit` emits the same bytes from the same lowered grammar.
 
-- `Grammars/<Name>/*.storm` is the grammar. `Small` has none because it is `Test/Fixtures/Parity/Small.storm`. `Mist` is an unmodified copy of `Source/Mist/Grammar` from MistLang 018d41dc5dd9b993749c69262fb3f16cedaab106.
+- `Grammars/<Name>/*.storm` is the grammar. `Small` has none because it is `Test/Fixtures/Parity/Small.storm`. `Mist` is an unmodified copy of `Source/Mist/Grammar` from MistLang 018d41dc5dd9b993749c69262fb3f16cedaab106. `Nodes` holds the AST shapes the others lack: self-naming rules, trait fields a node can leave out, deep groups, every shim kind and inherited traits.
 - `grammar.ir` is the lowered grammar, in the format below.
 - `artifacts.txt` has one line per artifact: name, UTF-8 length, SHA-256. `ast-shims` is the AST with obsolete shims on, and `parser-unmemoized` is the parser without a memoization plan.
 - `patterns.txt` has one pattern per line, then its tree with each class's ranges, or the failure and its message.

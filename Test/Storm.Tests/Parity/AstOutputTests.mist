@@ -1,0 +1,179 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Storm.Analyze;
+using Storm.Emit;
+using Storm.Frontend;
+using Storm.IR;
+using Storm.Output;
+using Storm.Tests.Emit;
+using Xunit;
+
+public class AstOutputTests
+{
+    public static List<EmissionContext> Grammars()
+    {
+        var names = new List<string> { "Lists", "Literals", "Mist", "Modes", "Nodes", "Predicates", "Shapes", "Traits" };
+        return names.Select(name => EmissionSnapshot.Read(Fixtures.Lines($"Grammars/{name}/grammar.ir")).Context(true, true)).ToList();
+    }
+
+    [Fact]
+    [Trait("Tier", "3")]
+    public void EveryFixtureGrammarRendersItsCompiledSource()
+    {
+        var grammars = Grammars();
+        var output = AstRenderer.Render(grammars, "object");
+
+        Assert.Empty(output.Diagnostics);
+        Assert.Equal(grammars.Count + 1, output.Files.Count);
+        foreach (var grammar in grammars)
+        {
+            var file = grammar.GrammarName + ".Ast.mist";
+            Assert.Equal(File.ReadAllText("../../../../Parity/Generated/" + file), output.Files[file]);
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "3")]
+    public void EverySlotTheParserFillsIsADeclaredPropertyOfTheSameType()
+    {
+        var count = 0;
+        foreach (var grammar in Grammars())
+        {
+            var declarations = AstPlan.Of(grammar);
+            foreach (var rule in grammar.Grammar.Rules)
+            {
+                foreach (var alternative in rule.Alternatives.Where(alternative => !(alternative.Expression is InlineBlockIR)))
+                {
+                    var name = (alternative.AlternativeName ?? "") + Names.NodeOf(rule);
+                    var declaration = declarations.Single(candidate => candidate.Name == name);
+                    foreach (var slot in NodePlanner.Slots(rule, alternative, name))
+                    {
+                        Assert.True(declaration.Properties.Single(property => property.Name == slot.Name).Type.Same(slot.Type), $"{name}.{slot.Name}");
+                        count = count + 1;
+                    }
+                }
+            }
+        }
+
+        Assert.True(count > 0);
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("SEMI next:Elem", "ElemNode Next")]
+    [InlineData("SEMI (COMMA next:Elem)?", "ElemNode? Next")]
+    [InlineData("SEMI next:Elem?", "ElemNode? Next")]
+    [InlineData("next:Elem / SEMI", "ElemNode? Next")]
+    [InlineData("next:Elem / SEMI next:Elem", "ElemNode Next")]
+    [InlineData("next:Elem / (SEMI next:Elem)?", "ElemNode? Next")]
+    [InlineData("next:IDENT / SEMI", "Token Next")]
+    [InlineData("SEMI (COMMA next:IDENT)?", "Token? Next")]
+    [InlineData("next:Elem* SEMI", "ImmutableArray<ElemNode> Next")]
+    public void ANodeAParseCanLeaveOutIsOptional(string shape, string declared)
+    {
+        Assert.Contains($"    public {declared} " + "{ get; set; }", Ast(Item(shape, true)));
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("first:Elem SEMI second:Elem", "public ItemNode(ElemNode firstValue, ElemNode secondValue)")]
+    [InlineData("first:Elem / first:Elem second:Elem", "public ItemNode(ElemNode firstValue)")]
+    [InlineData("name:IDENT first:Elem? rest:Elem*", "")]
+    [InlineData("first:Elem / second:Elem", "")]
+    [InlineData("(key:IDENT first:Elem more:Elem?)*", "public ItemNodeGroup0(ElemNode firstValue)")]
+    public void TheConstructorTakesExactlyTheNodesEveryParseSets(string shape, string constructor)
+    {
+        var constructors = Fixtures.Split(Ast(Item(shape, true)), '\n').Where(line => line.Contains("public ItemNode") && line.Contains("(")).ToList();
+
+        Assert.Equal(constructor, TextOps.Join("|", constructors.Select(line => TextOps.Slice(line, 4, line.Length))));
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShimsAppearOnlyWhenAskedFor(bool withShims)
+    {
+        Assert.Equal(withShims, Ast(Item("(a:Elem b:Elem)* SEMI", withShims)).Contains("[System.Obsolete("));
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("span:Elem", "Span")]
+    [InlineData("parent:IDENT", "Parent")]
+    [InlineData("origin:Elem*", "Origin")]
+    [InlineData("children:Elem", "Children")]
+    [InlineData("SEMI Parent", "Parent")]
+    [InlineData("(origin:Elem other:Elem)*", "Origin")]
+    public void ACaptureNamedLikeASyntaxNodeMemberIsRefused(string shape, string name)
+    {
+        var output = AstRenderer.Render(new List<EmissionContext> { Item(shape, true) }, "object");
+
+        Assert.Empty(output.Files);
+        Assert.Equal($"Rule 'Item' captures '{name}' in ItemNode, but SyntaxNode already declares that member and Mist cannot redeclare it: label the element differently", output.Diagnostics.Single());
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void AGroupFieldMayShareASyntaxNodeMembersName()
+    {
+        Assert.Contains("public ElemNode Parent;", Ast(Item("(parent:Elem other:Elem)*", false)));
+    }
+
+    [Fact]
+    [Trait("Tier", "3")]
+    public void ANameMistCannotSpellIsRefused()
+    {
+        var output = AstRenderer.Render(new List<EmissionContext> { EmissionSnapshot.Read(Fixtures.Lines("Grammars/Unicode/grammar.ir")).Context(true, true) }, "object");
+
+        Assert.Empty(output.Files);
+        Assert.Equal(2, output.Diagnostics.Count);
+        Assert.All(output.Diagnostics, message => Assert.Contains("Rule 'Mark' needs the name '__SYNTH_", message));
+    }
+
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("body:Elem", "SEMI body:Elem", "ElemNode Body { get; }", false)]
+    [InlineData("body:Elem", "SEMI (COMMA body:Elem)?", "ElemNode? Body { get; }", true)]
+    public void ATraitFieldIsOptionalOnceABoundNodeCanLeaveItOut(string first, string second, string declared, bool isFilled)
+    {
+        var bodied = new TraitIR("Bodied", new List<TraitFieldIR> { new TraitFieldIR("body", "Elem", false, StormFieldCardinality.One) }, new List<TraitIR>());
+        var wider = new TraitIR("Wider", new List<TraitFieldIR>(), new List<TraitIR> { bodied });
+        var bindings = new Dictionary<string, List<TraitIR>>();
+        bindings["Item"] = new List<TraitIR> { wider, bodied, bodied };
+        bindings["Other"] = new List<TraitIR> { bodied };
+        var rules = new List<RuleIR> { Storm.Tests.Emit.Shape.Rule("Elem"), Storm.Tests.Emit.Shape.Item(first), new RuleIR("Other", new List<RuleAlternativeIR> { Storm.Tests.Emit.Shape.Alternative(second) }) };
+        var ast = Ast(new EmissionContext("N", "G", new GrammarIR(new List<TokenIR>(), rules), MemoizationPlan.Empty(), new List<TraitIR> { bodied, wider }, bindings, false));
+
+        Assert.Contains("class ItemNode : SyntaxNode, IWiderNode, IBodiedNode\n", ast);
+        Assert.Contains("public abstract IBodiedNode\n{\n    " + declared + "\n}\n\npublic abstract IWiderNode : IBodiedNode\n{\n}\n", ast);
+        Assert.Equal(isFilled, ast.Contains("ElemNode? IBodiedNode.Body { get { return Body; } }"));
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void TheRuntimeDispatchesEveryGrammarItIsRenderedWith()
+    {
+        var other = new EmissionContext("M", "H", new GrammarIR(new List<TokenIR>(), new List<RuleIR> { Storm.Tests.Emit.Shape.Item("only:Elem") }));
+        var runtime = AstRenderer.Render(new List<EmissionContext> { Item("only:Elem", false), other }, "global::Example.Origin").Files["Storm.Runtime.mist"];
+
+        Assert.Contains("if (this is N.ItemNode node)", runtime);
+        Assert.Contains("if (this is M.ItemNode node)", runtime);
+        Assert.DoesNotContain("N.ElemNode node", runtime);
+        Assert.Contains("public Example.Origin? Origin { get; set; }", runtime);
+    }
+
+    private static EmissionContext Item(string shape, bool withShims)
+    {
+        var grammar = new GrammarIR(new List<TokenIR>(), new List<RuleIR> { Storm.Tests.Emit.Shape.Rule("Elem"), Storm.Tests.Emit.Shape.Item(shape) });
+        return new EmissionContext("N", "G", grammar, MemoizationPlan.Empty(), new List<TraitIR>(), new Dictionary<string, List<TraitIR>>(), withShims);
+    }
+
+    private static string Ast(EmissionContext context)
+    {
+        var output = AstRenderer.Render(new List<EmissionContext> { context }, "object");
+        Assert.Empty(output.Diagnostics);
+        return output.Files["G.Ast.mist"];
+    }
+}

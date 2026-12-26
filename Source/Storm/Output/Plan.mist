@@ -69,6 +69,7 @@ public class ListPlan
     public Slot Tail;
     public System.Collections.Generic.List<RuleShape> Checks;
     public string OriginType;
+    public System.Collections.Generic.List<Storm.Emit.EmissionContext> Companions;
 
     public ListPlan(string scope, string grammar, LexicalSymbol keyword, LexicalSymbol word,
         LexicalSymbol separator, LexicalSymbol spaces, string leaf, Slot capture,
@@ -87,6 +88,7 @@ public class ListPlan
         Tail = tail;
         Checks = new System.Collections.Generic.List<RuleShape>();
         OriginType = "object";
+        Companions = new System.Collections.Generic.List<Storm.Emit.EmissionContext>();
     }
 
     public System.Collections.Generic.List<NodeSlots> Nodes()

@@ -39,6 +39,7 @@ public class OutputTests
     public void EveryArtifactMatchesItsCompiledSource()
     {
         var plan = Fixture();
+        plan.Companions.AddRange(AstOutputTests.Grammars());
         var output = MistRenderer.Render(plan);
         Assert.Equal(4, output.Files.Count);
         foreach (Artifact artifact in plan.Manifest())

@@ -1,0 +1,108 @@
+node AdditiveNode : SyntaxNode
+  Left: MultiplicativeNode write=True
+  Group0: [AdditiveNodeGroup0] write=True
+  Op: Token write=False obsolete=Use Group0
+  Right: MultiplicativeNode write=False obsolete=Use Group0
+  Multiplicatives: [MultiplicativeNode] write=False obsolete=Use Group0
+  read Op = Group0[1].Op
+  read Right = Group0[1].Right
+  read Multiplicatives = Group0[0].Right,Group0[1].Right
+  children 0 = Left Group0[0].Right Group0[1].Right
+group AdditiveNodeGroup0
+  Op: Token
+  Right: MultiplicativeNode
+node FlatStartNode : StartNode
+  List: RepeatNode write=True
+  children 0 = List
+node LeafNode : SyntaxNode
+  IDENT: Token write=True
+node MaybeNode : SyntaxNode
+  Group0: MaybeNodeGroup0? write=True
+  C: LeafNode write=True
+  Leaf: LeafNode write=True
+  Tail: LeafNode write=True
+  Marks: [Token] write=True
+  A: LeafNode write=False obsolete=Use Group0
+  B: LeafNode write=False obsolete=Use Group0
+  read A = Group0.A
+  read B = Group0.B
+  children 0 = Group0.A Group0.B C Tail
+group MaybeNodeGroup0
+  A: LeafNode
+  B: LeafNode
+node MixedNode : SyntaxNode
+  Group0: [MixedNodeGroup0] write=True
+  Held: [LeafNode] write=True
+  More: [LeafNode] write=True
+  Opt: LeafNode write=True
+  Opts: Token? write=True
+  Inner: LeafNode write=False obsolete=Use Group0
+  Leafs: [LeafNode] write=False obsolete=Use Group0
+  Other: LeafNode write=False obsolete=Use Group0
+  Leafs2: [LeafNode] write=False obsolete=Use Group0
+  read Inner = Group0[1].Inner
+  read Leafs = Group0[0].Inner,Group0[1].Inner
+  read Other = Group0[1].Other
+  read Leafs2 = Group0[0].Other,Group0[1].Other
+  children 0 = Group0[0].Inner Group0[0].Other Group0[1].Inner Group0[1].Other More[0] More[1] Opt
+group MixedNodeGroup0
+  Inner: LeafNode
+  Other: LeafNode
+node MultiplicativeNode : SyntaxNode
+  Left: LeafNode write=True
+  Group0: [MultiplicativeNodeGroup0] write=True
+  Op: Token write=False obsolete=Use Group0
+  Right: LeafNode write=False obsolete=Use Group0
+  Leafs: [LeafNode] write=False obsolete=Use Group0
+  read Op = Group0[1].Op
+  read Right = Group0[1].Right
+  read Leafs = Group0[0].Right,Group0[1].Right
+  children 0 = Left Group0[0].Right Group0[1].Right
+group MultiplicativeNodeGroup0
+  Op: Token
+  Right: LeafNode
+node NamesNode : SyntaxNode
+  Names: [Token] write=True
+  COMMAs: [Token] write=True
+  Last: Token write=True
+node NestedStartNode : StartNode
+  LP: Token write=True
+  Start: StartNode write=True
+  RP: Token write=True
+  children 0 = Start
+node OtherStartNode : StartNode
+  Mixed: MixedNode write=True
+  children 0 = Mixed
+node RepeatNode : SyntaxNode
+  Leafs: [LeafNode] write=True
+  Leaf: LeafNode write=True
+  Leaf2: LeafNode write=True
+  Additives: [AdditiveNode] write=True
+  children 0 = Leafs[0] Leafs[1] Leaf Leaf2 Additives[0] Additives[1]
+node SignsNode : SyntaxNode
+  Op: [Token] write=True
+  First: LeafNode write=True
+  SEMIs: [Token] write=True
+  children 0 = First
+base StartNode : SyntaxNode
+node TreeNode : SyntaxNode
+  LP: Token write=True
+  Group0: [TreeNodeGroup0] write=True
+  RP: Token write=True
+  Key: Token write=False obsolete=Use Group0
+  read Key = Group0[1].Key
+  children 0 = Group0[0].Group0.Value Group0[0].Group0.Group0[0].Extra Group0[0].Group0.Group0[1].Extra Group0[0].Group1[0].Under Group0[0].Group1[0].Over Group0[0].Group1[1].Under Group0[0].Group1[1].Over Group0[1].Group0.Value Group0[1].Group0.Group0[0].Extra Group0[1].Group0.Group0[1].Extra Group0[1].Group1[0].Under Group0[1].Group1[0].Over Group0[1].Group1[1].Under Group0[1].Group1[1].Over
+group TreeNodeGroup0
+  Key: Token
+  Group0: TreeNodeGroup0+TreeNodeGroup0Group0?
+  Group1: [TreeNodeGroup0+TreeNodeGroup0Group1]
+group TreeNodeGroup0+TreeNodeGroup0Group0
+  Op: Token
+  Value: LeafNode
+  Group0: [TreeNodeGroup0+TreeNodeGroup0Group0+TreeNodeGroup0Group0Group0]
+group TreeNodeGroup0+TreeNodeGroup0Group0+TreeNodeGroup0Group0Group0
+  Extra: LeafNode
+  Also: Token
+group TreeNodeGroup0+TreeNodeGroup0Group1
+  Under: LeafNode
+  Over: LeafNode

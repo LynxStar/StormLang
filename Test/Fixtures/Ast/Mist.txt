@@ -1,0 +1,2040 @@
+node AbstractKeywordTypeKeywordNode : TypeKeywordNode
+  ABSTRACT: Token write=True
+base AccessorDeclarationNode : SyntaxNode
+base AccessorPromiseNode : SyntaxNode
+node AdditiveNode : SyntaxNode
+  Left: MultiplicativeNode write=True
+  Group0: [AdditiveNodeGroup0] write=True
+  Operator: Token write=False obsolete=Use Group0
+  Right: MultiplicativeNode write=False obsolete=Use Group0
+  Multiplicatives: [MultiplicativeNode] write=False obsolete=Use Group0
+  read Operator = Group0[1].Operator
+  read Right = Group0[1].Right
+  read Multiplicatives = Group0[0].Right,Group0[1].Right
+  children 0 = Left Group0[0].Right Group0[1].Right
+group AdditiveNodeGroup0
+  Operator: Token
+  Right: MultiplicativeNode
+node AdhocRefinementConstraintWhereClauseNode : WhereClauseNode
+  WHERE: Token write=True
+  Name: Token write=True
+  Predicate: AndPatternNode write=True
+  children 0 = Predicate
+node AffineConstraintConstraintNode : ConstraintNode
+  AFFINE: Token write=True
+node AffineModifierModifierNode : ModifierNode
+  AFFINE: Token write=True
+node AndPatternNode : SyntaxNode
+  Left: UnaryPatternNode write=True
+  UnaryPatterns: [UnaryPatternNode] write=True
+  children 0 = Left UnaryPatterns[0] UnaryPatterns[1]
+node AnonymousPropertyListNode : SyntaxNode
+  AnonymousProperty: AnonymousPropertyNode write=True
+  AnonymousPropertys: [AnonymousPropertyNode] write=True
+  COMMA: Token? write=True
+  children 0 = AnonymousProperty AnonymousPropertys[0] AnonymousPropertys[1]
+base AnonymousPropertyNode : SyntaxNode
+node AnonymousTypeExpressionPrimaryNode : PrimaryNode
+  NEW: Token write=True
+  LEFT_BRACE: Token write=True
+  Properties: AnonymousPropertyListNode write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Properties
+node ArgumentListNode : SyntaxNode
+  Argument: ArgumentNode write=True
+  Arguments: [ArgumentNode] write=True
+  children 0 = Argument Arguments[0] Arguments[1]
+base ArgumentNode : SyntaxNode
+node ArrayCreationExpressionPrimaryNode : PrimaryNode
+  NEW: Token write=True
+  Type: ElementTypeRefNode write=True
+  LEFT_BRACKET: Token write=True
+  Size: ExpressionNode write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = Type Size
+node ArrayElementListNode : SyntaxNode
+  First: ExpressionNode write=True
+  Expressions: [ExpressionNode] write=True
+  COMMA: Token? write=True
+  children 0 = First Expressions[0] Expressions[1]
+node ArrayLiteralExpressionPrimaryNode : PrimaryNode
+  LEFT_BRACKET: Token write=True
+  Elements: ArrayElementListNode write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = Elements
+base ArrayRankSuffixNode : SyntaxNode
+node AsExpressionRelationalNode : RelationalNode
+  Left: BitwiseOrNode write=True
+  AS: Token write=True
+  TargetType: TypeReferenceNode write=True
+  children 0 = Left TargetType
+node AssignmentFormExpressionNode : ExpressionNode
+  Assignment: AssignmentNode write=True
+  children 0 = Assignment
+node AssignmentNode : SyntaxNode
+  Target: VoidCoalescingNode write=True
+  Group0: AssignmentNodeGroup0? write=True
+  Operator: Token? write=False obsolete=Use Group0
+  Value: ExpressionNode write=False obsolete=Use Group0
+  read Operator = Group0.Operator
+  read Value = Group0.Value
+  children 0 = Target Group0.Value
+group AssignmentNodeGroup0
+  Operator: Token
+  Value: ExpressionNode
+node AssociatedTypeMemberMemberDeclarationNode : MemberDeclarationNode
+  AssociatedType: AssociatedTypeSlotDeclarationNode write=True
+  children 0 = AssociatedType
+node AssociatedTypeSlotDeclarationNode : SyntaxNode, IHasModifiersNode
+  Modifiers: [ModifierNode] write=True
+  TYPE: Token write=True
+  Name: Token write=True
+  TypeParams: TypeParameterListNode write=True
+  Group0: AssociatedTypeSlotDeclarationNodeGroup0? write=True
+  ConstraintClause: ConstraintListNode write=True
+  SEMICOLON: Token write=True
+  Constraints: ConstraintListNode write=False obsolete=Use Group0
+  SlotWhereConstraints: [WhereClauseNode] write=False obsolete=Use Group0
+  read Constraints = Group0.Constraints
+  read SlotWhereConstraints = Group0.SlotWhereConstraints[0],Group0.SlotWhereConstraints[1]
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Modifiers[0] Modifiers[1] TypeParams Group0.Constraints Group0.SlotWhereConstraints[0] Group0.SlotWhereConstraints[1]
+group AssociatedTypeSlotDeclarationNodeGroup0
+  Constraints: ConstraintListNode
+  SlotWhereConstraints: [WhereClauseNode]
+node AsyncBlockExpressionUnaryNode : UnaryNode
+  ASYNC: Token write=True
+  Body: BlockNode write=True
+  children 0 = Body
+node AsyncExpressionUnaryNode : UnaryNode
+  ASYNC: Token write=True
+  Operand: UnaryNode write=True
+  children 0 = Operand
+node AsyncHintBlockExpressionUnaryNode : UnaryNode
+  ASYNC: Token write=True
+  Hint: Token write=True
+  Body: BlockNode write=True
+  children 0 = Body
+node AsyncLambdaModifierLambdaModifierNode : LambdaModifierNode
+  ASYNC: Token write=True
+node AsyncModifierModifierNode : ModifierNode
+  ASYNC: Token write=True
+node AttributeArgumentListNode : SyntaxNode
+  AttributeArgument: AttributeArgumentNode write=True
+  AttributeArguments: [AttributeArgumentNode] write=True
+  children 0 = AttributeArgument AttributeArguments[0] AttributeArguments[1]
+base AttributeArgumentNode : SyntaxNode
+node AttributeArgumentsNode : SyntaxNode
+  LEFT_PARENTHESIS: Token write=True
+  ArgList: AttributeArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = ArgList
+base AttributeExpressionNode : SyntaxNode
+node AttributeListNode : SyntaxNode
+  LEFT_BRACKET: Token write=True
+  Attribute: AttributeNode write=True
+  Attributes: [AttributeNode] write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = Attribute Attributes[0] Attributes[1]
+node AttributeNode : SyntaxNode
+  Name: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  Arguments: AttributeArgumentsNode write=True
+  children 0 = Name TypeArgs Arguments
+node AutoGetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  GET: Token write=True
+  SEMICOLON: Token write=True
+  children 0 = Promise AccessorModifier
+node AutoInitAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  INIT: Token write=True
+  SEMICOLON: Token write=True
+  children 0 = Promise AccessorModifier
+node AutoSetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  SET: Token write=True
+  SEMICOLON: Token write=True
+  children 0 = Promise AccessorModifier
+node AwaitExpressionUnaryNode : UnaryNode
+  AWAIT: Token write=True
+  Operand: UnaryNode write=True
+  children 0 = Operand
+node BareKeywordFunctionTypeResultlessFunctionTypeNode : ResultlessFunctionTypeNode
+  PURE: Token? write=True
+  FUNC: Token write=True
+node BareTypePatternPrimaryPatternNode : PrimaryPatternNode
+  Type: TypeReferenceNode write=True
+  children 0 = Type
+node BaseChainConstructorChainNode : ConstructorChainNode
+  COLON: Token write=True
+  BASE: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Arguments
+node BaseListNode : SyntaxNode
+  First: BaseTypeRefNode write=True
+  BaseTypeRefs: [BaseTypeRefNode] write=True
+  children 0 = First BaseTypeRefs[0] BaseTypeRefs[1]
+node BaseTypeEnclosingNode : SyntaxNode
+  OuterArgs: TypeArgumentListNode write=True
+  DOT: Token write=True
+  Nested: QualifiedIdentifierNode write=True
+  children 0 = OuterArgs Nested
+node BaseTypeRefNode : SyntaxNode
+  Name: QualifiedIdentifierNode write=True
+  Enclosing: BaseTypeEnclosingNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  Spread: Token? write=True
+  children 0 = Name Enclosing TypeArgs
+node BinaryLiteralExpressionPrimaryNode : PrimaryNode
+  BinaryLiteral: Token write=True
+node BinaryLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+  Literal: Token write=True
+node BitwiseAndNode : SyntaxNode
+  Left: ShiftNode write=True
+  Shifts: [ShiftNode] write=True
+  children 0 = Left Shifts[0] Shifts[1]
+node BitwiseNotUnaryNode : UnaryNode
+  TILDE: Token write=True
+  Operand: UnaryNode write=True
+  children 0 = Operand
+node BitwiseOrNode : SyntaxNode
+  Left: BitwiseXorNode write=True
+  BitwiseXors: [BitwiseXorNode] write=True
+  children 0 = Left BitwiseXors[0] BitwiseXors[1]
+node BitwiseXorNode : SyntaxNode
+  Left: BitwiseAndNode write=True
+  BitwiseAnds: [BitwiseAndNode] write=True
+  children 0 = Left BitwiseAnds[0] BitwiseAnds[1]
+node BlockGetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  GET: Token write=True
+  Body: BlockNode write=True
+  children 0 = Promise AccessorModifier Body
+node BlockIndexerBodyIndexerBodyNode : IndexerBodyNode
+  LEFT_BRACE: Token write=True
+  Accessors: [AccessorDeclarationNode] write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Accessors[0] Accessors[1]
+node BlockInitAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  INIT: Token write=True
+  Body: BlockNode write=True
+  children 0 = Promise AccessorModifier Body
+node BlockLambdaLambdaExpressionNode : LambdaExpressionNode
+  Modifiers: [LambdaModifierNode] write=True
+  Params: LambdaParameterListNode write=True
+  SUCH_THAT: Token write=True
+  Body: BlockNode write=True
+  children 0 = Modifiers[0] Modifiers[1] Params Body
+node BlockNamespaceNamespaceDeclarationNode : NamespaceDeclarationNode
+  NAMESPACE: Token write=True
+  Name: QualifiedIdentifierNode write=True
+  LEFT_BRACE: Token write=True
+  Body: [NamespaceBodyItemNode] write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Name Body[0] Body[1]
+node BlockNode : SyntaxNode
+  LEFT_BRACE: Token write=True
+  Statements: [StatementNode] write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Statements[0] Statements[1]
+node BlockPropertyPropertyDeclarationNode : PropertyDeclarationNode, IHasModifiersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  Type: TypeReferenceNode write=True
+  Closing: ClosingQualifierNode write=True
+  Name: Token write=True
+  LEFT_BRACE: Token write=True
+  Accessors: [AccessorDeclarationNode] write=True
+  RIGHT_BRACE: Token write=True
+  Initializer: ExpressionNode write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] Type Closing Accessors[0] Accessors[1] Initializer
+node BlockSetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  SET: Token write=True
+  Body: BlockNode write=True
+  children 0 = Promise AccessorModifier Body
+node BlockStatementStatementNode : StatementNode
+  BlockStatement: BlockNode write=True
+  children 0 = BlockStatement
+node BodyTypeTypeDeclarationNode : TypeDeclarationNode
+  TypeBody: TypeBodyDeclarationNode write=True
+  children 0 = TypeBody
+node BoolTypePrimitiveTypeNode : PrimitiveTypeNode
+  BOOL: Token write=True
+node BorrowedSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+  BORROWED: Token write=True
+node BracketedPackListNode : SyntaxNode
+  TypeReference: TypeReferenceNode write=True
+  TypeReferences: [TypeReferenceNode] write=True
+  children 0 = TypeReference TypeReferences[0] TypeReferences[1]
+node BracketedPackTypeArgumentTypeArgumentNode : TypeArgumentNode
+  LEFT_BRACKET: Token write=True
+  PackElements: BracketedPackListNode write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = PackElements
+node BreakStatementNode : SyntaxNode
+  BREAK: Token write=True
+  SEMICOLON: Token write=True
+node BreakStatementStatementNode : StatementNode
+  BreakStatement: BreakStatementNode write=True
+  children 0 = BreakStatement
+node ByteTypePrimitiveTypeNode : PrimitiveTypeNode
+  BYTE: Token write=True
+node CallableBlockBodyCallableBodyNode : CallableBodyNode
+  Block: BlockNode write=True
+  children 0 = Block
+base CallableBodyNode : SyntaxNode
+node CallableNoBodyCallableBodyNode : CallableBodyNode
+  SEMICOLON: Token write=True
+node CastExpressionUnaryNode : UnaryNode
+  LEFT_PARENTHESIS: Token write=True
+  TargetType: TypeReferenceNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Operand: UnaryNode write=True
+  children 0 = TargetType Operand
+node CastOperatorDeclarationNode : SyntaxNode, IDelegateNode, IHasAttributesNode, IHasBodyNode, IHasModifiersNode, IHasParametersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  CastKind: CastOperatorKindNode write=True
+  OPERATOR: Token write=True
+  TargetType: TypeReferenceNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Parameters: ParameterListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Body: CallableBodyNode write=True
+  read IHasAttributesNode.Attributes = Attributes[0],Attributes[1]
+  read IHasBodyNode.Body = Body
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  read IHasParametersNode.Parameters = Parameters
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] CastKind TargetType Parameters Body
+base CastOperatorKindNode : SyntaxNode
+node CastOperatorMemberMemberDeclarationNode : MemberDeclarationNode
+  CastOperator: CastOperatorDeclarationNode write=True
+  children 0 = CastOperator
+node CastStatementPrefixNode : SyntaxNode
+  LEFT_PARENTHESIS: Token write=True
+  Type: TypeReferenceNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Name: Token write=True
+  children 0 = Type
+node CharConstantConstantLiteralNode : ConstantLiteralNode
+  Value: Token write=True
+node CharLiteralExpressionPrimaryNode : PrimaryNode
+  CharLiteral: Token write=True
+node CharLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+  Literal: Token write=True
+node CharTypePrimitiveTypeNode : PrimitiveTypeNode
+  CHAR: Token write=True
+node ClassConstraintConstraintNode : ConstraintNode
+  CLASS: Token write=True
+node ClassKeywordTypeKeywordNode : TypeKeywordNode
+  CLASS: Token write=True
+node ClosingQualifierNode : SyntaxNode
+  AbstractName: Token write=True
+  AbstractTypeArgs: TypeArgumentListNode write=True
+  DOT: Token write=True
+  children 0 = AbstractTypeArgs
+node CollectionElementAssignmentPropertyAssignmentNode : PropertyAssignmentNode
+  Value: ExpressionNode write=True
+  children 0 = Value
+node CompilationUnitNode : SyntaxNode
+  Usings: [UsingDeclarationNode] write=True
+  Items: [TopLevelItemNode] write=True
+  children 0 = Usings[0] Usings[1] Items[0] Items[1]
+node CompoundRefinementPredicateRefinementPredicateNode : RefinementPredicateNode
+  AND: Token write=True
+  First: UnaryPatternNode write=True
+  UnaryPatterns: [UnaryPatternNode] write=True
+  children 0 = First UnaryPatterns[0] UnaryPatterns[1]
+base ConstantLiteralNode : SyntaxNode
+node ConstantPatternPrimaryPatternNode : PrimaryPatternNode
+  Literal: ConstantLiteralNode write=True
+  children 0 = Literal
+node ConstraintListNode : SyntaxNode
+  Constraint: ConstraintNode write=True
+  Constraints: [ConstraintNode] write=True
+  children 0 = Constraint Constraints[0] Constraints[1]
+base ConstraintNode : SyntaxNode
+node ConstraintParameterTypeListNode : SyntaxNode
+  TypeReference: TypeReferenceNode write=True
+  TypeReferences: [TypeReferenceNode] write=True
+  children 0 = TypeReference TypeReferences[0] TypeReferences[1]
+base ConstructorChainNode : SyntaxNode
+node ConstructorConstraintConstraintNode : ConstraintNode
+  NEW: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  ParamTypes: ConstraintParameterTypeListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = ParamTypes
+node ConstructorDeclarationNode : SyntaxNode, IDelegateNode, IFullDelegateNode, IHasAttributesNode, IHasBodyNode, IHasModifiersNode, IHasParametersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  Name: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Parameters: ParameterListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  WithClauses: [WithClauseNode] write=True
+  Constraints: [WhereClauseNode] write=True
+  Chain: ConstructorChainNode write=True
+  Body: CallableBodyNode write=True
+  read IFullDelegateNode.WithClauses = WithClauses[0],WithClauses[1]
+  read IFullDelegateNode.Constraints = Constraints[0],Constraints[1]
+  read IHasAttributesNode.Attributes = Attributes[0],Attributes[1]
+  read IHasBodyNode.Body = Body
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  read IHasParametersNode.Parameters = Parameters
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] Parameters WithClauses[0] WithClauses[1] Constraints[0] Constraints[1] Chain Body
+node ConstructorMemberMemberDeclarationNode : MemberDeclarationNode
+  Constructor: ConstructorDeclarationNode write=True
+  children 0 = Constructor
+node ContextWithClauseWithClauseNode : WithClauseNode
+  WITH: Token write=True
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  children 0 = Type
+node DecimalTypePrimitiveTypeNode : PrimitiveTypeNode
+  DECIMAL: Token write=True
+node DefaultBlockDeclarationNode : SyntaxNode
+  DEFAULT: Token write=True
+  LEFT_BRACE: Token write=True
+  Entries: [DefaultFieldInitializerNode] write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Entries[0] Entries[1]
+node DefaultBlockMemberMemberDeclarationNode : MemberDeclarationNode
+  DefaultBlock: DefaultBlockDeclarationNode write=True
+  children 0 = DefaultBlock
+node DefaultConstraintConstraintNode : ConstraintNode
+  DEFAULT: Token write=True
+node DefaultExpressionPrimaryNode : PrimaryNode
+  DEFAULT: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Type: TypeReferenceNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Type
+base DefaultFieldInitializerNode : SyntaxNode
+node DefaultFieldOverrideDefaultFieldInitializerNode : DefaultFieldInitializerNode
+  FieldName: Token write=True
+  EQUAL: Token write=True
+  Value: ExpressionNode write=True
+  children 0 = Value
+node DefaultLiteralExpressionPrimaryNode : PrimaryNode
+  DEFAULT: Token write=True
+node DefaultNestedOverrideNode : SyntaxNode
+  FieldName: Token write=True
+  EQUAL: Token write=True
+  Value: ExpressionNode write=True
+  children 0 = Value
+node DefaultTypeBindingDefaultFieldInitializerNode : DefaultFieldInitializerNode
+  FieldName: Token write=True
+  COLON: Token write=True
+  TypeName: TypeReferenceNode write=True
+  NestedEntries: [DefaultNestedOverrideNode] write=True
+  RIGHT_BRACE: Token? write=True
+  children 0 = TypeName NestedEntries[0] NestedEntries[1]
+node DependentTypeParameterTypeParameterNode : TypeParameterNode
+  Name: Token write=True
+  COLON: Token write=True
+  ValueType: PrimitiveTypeNode write=True
+  children 0 = ValueType
+node DirectPatternUnaryPatternNode : UnaryPatternNode
+  Primary: PrimaryPatternNode write=True
+  children 0 = Primary
+node DiscardPatternPrimaryPatternNode : PrimaryPatternNode
+  DISCARD: Token write=True
+node DiscardPrefixNode : SyntaxNode
+  DISCARD: Token write=True
+  EQUAL: Token write=True
+node DoubleTypePrimitiveTypeNode : PrimitiveTypeNode
+  DOUBLE: Token write=True
+base ElementTypeRefNode : SyntaxNode
+node ElseBlockElseClauseNode : ElseClauseNode
+  ELSE: Token write=True
+  ElseBlock: BlockNode write=True
+  children 0 = ElseBlock
+base ElseClauseNode : SyntaxNode
+node ElseIfElseClauseNode : ElseClauseNode
+  ELSE: Token write=True
+  ElseIf: IfStatementNode write=True
+  children 0 = ElseIf
+node EmptyKeywordFunctionTypeResultlessFunctionTypeNode : ResultlessFunctionTypeNode
+  PURE: Token? write=True
+  FUNC: Token write=True
+  LESS_THAN: Token write=True
+  GREATER_THAN: Token write=True
+node EmptyNamedFunctionTypeResultlessFunctionTypeNode : ResultlessFunctionTypeNode
+  PURE: Token? write=True
+  __SYNTH_Func: Token write=True
+  LESS_THAN: Token write=True
+  Close: Token write=True
+node EmptyQualifiedFunctionTypeResultlessFunctionTypeNode : ResultlessFunctionTypeNode
+  PURE: Token? write=True
+  __SYNTH_Standard: Token write=True
+  DOT: Token write=True
+  __SYNTH_Func: Token write=True
+  LESS_THAN: Token write=True
+  Close: Token write=True
+node EmptyStorageClauseWhereClauseNode : WhereClauseNode
+  WHERE: Token write=True
+  Field: Token write=True
+  LEFT_BRACKET: Token write=True
+  Index: Token write=True
+  RIGHT_BRACKET: Token write=True
+  IS: Token write=True
+  VOID: Token write=True
+node EnumDeclarationNode : SyntaxNode, IHasModifiersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  Packed: PackedSpecifierNode write=True
+  ENUM: Token write=True
+  Name: Token write=True
+  Type: TypeReferenceNode write=True
+  TypeAnnotation: TypeReferenceNode write=True
+  LEFT_BRACE: Token write=True
+  Members: EnumMemberListNode write=True
+  RIGHT_BRACE: Token write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] Packed Type Members
+node EnumMemberListNode : SyntaxNode
+  EnumMember: EnumMemberNode write=True
+  EnumMembers: [EnumMemberNode] write=True
+  COMMA: Token? write=True
+  children 0 = EnumMember EnumMembers[0] EnumMembers[1]
+node EnumMemberNode : SyntaxNode
+  IsDefault: Token? write=True
+  Name: Token write=True
+  Count: ExpressionNode write=True
+  Skip: ExpressionNode write=True
+  Value: ExpressionNode write=True
+  children 0 = Count Value
+node EnumTypeTypeDeclarationNode : TypeDeclarationNode
+  EnumDeclaration: EnumDeclarationNode write=True
+  children 0 = EnumDeclaration
+node EqualEqualOpOperatorSymbolNode : OperatorSymbolNode
+  EQUAL_EQUAL: Token write=True
+node EqualRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+  EQUAL_EQUAL: Token write=True
+  Constant: BitwiseXorNode write=True
+  children 0 = Constant
+node EqualityNode : SyntaxNode
+  Left: RelationalNode write=True
+  Group0: [EqualityNodeGroup0] write=True
+  Operator: Token write=False obsolete=Use Group0
+  Right: RelationalNode write=False obsolete=Use Group0
+  Relationals: [RelationalNode] write=False obsolete=Use Group0
+  read Operator = Group0[1].Operator
+  read Right = Group0[1].Right
+  read Relationals = Group0[0].Right,Group0[1].Right
+  children 0 = Left Group0[0].Right Group0[1].Right
+group EqualityNodeGroup0
+  Operator: Token
+  Right: RelationalNode
+node ExchangeStatementNode : SyntaxNode
+  Left: VoidCoalescingNode write=True
+  Operator: Token write=True
+  Right: VoidCoalescingNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Left Right
+node ExchangeStatementStatementNode : StatementNode
+  Exchange: ExchangeStatementNode write=True
+  children 0 = Exchange
+node ExclamationOpOperatorSymbolNode : OperatorSymbolNode
+  EXCLAMATION: Token write=True
+node ExplicitAnonymousPropertyAnonymousPropertyNode : AnonymousPropertyNode
+  Name: Token write=True
+  EQUAL: Token write=True
+  Value: ExpressionNode write=True
+  children 0 = Value
+node ExplicitCastCastOperatorKindNode : CastOperatorKindNode
+  EXPLICIT: Token write=True
+node ExplicitPackTypeParameterTypeParameterNode : TypeParameterNode
+  DomainName: Token write=True
+  ArrayRank: ArrayRankSuffixNode write=True
+  COLON: Token write=True
+  Name: Token write=True
+  children 0 = ArrayRank
+node ExpressionBodiedPropertyPropertyDeclarationNode : PropertyDeclarationNode, IHasModifiersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  Type: TypeReferenceNode write=True
+  Closing: ClosingQualifierNode write=True
+  Name: Token write=True
+  SUCH_THAT: Token write=True
+  Body: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] Type Closing Body
+node ExpressionGetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  GET: Token write=True
+  SUCH_THAT: Token write=True
+  Expression: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Promise AccessorModifier Expression
+node ExpressionInitAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  INIT: Token write=True
+  SUCH_THAT: Token write=True
+  Expression: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Promise AccessorModifier Expression
+node ExpressionLambdaLambdaExpressionNode : LambdaExpressionNode
+  Modifiers: [LambdaModifierNode] write=True
+  Params: LambdaParameterListNode write=True
+  SUCH_THAT: Token write=True
+  Body: ExpressionNode write=True
+  children 0 = Modifiers[0] Modifiers[1] Params Body
+base ExpressionNode : SyntaxNode
+node ExpressionPartInterpolatedPartNode : InterpolatedPartNode
+  INTERPOLATION_OPEN: Token write=True
+  Expression: ExpressionNode write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Expression
+node ExpressionSetAccessorAccessorDeclarationNode : AccessorDeclarationNode
+  Promise: AccessorPromiseNode write=True
+  AccessorModifier: ModifierNode write=True
+  SET: Token write=True
+  SUCH_THAT: Token write=True
+  Expression: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Promise AccessorModifier Expression
+node ExpressionStatementNode : SyntaxNode
+  Discard: DiscardPrefixNode write=True
+  Expression: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Discard Expression
+node ExpressionStatementStatementNode : StatementNode
+  ExpressionStatement: ExpressionStatementNode write=True
+  children 0 = ExpressionStatement
+node ExpressionTypeArgumentRecoveringTypeArgumentNode : RecoveringTypeArgumentNode
+  Expression: ExpressionNode write=True
+  children 0 = Expression
+node ExtensionBlockDeclarationNode : SyntaxNode
+  TypeParams: TypeParameterListNode write=True
+  EXTENSION: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  ReceiverType: TypeReferenceNode write=True
+  ReceiverName: Token write=True
+  RIGHT_PARENTHESIS: Token write=True
+  LEFT_BRACE: Token write=True
+  Members: [ExtensionMemberDeclarationNode] write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = TypeParams ReceiverType Members[0] Members[1]
+node ExtensionItemTopLevelItemNode : TopLevelItemNode
+  ExtensionDeclaration: ExtensionBlockDeclarationNode write=True
+  children 0 = ExtensionDeclaration
+base ExtensionMemberDeclarationNode : SyntaxNode
+node ExtensionMethodMemberExtensionMemberDeclarationNode : ExtensionMemberDeclarationNode
+  Method: MethodDeclarationNode write=True
+  children 0 = Method
+node ExtensionPropertyMemberExtensionMemberDeclarationNode : ExtensionMemberDeclarationNode
+  Property: PropertyDeclarationNode write=True
+  children 0 = Property
+node FalseConstantConstantLiteralNode : ConstantLiteralNode
+  FALSE: Token write=True
+node FalseLiteralExpressionPrimaryNode : PrimaryNode
+  FALSE: Token write=True
+node FalseLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+  FALSE: Token write=True
+node FieldDeclarationNode : SyntaxNode, IHasModifiersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  OwnershipSpecifier: OwnershipSpecifierNode write=True
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  Width: PackedWidthNode write=True
+  Initializer: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] OwnershipSpecifier Type Width Initializer
+node FieldKeywordExpressionPrimaryNode : PrimaryNode
+  FIELD: Token write=True
+node FieldMemberMemberDeclarationNode : MemberDeclarationNode
+  Field: FieldDeclarationNode write=True
+  children 0 = Field
+node FileScopedNamespaceHeaderNode : SyntaxNode
+  NAMESPACE: Token write=True
+  Name: QualifiedIdentifierNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Name
+node FileScopedNamespaceNamespaceDeclarationNode : NamespaceDeclarationNode
+  NAMESPACE: Token write=True
+  Name: QualifiedIdentifierNode write=True
+  SEMICOLON: Token write=True
+  Body: [NamespaceBodyItemNode] write=True
+  children 0 = Name Body[0] Body[1]
+node FloatConstantConstantLiteralNode : ConstantLiteralNode
+  Value: Token write=True
+node FloatLiteralExpressionPrimaryNode : PrimaryNode
+  FloatLiteral: Token write=True
+node FloatTypePrimitiveTypeNode : PrimitiveTypeNode
+  FLOAT: Token write=True
+node ForInitializerExpressionForInitializerNode : ForInitializerNode
+  Expression: ExpressionNode write=True
+  children 0 = Expression
+node ForInitializerInferredTakeForInitializerNode : ForInitializerNode
+  VAR: Token write=True
+  Name: Token write=True
+  COLON_EQUAL: Token write=True
+  Source: VoidCoalescingNode write=True
+  children 0 = Source
+base ForInitializerNode : SyntaxNode
+node ForInitializerTypedTakeForInitializerNode : ForInitializerNode
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  COLON_EQUAL: Token write=True
+  Source: VoidCoalescingNode write=True
+  children 0 = Type Source
+node ForInitializerVarDeclarationForInitializerNode : ForInitializerNode
+  VarDeclaration: Token write=True
+  Name: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  children 0 = Initializer
+node ForInitializerVariableDeclarationForInitializerNode : ForInitializerNode
+  VariableDeclaration: TypeReferenceNode write=True
+  Name: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  children 0 = VariableDeclaration Initializer
+node ForStatementNode : SyntaxNode
+  FOR: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Initializer: ForInitializerNode write=True
+  SEMICOLON: Token write=True
+  Condition: ExpressionNode write=True
+  SEMICOLON2: Token write=True
+  Iterator: ExpressionNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Body: BlockNode write=True
+  children 0 = Initializer Condition Iterator Body
+node ForStatementStatementNode : StatementNode
+  ForStatement: ForStatementNode write=True
+  children 0 = ForStatement
+base ForeachStatementNode : SyntaxNode
+node ForeachStatementStatementNode : StatementNode
+  ForeachStatement: ForeachStatementNode write=True
+  children 0 = ForeachStatement
+node FromEndExpressionUnaryNode : UnaryNode
+  CARET: Token write=True
+  Operand: UnaryNode write=True
+  children 0 = Operand
+node FrozenSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+  FROZEN: Token write=True
+node FuncElementTypeRefElementTypeRefNode : ElementTypeRefNode
+  Pure: Token? write=True
+  FUNC: Token write=True
+  TypeArgs: TypeArgumentListNode write=True
+  children 0 = TypeArgs
+node FuncSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  Pure: Token? write=True
+  FUNC: Token write=True
+  TypeArgs: TypeArgumentListNode write=True
+  ArrayRank: ArrayRankSuffixNode write=True
+  Optional: Token? write=True
+  children 0 = TypeArgs ArrayRank
+node GenericConstraintClauseWhereClauseNode : WhereClauseNode
+  WHERE: Token write=True
+  Name: Token write=True
+  COLON: Token write=True
+  Constraints: ConstraintListNode write=True
+  children 0 = Constraints
+node GenericInvocationExpressionPrimaryNode : PrimaryNode
+  Name: Token write=True
+  TypeArgs: TypeArgumentListNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = TypeArgs Arguments
+node GenericMethodGroupSuffixPostfixSuffixNode : PostfixSuffixNode
+  DOT: Token write=True
+  Name: Token write=True
+  TypeArgs: TypeArgumentListNode write=True
+  children 0 = TypeArgs
+node GenericNameExpressionPrimaryNode : PrimaryNode
+  Name: Token write=True
+  TypeArgs: TypeArgumentListNode write=True
+  children 0 = TypeArgs
+node GenericTypeLiteralExpressionAttributeExpressionNode : AttributeExpressionNode
+  Name: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  children 0 = Name TypeArgs
+node GenericTypeMemberAccessExpressionPrimaryNode : PrimaryNode
+  Type: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  DOT: Token write=True
+  Member: Token write=True
+  children 0 = Type TypeArgs
+node GenericTypeMethodCallExpressionPrimaryNode : PrimaryNode
+  Type: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  DOT: Token write=True
+  Member: Token write=True
+  MethodTypeArgs: TypeArgumentListNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Type TypeArgs MethodTypeArgs Arguments
+node GreaterThanOpOperatorSymbolNode : OperatorSymbolNode
+  GREATER_THAN: Token write=True
+node GreaterThanOrEqualOpOperatorSymbolNode : OperatorSymbolNode
+  GREATER_THAN_OR_EQUAL: Token write=True
+node GreaterThanOrEqualRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+  GREATER_THAN_OR_EQUAL: Token write=True
+  Constant: BitwiseXorNode write=True
+  children 0 = Constant
+node GreaterThanRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+  GREATER_THAN: Token write=True
+  Constant: BitwiseXorNode write=True
+  children 0 = Constant
+node HexLiteralExpressionPrimaryNode : PrimaryNode
+  HexLiteral: Token write=True
+node HexLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+  Literal: Token write=True
+trait IDelegateNode : IHasAttributesNode, IHasBodyNode, IHasModifiersNode, IHasParametersNode
+trait IFullDelegateNode : IDelegateNode, IHasAttributesNode, IHasBodyNode, IHasModifiersNode, IHasParametersNode
+  WithClauses: [WithClauseNode] write=False
+  Constraints: [WhereClauseNode] write=False
+trait IHasAttributesNode
+  Attributes: [AttributeListNode] write=False
+trait IHasBodyNode
+  Body: CallableBodyNode write=False
+trait IHasModifiersNode
+  Modifiers: [ModifierNode] write=False
+trait IHasParametersNode
+  Parameters: ParameterListNode write=False
+node IdentifierExpressionPrimaryNode : PrimaryNode
+  Name: Token write=True
+node IfStatementNode : SyntaxNode
+  IF: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Condition: ExpressionNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  ThenBranch: BlockNode write=True
+  ElseBranch: ElseClauseNode write=True
+  children 0 = Condition ThenBranch ElseBranch
+node IfStatementStatementNode : StatementNode
+  IfStatement: IfStatementNode write=True
+  children 0 = IfStatement
+node ImplicitCastCastOperatorKindNode : CastOperatorKindNode
+  IMPLICIT: Token write=True
+node IncrementSuffixPostfixSuffixNode : PostfixSuffixNode
+  Operator: Token write=True
+node IndexReadArgumentNode : SyntaxNode
+  LESS_THAN: Token write=True
+  IndexReadArguments: IndexReadArgumentsNode write=True
+  children 0 = IndexReadArguments
+node IndexReadArgumentsNode : SyntaxNode
+  IndexRead: IndexReadNode write=True
+  TypeArgument: TypeArgumentNode write=True
+  COMMA: Token write=True
+  IndexReadArguments: IndexReadArgumentsNode write=True
+  children 0 = IndexRead
+  children 1 = TypeArgument IndexReadArguments
+node IndexReadNode : SyntaxNode
+  LEFT_PARENTHESIS: Token write=True
+  IndexRead: IndexReadNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  TypeReference: TypeReferenceNode write=True
+  LEFT_BRACKET: Token write=True
+  QualifiedIdentifier: QualifiedIdentifierNode write=True
+  RIGHT_BRACKET: Token write=True
+  TypeArgumentList: TypeArgumentListNode write=True
+  DOT: Token write=True
+  QualifiedIdentifier2: QualifiedIdentifierNode write=True
+  QualifiedIdentifier3: QualifiedIdentifierNode write=True
+  children 0 = IndexRead
+  children 1 = TypeReference QualifiedIdentifier
+  children 2 = QualifiedIdentifier TypeArgumentList QualifiedIdentifier2 QualifiedIdentifier3
+  children 3 = QualifiedIdentifier QualifiedIdentifier2
+node IndexSuffixPostfixSuffixNode : PostfixSuffixNode
+  LEFT_BRACKET: Token write=True
+  Index: ExpressionNode write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = Index
+base IndexerBodyNode : SyntaxNode
+node IndexerDeclarationNode : SyntaxNode, IHasModifiersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  Type: TypeReferenceNode write=True
+  THIS: Token write=True
+  LEFT_BRACKET: Token write=True
+  Parameters: ParameterListNode write=True
+  RIGHT_BRACKET: Token write=True
+  Constraints: [WhereClauseNode] write=True
+  Body: IndexerBodyNode write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] Type Parameters Constraints[0] Constraints[1] Body
+node IndexerMemberMemberDeclarationNode : MemberDeclarationNode
+  Indexer: IndexerDeclarationNode write=True
+  children 0 = Indexer
+node InferredTakeDeclarationTakeDeclarationStatementNode : TakeDeclarationStatementNode
+  ReadonlyModifier: Token? write=True
+  OwnershipSpecifier: OwnershipSpecifierNode write=True
+  VAR: Token write=True
+  Name: Token write=True
+  COLON_EQUAL: Token write=True
+  Source: VoidCoalescingNode write=True
+  SEMICOLON: Token write=True
+  children 0 = OwnershipSpecifier Source
+node InferredVariableDeclarationVariableDeclarationStatementNode : VariableDeclarationStatementNode
+  ReadonlyModifier: Token? write=True
+  READONLY: Token? write=True
+  OwnershipSpecifier: OwnershipSpecifierNode write=True
+  VAR: Token write=True
+  Name: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = OwnershipSpecifier Initializer
+node IntTypePrimitiveTypeNode : PrimitiveTypeNode
+  INT: Token write=True
+node IntegerConstantConstantLiteralNode : ConstantLiteralNode
+  Value: Token write=True
+node IntegerLiteralExpressionPrimaryNode : PrimaryNode
+  IntegerLiteral: Token write=True
+node IntegerLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+  Literal: Token write=True
+node InternalModifierModifierNode : ModifierNode
+  INTERNAL: Token write=True
+base InterpolatedPartNode : SyntaxNode
+node InterpolatedStringExpressionPrimaryNode : PrimaryNode
+  InterpolatedString: InterpolatedStringNode write=True
+  children 0 = InterpolatedString
+node InterpolatedStringNode : SyntaxNode
+  INTERPOLATED_STRING_START: Token write=True
+  Parts: [InterpolatedPartNode] write=True
+  INTERPOLATED_STRING_END: Token write=True
+  children 0 = Parts[0] Parts[1]
+node IntrinsicModifierModifierNode : ModifierNode
+  INTRINSIC: Token write=True
+node InvocationSuffixPostfixSuffixNode : PostfixSuffixNode
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Arguments
+node IsExpressionRelationalNode : RelationalNode
+  Left: BitwiseOrNode write=True
+  IS: Token write=True
+  Pattern: PatternNode write=True
+  children 0 = Left Pattern
+base LambdaExpressionNode : SyntaxNode
+node LambdaFormExpressionNode : ExpressionNode
+  Lambda: LambdaExpressionNode write=True
+  children 0 = Lambda
+base LambdaModifierNode : SyntaxNode
+node LambdaParamListNode : SyntaxNode
+  LambdaParam: LambdaParamNode write=True
+  LambdaParams: [LambdaParamNode] write=True
+  children 0 = LambdaParam LambdaParams[0] LambdaParams[1]
+base LambdaParamNode : SyntaxNode
+base LambdaParameterListNode : SyntaxNode
+node LeftShiftShiftOperatorNode : ShiftOperatorNode
+  First: Token write=True
+  Second: Token write=True
+node LessThanOpOperatorSymbolNode : OperatorSymbolNode
+  LESS_THAN: Token write=True
+node LessThanOrEqualOpOperatorSymbolNode : OperatorSymbolNode
+  LESS_THAN_OR_EQUAL: Token write=True
+node LessThanOrEqualRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+  LESS_THAN_OR_EQUAL: Token write=True
+  Constant: BitwiseXorNode write=True
+  children 0 = Constant
+node LessThanRelationalPatternPrimaryPatternNode : PrimaryPatternNode
+  LESS_THAN: Token write=True
+  Constant: BitwiseXorNode write=True
+  children 0 = Constant
+node LinearConstraintConstraintNode : ConstraintNode
+  LINEAR: Token write=True
+node LinearModifierModifierNode : ModifierNode
+  LINEAR: Token write=True
+node ListPatternElementListNode : SyntaxNode
+  ListPatternElement: ListPatternElementNode write=True
+  ListPatternElements: [ListPatternElementNode] write=True
+  children 0 = ListPatternElement ListPatternElements[0] ListPatternElements[1]
+base ListPatternElementNode : SyntaxNode
+node ListPatternPrimaryPatternNode : PrimaryPatternNode
+  LEFT_BRACKET: Token write=True
+  Elements: ListPatternElementListNode write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = Elements
+node LiveCaptureClauseWithClauseNode : WithClauseNode
+  WITH: Token write=True
+  READONLY: Token write=True
+  REF: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Parameter: Token write=True
+  RIGHT_PARENTHESIS: Token write=True
+node LocalAccessorPromiseAccessorPromiseNode : AccessorPromiseNode
+  LOCAL: Token write=True
+node LocalFunctionDeclarationNode : SyntaxNode, IHasModifiersNode
+  Modifiers: [ModifierNode] write=True
+  ReturnType: TypeReferenceNode write=True
+  Name: Token write=True
+  TypeParams: TypeParameterListNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Parameters: ParameterListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Constraints: [WhereClauseNode] write=True
+  Body: BlockNode write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Modifiers[0] Modifiers[1] ReturnType TypeParams Parameters Constraints[0] Constraints[1] Body
+node LocalFunctionDeclarationStatementStatementNode : StatementNode
+  LocalFunction: LocalFunctionDeclarationNode write=True
+  children 0 = LocalFunction
+node LocalLambdaModifierLambdaModifierNode : LambdaModifierNode
+  LOCAL: Token write=True
+node LocalModifierModifierNode : ModifierNode
+  LOCAL: Token write=True
+node LocalReadonlyAccessorPromiseAccessorPromiseNode : AccessorPromiseNode
+  LOCAL: Token write=True
+  READONLY: Token write=True
+node LogicalAndNode : SyntaxNode
+  Left: EqualityNode write=True
+  Equalitys: [EqualityNode] write=True
+  children 0 = Left Equalitys[0] Equalitys[1]
+node LogicalAndOpOperatorSymbolNode : OperatorSymbolNode
+  LOGICAL_AND: Token write=True
+node LogicalNotUnaryNode : UnaryNode
+  EXCLAMATION: Token write=True
+  Operand: UnaryNode write=True
+  children 0 = Operand
+node LogicalOrNode : SyntaxNode
+  Left: LogicalAndNode write=True
+  LogicalAnds: [LogicalAndNode] write=True
+  children 0 = Left LogicalAnds[0] LogicalAnds[1]
+node LogicalOrOpOperatorSymbolNode : OperatorSymbolNode
+  LOGICAL_OR: Token write=True
+node LongTypePrimitiveTypeNode : PrimitiveTypeNode
+  LONG: Token write=True
+node MemberAccessSuffixPostfixSuffixNode : PostfixSuffixNode
+  DOT: Token write=True
+  Name: Token write=True
+base MemberDeclarationNode : SyntaxNode
+node MemberMappingNode : SyntaxNode
+  SourceName: Token write=True
+  AS: Token write=True
+  TargetName: Token write=True
+  SEMICOLON: Token write=True
+node MethodCallSuffixPostfixSuffixNode : PostfixSuffixNode
+  DOT: Token write=True
+  Name: Token write=True
+  TypeArgs: TypeArgumentListNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = TypeArgs Arguments
+node MethodDeclarationNode : SyntaxNode, IDelegateNode, IFullDelegateNode, IHasAttributesNode, IHasBodyNode, IHasModifiersNode, IHasParametersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  Loan: ReturnLoanNode write=True
+  ReturnOwnership: OwnershipSpecifierNode write=True
+  ReturnType: TypeReferenceNode write=True
+  Closing: ClosingQualifierNode write=True
+  Name: Token write=True
+  TypeParams: TypeParameterListNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Parameters: ParameterListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  WithClauses: [WithClauseNode] write=True
+  Constraints: [WhereClauseNode] write=True
+  Body: CallableBodyNode write=True
+  read IFullDelegateNode.WithClauses = WithClauses[0],WithClauses[1]
+  read IFullDelegateNode.Constraints = Constraints[0],Constraints[1]
+  read IHasAttributesNode.Attributes = Attributes[0],Attributes[1]
+  read IHasBodyNode.Body = Body
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  read IHasParametersNode.Parameters = Parameters
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] Loan ReturnOwnership ReturnType Closing TypeParams Parameters WithClauses[0] WithClauses[1] Constraints[0] Constraints[1] Body
+node MethodMemberMemberDeclarationNode : MemberDeclarationNode
+  Method: MethodDeclarationNode write=True
+  children 0 = Method
+node MinusOpOperatorSymbolNode : OperatorSymbolNode
+  MINUS: Token write=True
+node MisplacedFileScopeNamespaceBodyItemNode : NamespaceBodyItemNode
+  Header: FileScopedNamespaceHeaderNode write=True
+  children 0 = Header
+base ModifierNode : SyntaxNode
+node ModuloOpOperatorSymbolNode : OperatorSymbolNode
+  MODULO: Token write=True
+node MovingTypePatternPrimaryPatternNode : PrimaryPatternNode
+  OWNED: Token write=True
+  Type: TypeReferenceNode write=True
+  Name: Token? write=True
+  children 0 = Type
+node MultiplicativeNode : SyntaxNode
+  Left: RangeNode write=True
+  Group0: [MultiplicativeNodeGroup0] write=True
+  Operator: Token write=False obsolete=Use Group0
+  Right: RangeNode write=False obsolete=Use Group0
+  Ranges: [RangeNode] write=False obsolete=Use Group0
+  read Operator = Group0[1].Operator
+  read Right = Group0[1].Right
+  read Ranges = Group0[0].Right,Group0[1].Right
+  children 0 = Left Group0[0].Right Group0[1].Right
+group MultiplicativeNodeGroup0
+  Operator: Token
+  Right: RangeNode
+node MutableConstraintConstraintNode : ConstraintNode
+  MUTABLE: Token write=True
+node NamedArrayLengthNode : SyntaxNode
+  LEFT_BRACKET: Token write=True
+  QualifiedIdentifier: QualifiedIdentifierNode write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = QualifiedIdentifier
+node NamedAttributeArgumentAttributeArgumentNode : AttributeArgumentNode
+  Name: Token write=True
+  EQUAL: Token write=True
+  Value: AttributeExpressionNode write=True
+  children 0 = Value
+node NamedConstraintDependentTypeParameterTypeParameterNode : TypeParameterNode
+  Name: Token write=True
+  COLON: Token write=True
+  ConstraintName: QualifiedIdentifierNode write=True
+  children 0 = ConstraintName
+node NamedElementTypeRefElementTypeRefNode : ElementTypeRefNode
+  Pure: Token? write=True
+  Name: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  children 0 = Name TypeArgs
+node NamedPropertyAssignmentPropertyAssignmentNode : PropertyAssignmentNode
+  Name: Token write=True
+  EQUAL: Token write=True
+  Value: ExpressionNode write=True
+  children 0 = Value
+node NamedSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  Pure: Token? write=True
+  Name: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  ArrayRank: ArrayRankSuffixNode write=True
+  Optional: Token? write=True
+  children 0 = Name TypeArgs ArrayRank
+node NamedSizedArrayRankArrayRankSuffixNode : ArrayRankSuffixNode
+  LEFT_BRACKET: Token write=True
+  Length: QualifiedIdentifierNode write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = Length
+node NamedTupleLiteralElementTupleLiteralElementNode : TupleLiteralElementNode
+  Name: Token write=True
+  COLON: Token write=True
+  Value: ExpressionNode write=True
+  children 0 = Value
+base NamespaceBodyItemNode : SyntaxNode
+base NamespaceDeclarationNode : SyntaxNode
+node NamespaceExtensionItemNamespaceBodyItemNode : NamespaceBodyItemNode
+  ExtensionDeclaration: ExtensionBlockDeclarationNode write=True
+  children 0 = ExtensionDeclaration
+node NamespaceItemTopLevelItemNode : TopLevelItemNode
+  NamespaceDeclaration: NamespaceDeclarationNode write=True
+  children 0 = NamespaceDeclaration
+node NamespaceNamespaceItemNamespaceBodyItemNode : NamespaceBodyItemNode
+  NamespaceDeclaration: NamespaceDeclarationNode write=True
+  children 0 = NamespaceDeclaration
+node NamespaceTypeItemNamespaceBodyItemNode : NamespaceBodyItemNode
+  TypeDeclaration: TypeDeclarationNode write=True
+  children 0 = TypeDeclaration
+node NegateUnaryNode : UnaryNode
+  MINUS: Token write=True
+  Operand: UnaryNode write=True
+  children 0 = Operand
+node NegatedIntegerTypeArgumentTypeArgumentNode : TypeArgumentNode
+  MINUS: Token write=True
+  Literal: Token write=True
+node NestedBodyTypeMemberMemberDeclarationNode : MemberDeclarationNode
+  NestedBody: TypeBodyDeclarationNode write=True
+  children 0 = NestedBody
+node NestedEnumMemberMemberDeclarationNode : MemberDeclarationNode
+  NestedEnum: EnumDeclarationNode write=True
+  children 0 = NestedEnum
+node NestedGenericSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  Outer: QualifiedIdentifierNode write=True
+  OuterArgs: TypeArgumentListNode write=True
+  DOT: Token write=True
+  Nested: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  ArrayRank: ArrayRankSuffixNode write=True
+  Optional: Token? write=True
+  children 0 = Outer OuterArgs Nested TypeArgs ArrayRank
+node NestedNewtypeMemberMemberDeclarationNode : MemberDeclarationNode
+  NestedNewtype: NewtypeDeclarationNode write=True
+  children 0 = NestedNewtype
+node NestedTypeAliasMemberMemberDeclarationNode : MemberDeclarationNode
+  NestedTypeAlias: TypeAliasDeclarationNode write=True
+  children 0 = NestedTypeAlias
+node NewtypeDeclarationNode : SyntaxNode, IHasModifiersNode
+  Modifiers: [ModifierNode] write=True
+  TYPE: Token write=True
+  Name: Token write=True
+  TypeParams: TypeParameterListNode write=True
+  EQUAL: Token write=True
+  NEW: Token write=True
+  SourceType: TypeReferenceNode write=True
+  SEMICOLON: Token write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Modifiers[0] Modifiers[1] TypeParams SourceType
+node NewtypeTypeTypeDeclarationNode : TypeDeclarationNode
+  NewtypeDeclaration: NewtypeDeclarationNode write=True
+  children 0 = NewtypeDeclaration
+node NonRangeRangeNode : RangeNode
+  Operand: UnaryNode write=True
+  children 0 = Operand
+node NotEqualOpOperatorSymbolNode : OperatorSymbolNode
+  NOT_EQUAL: Token write=True
+node NotPatternUnaryPatternNode : UnaryPatternNode
+  NOT: Token write=True
+  Operand: PrimaryPatternNode write=True
+  children 0 = Operand
+node ObjectCreationExpressionNoArgsPrimaryNode : PrimaryNode
+  NEW: Token write=True
+  Type: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  Initializer: PropertyInitializerBlockNode write=True
+  children 0 = Type TypeArgs Initializer
+node ObjectCreationExpressionPrimaryNode : PrimaryNode
+  NEW: Token write=True
+  Type: QualifiedIdentifierNode write=True
+  TypeArgs: TypeArgumentListNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Initializer: PropertyInitializerBlockNode write=True
+  children 0 = Type TypeArgs Arguments Initializer
+node OperatorDeclarationNode : SyntaxNode, IDelegateNode, IHasAttributesNode, IHasBodyNode, IHasModifiersNode, IHasParametersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  ReturnType: TypeReferenceNode write=True
+  OPERATOR: Token write=True
+  Symbol: OperatorSymbolNode write=True
+  TypeParams: TypeParameterListNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Parameters: ParameterListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Constraints: [WhereClauseNode] write=True
+  Body: CallableBodyNode write=True
+  read IHasAttributesNode.Attributes = Attributes[0],Attributes[1]
+  read IHasBodyNode.Body = Body
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  read IHasParametersNode.Parameters = Parameters
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] ReturnType Symbol TypeParams Parameters Constraints[0] Constraints[1] Body
+node OperatorMemberMemberDeclarationNode : MemberDeclarationNode
+  Operator: OperatorDeclarationNode write=True
+  children 0 = Operator
+base OperatorSymbolNode : SyntaxNode
+node OptionalMemberAccessSuffixPostfixSuffixNode : PostfixSuffixNode
+  QUESTION_DOT: Token write=True
+  Name: Token write=True
+node OptionalMethodCallSuffixPostfixSuffixNode : PostfixSuffixNode
+  QUESTION_DOT: Token write=True
+  Name: Token write=True
+  TypeArgs: TypeArgumentListNode write=True
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = TypeArgs Arguments
+node OrPatternNode : SyntaxNode
+  Left: AndPatternNode write=True
+  AndPatterns: [AndPatternNode] write=True
+  children 0 = Left AndPatterns[0] AndPatterns[1]
+node OwnedConstraintConstraintNode : ConstraintNode
+  OWNED: Token write=True
+node OwnedModifierModifierNode : ModifierNode
+  OWNED: Token write=True
+node OwnedSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+  OWNED: Token write=True
+base OwnershipSpecifierNode : SyntaxNode
+node PackedGroupDeclarationNode : SyntaxNode
+  Packed: PackedSpecifierNode write=True
+  LEFT_BRACE: Token write=True
+  Members: [MemberDeclarationNode] write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Packed Members[0] Members[1]
+node PackedGroupMemberMemberDeclarationNode : MemberDeclarationNode
+  PackedGroup: PackedGroupDeclarationNode write=True
+  children 0 = PackedGroup
+node PackedSkipDeclarationNode : SyntaxNode
+  DISCARD: Token write=True
+  COLON: Token write=True
+  Count: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Count
+node PackedSkipMemberMemberDeclarationNode : MemberDeclarationNode
+  PackedSkip: PackedSkipDeclarationNode write=True
+  children 0 = PackedSkip
+node PackedSpecifierNode : SyntaxNode
+  Word: Token write=True
+  Length: ExpressionNode write=True
+  Expression: ExpressionNode write=True
+  children 0 = Length
+node PackedWidthNode : SyntaxNode
+  COLON: Token write=True
+  Bits: ExpressionNode write=True
+  children 0 = Bits
+node ParameterListNode : SyntaxNode
+  Parameter: ParameterNode write=True
+  Parameters: [ParameterNode] write=True
+  children 0 = Parameter Parameters[0] Parameters[1]
+node ParameterNode : SyntaxNode
+  Attributes: [AttributeListNode] write=True
+  ParamsModifier: Token? write=True
+  Modifier: Token? write=True
+  RefModifier: Token? write=True
+  OwnershipSpecifier: ParameterOwnershipSpecifierNode write=True
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  children 0 = Attributes[0] Attributes[1] OwnershipSpecifier Type
+base ParameterOwnershipSpecifierNode : SyntaxNode
+node ParamsPackTypeParameterTypeParameterNode : TypeParameterNode
+  PARAMS: Token write=True
+  Name: Token write=True
+node ParenthesizedExpressionPrimaryNode : PrimaryNode
+  LEFT_PARENTHESIS: Token write=True
+  Inner: ExpressionNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Inner
+node ParenthesizedIndexReadNode : SyntaxNode
+  LEFT_PARENTHESIS: Token write=True
+  IndexRead: IndexReadNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = IndexRead
+node ParenthesizedLambdaParamsLambdaParameterListNode : LambdaParameterListNode
+  LEFT_PARENTHESIS: Token write=True
+  Params: LambdaParamListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Params
+node ParenthesizedPatternPrimaryPatternNode : PrimaryPatternNode
+  LEFT_PARENTHESIS: Token write=True
+  Inner: PatternNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Inner
+node ParenthesizedTypeRefSingleTypeRefNode : SingleTypeRefNode
+  LEFT_PARENTHESIS: Token write=True
+  Inner: TypeReferenceNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  ArrayRank: ArrayRankSuffixNode write=True
+  Optional: Token? write=True
+  children 0 = Inner ArrayRank
+node PatternElementListPatternElementNode : ListPatternElementNode
+  Pattern: PatternNode write=True
+  children 0 = Pattern
+node PatternNode : SyntaxNode
+  OrPattern: OrPatternNode write=True
+  children 0 = OrPattern
+node PlainStorageStorageAlternativeNode : StorageAlternativeNode
+  Plain: SingleTypeRefNode write=True
+  children 0 = Plain
+node PlusOpOperatorSymbolNode : OperatorSymbolNode
+  PLUS: Token write=True
+node PositionalAttributeArgumentAttributeArgumentNode : AttributeArgumentNode
+  Value: AttributeExpressionNode write=True
+  children 0 = Value
+node PostfixExpressionUnaryNode : UnaryNode
+  Primary: PostfixNode write=True
+  children 0 = Primary
+node PostfixNode : SyntaxNode
+  Target: PrimaryNode write=True
+  Suffix: [PostfixSuffixNode] write=True
+  children 0 = Target Suffix[0] Suffix[1]
+base PostfixSuffixNode : SyntaxNode
+node PrefixIncrementUnaryNode : UnaryNode
+  Operator: Token write=True
+  Operand: UnaryNode write=True
+  children 0 = Operand
+base PrimaryNode : SyntaxNode
+base PrimaryPatternNode : SyntaxNode
+node PrimitiveElementTypeRefElementTypeRefNode : ElementTypeRefNode
+  Pure: Token? write=True
+  PrimitiveType: PrimitiveTypeNode write=True
+  children 0 = PrimitiveType
+node PrimitiveSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  Pure: Token? write=True
+  PrimitiveType: PrimitiveTypeNode write=True
+  ArrayRank: ArrayRankSuffixNode write=True
+  Optional: Token? write=True
+  children 0 = PrimitiveType ArrayRank
+base PrimitiveTypeNode : SyntaxNode
+node PrivateModifierModifierNode : ModifierNode
+  PRIVATE: Token write=True
+node ProjectedAnonymousPropertyAnonymousPropertyNode : AnonymousPropertyNode
+  Projection: PostfixNode write=True
+  children 0 = Projection
+node ProjectedCaptureClauseWithClauseNode : WithClauseNode
+  WITH: Token write=True
+  DISCIPLINE_SLOT: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Parameter: Token write=True
+  RIGHT_PARENTHESIS: Token write=True
+node PropagationSuffixPostfixSuffixNode : PostfixSuffixNode
+  EXCLAMATION: Token write=True
+node PropertyAssignmentListNode : SyntaxNode
+  PropertyAssignment: PropertyAssignmentNode write=True
+  PropertyAssignments: [PropertyAssignmentNode] write=True
+  COMMA: Token? write=True
+  children 0 = PropertyAssignment PropertyAssignments[0] PropertyAssignments[1]
+base PropertyAssignmentNode : SyntaxNode
+base PropertyDeclarationNode : SyntaxNode
+node PropertyInitializerBlockNode : SyntaxNode
+  LEFT_BRACE: Token write=True
+  Assignments: PropertyAssignmentListNode write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Assignments
+node PropertyMemberMemberDeclarationNode : MemberDeclarationNode
+  Property: PropertyDeclarationNode write=True
+  children 0 = Property
+node PropertyPatternPrimaryPatternNode : PrimaryPatternNode
+  TypeName: QualifiedIdentifierNode write=True
+  LEFT_BRACE: Token write=True
+  Subpatterns: PropertySubpatternListNode write=True
+  RIGHT_BRACE: Token write=True
+  Name: Token? write=True
+  children 0 = TypeName Subpatterns
+node PropertySubpatternListNode : SyntaxNode
+  PropertySubpattern: PropertySubpatternNode write=True
+  PropertySubpatterns: [PropertySubpatternNode] write=True
+  children 0 = PropertySubpattern PropertySubpatterns[0] PropertySubpatterns[1]
+node PropertySubpatternNode : SyntaxNode
+  Name: Token write=True
+  COLON: Token write=True
+  Pattern: PatternNode write=True
+  children 0 = Pattern
+node ProtectedModifierModifierNode : ModifierNode
+  PROTECTED: Token write=True
+node PublicModifierModifierNode : ModifierNode
+  PUBLIC: Token write=True
+node PureAccessorPromiseAccessorPromiseNode : AccessorPromiseNode
+  PURE: Token write=True
+node PureLambdaModifierLambdaModifierNode : LambdaModifierNode
+  PURE: Token write=True
+node PureModifierModifierNode : ModifierNode
+  PURE: Token write=True
+node QualifiedAlternativeNode : SyntaxNode
+  Qualifier: OwnershipSpecifierNode write=True
+  Referent: SingleTypeRefNode write=True
+  children 0 = Qualifier Referent
+node QualifiedIdentifierNode : SyntaxNode
+  IDENTIFIER: Token write=True
+  IDENTIFIERs: [Token] write=True
+node QualifiedStorageStorageAlternativeNode : StorageAlternativeNode
+  Qualified: QualifiedAlternativeNode write=True
+  children 0 = Qualified
+node QualifiedTypeArgumentTypeArgumentNode : TypeArgumentNode
+  SingleTypeRefs: [SingleTypeRefNode] write=True
+  First: QualifiedAlternativeNode write=True
+  StorageAlternatives: [StorageAlternativeNode] write=True
+  children 0 = SingleTypeRefs[0] SingleTypeRefs[1] First StorageAlternatives[0] StorageAlternatives[1]
+node RangeExpressionRangeNode : RangeNode
+  Start: UnaryNode write=True
+  DOTDOT: Token write=True
+  End: UnaryNode write=True
+  children 0 = Start End
+base RangeNode : SyntaxNode
+node ReadonlyBlockStatementNode : SyntaxNode
+  READONLY: Token write=True
+  Body: BlockNode write=True
+  children 0 = Body
+node ReadonlyBlockStatementStatementNode : StatementNode
+  ReadonlyBlock: ReadonlyBlockStatementNode write=True
+  children 0 = ReadonlyBlock
+node ReadonlyConstraintConstraintNode : ConstraintNode
+  READONLY: Token write=True
+node ReadonlyModifierModifierNode : ModifierNode
+  READONLY: Token write=True
+node ReadonlyRefSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+  First: Token write=True
+  Second: Token write=True
+node ReceiverCaptureClauseWithClauseNode : WithClauseNode
+  WITH: Token write=True
+  CaptureKind: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Parameter: Token write=True
+  RIGHT_PARENTHESIS: Token write=True
+node RecoveringTypeArgumentListNode : SyntaxNode
+  LESS_THAN: Token write=True
+  RecoveringTypeArgument: RecoveringTypeArgumentNode write=True
+  RecoveringTypeArguments: [RecoveringTypeArgumentNode] write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = RecoveringTypeArgument RecoveringTypeArguments[0] RecoveringTypeArguments[1]
+base RecoveringTypeArgumentNode : SyntaxNode
+node RefArgumentArgumentNode : ArgumentNode
+  REF: Token write=True
+  Expression: ExpressionNode write=True
+  children 0 = Expression
+node RefModifierModifierNode : ModifierNode
+  REF: Token write=True
+node RefRebindNameNode : SyntaxNode
+  Identifier: Token write=True
+node RefRebindStatementNode : SyntaxNode
+  REF: Token write=True
+  Name: RefRebindNameNode write=True
+  EQUAL: Token write=True
+  REF2: Token write=True
+  Source: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Name Source
+node RefRebindStatementStatementNode : StatementNode
+  RefRebind: RefRebindStatementNode write=True
+  children 0 = RefRebind
+node RefSpecifierOwnershipSpecifierNode : OwnershipSpecifierNode
+  REF: Token write=True
+node RefinableSingleTypeExprNode : SyntaxNode
+  Type: SingleTypeRefNode write=True
+  Refinement: RefinementPredicateNode write=True
+  children 0 = Type Refinement
+node RefinableTypeExpressionNode : SyntaxNode
+  First: RefinableSingleTypeExprNode write=True
+  RefinableSingleTypeExprs: [RefinableSingleTypeExprNode] write=True
+  children 0 = First RefinableSingleTypeExprs[0] RefinableSingleTypeExprs[1]
+base RefinementPredicateNode : SyntaxNode
+node RegexConstantConstantLiteralNode : ConstantLiteralNode
+  Value: Token write=True
+node RegexLiteralExpressionPrimaryNode : PrimaryNode
+  RegexLiteral: Token write=True
+node RegexTypePrimitiveTypeNode : PrimitiveTypeNode
+  REGEX: Token write=True
+node RegularExpressionAttributeExpressionNode : AttributeExpressionNode
+  Expr: ExpressionNode write=True
+  children 0 = Expr
+node RegularTypeParameterTypeParameterNode : TypeParameterNode
+  Projection: Token? write=True
+  Name: Token write=True
+node RelationalComparisonRelationalNode : RelationalNode
+  Left: BitwiseOrNode write=True
+  Group0: [RelationalComparisonRelationalNodeGroup0] write=True
+  Operator: Token write=False obsolete=Use Group0
+  Right: BitwiseOrNode write=False obsolete=Use Group0
+  BitwiseOrs: [BitwiseOrNode] write=False obsolete=Use Group0
+  read Operator = Group0[1].Operator
+  read Right = Group0[1].Right
+  read BitwiseOrs = Group0[0].Right,Group0[1].Right
+  children 0 = Left Group0[0].Right Group0[1].Right
+group RelationalComparisonRelationalNodeGroup0
+  Operator: Token
+  Right: BitwiseOrNode
+base RelationalNode : SyntaxNode
+node RelevantConstraintConstraintNode : ConstraintNode
+  RELEVANT: Token write=True
+node RelevantModifierModifierNode : ModifierNode
+  RELEVANT: Token write=True
+node ResultlessFuncElementTypeRefElementTypeRefNode : ElementTypeRefNode
+  ResultlessFunctionType: ResultlessFunctionTypeNode write=True
+  children 0 = ResultlessFunctionType
+node ResultlessFuncSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  ResultlessFunctionType: ResultlessFunctionTypeNode write=True
+  ArrayRank: ArrayRankSuffixNode write=True
+  QUESTION: Token? write=True
+  children 0 = ResultlessFunctionType ArrayRank
+base ResultlessFunctionTypeNode : SyntaxNode
+node ReturnLoanNode : SyntaxNode
+  BORROW: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Source: Token write=True
+  RIGHT_PARENTHESIS: Token write=True
+node ReturnStatementNode : SyntaxNode
+  RETURN: Token write=True
+  RefKeyword: Token? write=True
+  Value: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Value
+node ReturnStatementStatementNode : StatementNode
+  ReturnStatement: ReturnStatementNode write=True
+  children 0 = ReturnStatement
+node RightShiftShiftOperatorNode : ShiftOperatorNode
+  First: Token write=True
+  Second: Token write=True
+node SbyteTypePrimitiveTypeNode : PrimitiveTypeNode
+  SBYTE: Token write=True
+node SealedModifierModifierNode : ModifierNode
+  SEALED: Token write=True
+node ShiftNode : SyntaxNode
+  Left: AdditiveNode write=True
+  Group0: [ShiftNodeGroup0] write=True
+  Operator: ShiftOperatorNode write=False obsolete=Use Group0
+  ShiftOperators: [ShiftOperatorNode] write=False obsolete=Use Group0
+  Right: AdditiveNode write=False obsolete=Use Group0
+  Additives: [AdditiveNode] write=False obsolete=Use Group0
+  read Operator = Group0[1].Operator
+  read ShiftOperators = Group0[0].Operator,Group0[1].Operator
+  read Right = Group0[1].Right
+  read Additives = Group0[0].Right,Group0[1].Right
+  children 0 = Left Group0[0].Operator Group0[0].Right Group0[1].Operator Group0[1].Right
+group ShiftNodeGroup0
+  Operator: ShiftOperatorNode
+  Right: AdditiveNode
+base ShiftOperatorNode : SyntaxNode
+node ShortTypePrimitiveTypeNode : PrimitiveTypeNode
+  SHORT: Token write=True
+node SimpleRefinementPredicateRefinementPredicateNode : RefinementPredicateNode
+  Predicate: AndPatternNode write=True
+  children 0 = Predicate
+node SingleImplicitParamLambdaParameterListNode : LambdaParameterListNode
+  Name: Token write=True
+base SingleTypeRefNode : SyntaxNode
+node SizedArrayRankArrayRankSuffixNode : ArrayRankSuffixNode
+  LEFT_BRACKET: Token write=True
+  Size: Token write=True
+  RIGHT_BRACKET: Token write=True
+node SlashOpOperatorSymbolNode : OperatorSymbolNode
+  SLASH: Token write=True
+node SliceElementListPatternElementNode : ListPatternElementNode
+  DOTDOT: Token write=True
+  Subpattern: PatternNode write=True
+  children 0 = Subpattern
+node SlotBorrowSpecifierParameterOwnershipSpecifierNode : ParameterOwnershipSpecifierNode
+  BORROWED: Token write=True
+  REF: Token write=True
+node SpreadSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  Name: QualifiedIdentifierNode write=True
+  ELLIPSIS: Token write=True
+  children 0 = Name
+node SpreadSuffixPostfixSuffixNode : PostfixSuffixNode
+  ELLIPSIS: Token write=True
+node StackallocExpressionPrimaryNode : PrimaryNode
+  STACKALLOC: Token write=True
+  Type: ElementTypeRefNode write=True
+  LEFT_BRACKET: Token write=True
+  Size: ExpressionNode write=True
+  RIGHT_BRACKET: Token write=True
+  children 0 = Type Size
+node StampableConstraintConstraintNode : ConstraintNode
+  STAMPABLE: Token write=True
+node StampableModifierModifierNode : ModifierNode
+  STAMPABLE: Token write=True
+node StarOpOperatorSymbolNode : OperatorSymbolNode
+  STAR: Token write=True
+node StatementItemTopLevelItemNode : TopLevelItemNode
+  Statement: StatementNode write=True
+  children 0 = Statement
+base StatementNode : SyntaxNode
+node StaticLambdaModifierLambdaModifierNode : LambdaModifierNode
+  STATIC: Token write=True
+node StaticModifierModifierNode : ModifierNode
+  STATIC: Token write=True
+base StorageAlternativeNode : SyntaxNode
+node StringConstantConstantLiteralNode : ConstantLiteralNode
+  Value: Token write=True
+node StringLiteralExpressionPrimaryNode : PrimaryNode
+  StringLiteral: Token write=True
+node StringTypePrimitiveTypeNode : PrimitiveTypeNode
+  STRING: Token write=True
+node StructConstraintConstraintNode : ConstraintNode
+  STRUCT: Token write=True
+node StructKeywordTypeKeywordNode : TypeKeywordNode
+  STRUCT: Token write=True
+node SwitchArmListNode : SyntaxNode
+  SwitchArm: SwitchArmNode write=True
+  SwitchArms: [SwitchArmNode] write=True
+  COMMA: Token? write=True
+  children 0 = SwitchArm SwitchArms[0] SwitchArms[1]
+node SwitchArmNode : SyntaxNode
+  Pattern: PatternNode write=True
+  Guard: WhenGuardNode write=True
+  SUCH_THAT: Token write=True
+  Result: ExpressionNode write=True
+  children 0 = Pattern Guard Result
+node SwitchExpressionSuffixPostfixSuffixNode : PostfixSuffixNode
+  SWITCH: Token write=True
+  LEFT_BRACE: Token write=True
+  Arms: SwitchArmListNode write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = Arms
+base TakeDeclarationStatementNode : SyntaxNode
+node TakeDeclarationStatementStatementNode : StatementNode
+  TakeDeclaration: TakeDeclarationStatementNode write=True
+  children 0 = TakeDeclaration
+node TargetTypedNewExpressionNoArgsPrimaryNode : PrimaryNode
+  NEW: Token write=True
+  Initializer: PropertyInitializerBlockNode write=True
+  children 0 = Initializer
+node TargetTypedNewExpressionPrimaryNode : PrimaryNode
+  NEW: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Initializer: PropertyInitializerBlockNode write=True
+  children 0 = Arguments Initializer
+node TextPartInterpolatedPartNode : InterpolatedPartNode
+  Text: Token write=True
+node ThisChainConstructorChainNode : ConstructorChainNode
+  COLON: Token write=True
+  THIS: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Arguments: ArgumentListNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Arguments
+node ThisExpressionPrimaryNode : PrimaryNode
+  THIS: Token write=True
+node ThisTierWithClauseWithClauseNode : WithClauseNode
+  WITH: Token write=True
+  Tier: OwnershipSpecifierNode write=True
+  children 0 = Tier
+base TopLevelItemNode : SyntaxNode
+node TrueConstantConstantLiteralNode : ConstantLiteralNode
+  TRUE: Token write=True
+node TrueLiteralExpressionPrimaryNode : PrimaryNode
+  TRUE: Token write=True
+node TrueLiteralTypeArgumentTypeArgumentNode : TypeArgumentNode
+  TRUE: Token write=True
+node TupleDeconstructionElementNode : SyntaxNode
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  children 0 = Type
+node TupleElementTypeRefElementTypeRefNode : ElementTypeRefNode
+  Tuple: SingleTypeRefNode write=True
+  children 0 = Tuple
+base TupleLiteralElementNode : SyntaxNode
+node TupleLiteralExpressionPrimaryNode : PrimaryNode
+  LEFT_PARENTHESIS: Token write=True
+  First: TupleLiteralElementNode write=True
+  COMMA: Token write=True
+  Rest: TupleLiteralElementNode write=True
+  TupleLiteralElements: [TupleLiteralElementNode] write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = First Rest TupleLiteralElements[0] TupleLiteralElements[1]
+node TuplePositionalPatternPrimaryPatternNode : PrimaryPatternNode
+  LEFT_PARENTHESIS: Token write=True
+  First: PatternNode write=True
+  COMMA: Token write=True
+  Rest: PatternNode write=True
+  Patterns: [PatternNode] write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = First Rest Patterns[0] Patterns[1]
+node TupleSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  LEFT_PARENTHESIS: Token write=True
+  First: TupleTypeElementNode write=True
+  COMMA: Token write=True
+  Rest: TupleTypeElementNode write=True
+  TupleTypeElements: [TupleTypeElementNode] write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = First Rest TupleTypeElements[0] TupleTypeElements[1]
+node TupleTypeElementNode : SyntaxNode
+  Type: TypeReferenceNode write=True
+  Name: Token? write=True
+  children 0 = Type
+node TupleTypeStartNode : SyntaxNode
+  LEFT_PARENTHESIS: Token write=True
+  TupleTypeElement: TupleTypeElementNode write=True
+  COMMA: Token write=True
+  children 0 = TupleTypeElement
+node TypeAliasDeclarationNode : SyntaxNode, IHasModifiersNode
+  Modifiers: [ModifierNode] write=True
+  TYPE: Token write=True
+  Name: Token write=True
+  TypeParams: TypeParameterListNode write=True
+  EQUAL: Token write=True
+  Type: RefinableTypeExpressionNode write=True
+  Constraints: [WhereClauseNode] write=True
+  SEMICOLON: Token write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Modifiers[0] Modifiers[1] TypeParams Type Constraints[0] Constraints[1]
+node TypeAliasTypeTypeDeclarationNode : TypeDeclarationNode
+  TypeAliasDeclaration: TypeAliasDeclarationNode write=True
+  children 0 = TypeAliasDeclaration
+node TypeArgumentEndNode : SyntaxNode
+  COMMA: Token write=True
+  RIGHT_BRACE: Token write=True
+node TypeArgumentListNode : SyntaxNode
+  LESS_THAN: Token write=True
+  TypeArgument: TypeArgumentNode write=True
+  TypeArguments: [TypeArgumentNode] write=True
+  GREATER_THAN: Token write=True
+  children 0 = TypeArgument TypeArguments[0] TypeArguments[1]
+base TypeArgumentNode : SyntaxNode
+node TypeBodyDeclarationNode : SyntaxNode, IHasModifiersNode
+  Attributes: [AttributeListNode] write=True
+  Modifiers: [ModifierNode] write=True
+  Projection: Token? write=True
+  Packed: PackedSpecifierNode write=True
+  Keyword: TypeKeywordNode write=True
+  Name: Token write=True
+  TypeParams: TypeParameterListNode write=True
+  BaseList: BaseListNode write=True
+  BaseClause: BaseListNode write=True
+  Constraints: [WhereClauseNode] write=True
+  LEFT_BRACE: Token write=True
+  Members: [MemberDeclarationNode] write=True
+  RIGHT_BRACE: Token write=True
+  read IHasModifiersNode.Modifiers = Modifiers[0],Modifiers[1]
+  children 0 = Attributes[0] Attributes[1] Modifiers[0] Modifiers[1] Packed Keyword TypeParams BaseList Constraints[0] Constraints[1] Members[0] Members[1]
+node TypeConstraintConstraintNode : ConstraintNode
+  Type: TypeReferenceNode write=True
+  children 0 = Type
+base TypeDeclarationNode : SyntaxNode
+node TypeItemTopLevelItemNode : TopLevelItemNode
+  TypeDeclaration: TypeDeclarationNode write=True
+  children 0 = TypeDeclaration
+node TypeKeywordHeadNode : SyntaxNode
+  Modifiers: [ModifierNode] write=True
+  TYPE: Token write=True
+  Name: Token write=True
+  TypeParams: TypeParameterListNode write=True
+  EQUAL: Token write=True
+  children 0 = Modifiers[0] Modifiers[1] TypeParams
+node TypeKeywordMemberHeadNode : SyntaxNode
+  Modifiers: [ModifierNode] write=True
+  TYPE: Token write=True
+  Name: Token write=True
+  TypeParams: TypeParameterListNode write=True
+  EQUAL: Token write=True
+  children 0 = Modifiers[0] Modifiers[1] TypeParams
+base TypeKeywordNode : SyntaxNode
+node TypeLiteralExpressionPrimaryNode : PrimaryNode
+  TypeRef: TypeReferenceNode write=True
+  children 0 = TypeRef
+node TypeParameterListNode : SyntaxNode
+  LESS_THAN: Token write=True
+  TypeParameter: TypeParameterNode write=True
+  TypeParameters: [TypeParameterNode] write=True
+  GREATER_THAN: Token write=True
+  children 0 = TypeParameter TypeParameters[0] TypeParameters[1]
+base TypeParameterNode : SyntaxNode
+node TypePatternPrimaryPatternNode : PrimaryPatternNode
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  children 0 = Type
+node TypeReferenceNode : SyntaxNode
+  First: SingleTypeRefNode write=True
+  SingleTypeRefs: [SingleTypeRefNode] write=True
+  children 0 = First SingleTypeRefs[0] SingleTypeRefs[1]
+node TypeReferenceTypeArgumentTypeArgumentNode : TypeArgumentNode
+  Type: TypeReferenceNode write=True
+  children 0 = Type
+node TypedForeachForeachStatementNode : ForeachStatementNode
+  FOREACH: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  IN: Token write=True
+  Collection: ExpressionNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Body: BlockNode write=True
+  children 0 = Type Collection Body
+node TypedLambdaParamLambdaParamNode : LambdaParamNode
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  children 0 = Type
+node TypedTakeDeclarationTakeDeclarationStatementNode : TakeDeclarationStatementNode
+  ReadonlyModifier: Token? write=True
+  OwnershipSpecifier: OwnershipSpecifierNode write=True
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  COLON_EQUAL: Token write=True
+  Source: VoidCoalescingNode write=True
+  SEMICOLON: Token write=True
+  children 0 = OwnershipSpecifier Type Source
+node TypedTupleDeconstructionVariableDeclarationStatementNode : VariableDeclarationStatementNode
+  ReadonlyModifier: Token? write=True
+  LEFT_PARENTHESIS: Token write=True
+  First: TupleDeconstructionElementNode write=True
+  COMMA: Token write=True
+  Rest: TupleDeconstructionElementNode write=True
+  TupleDeconstructionElements: [TupleDeconstructionElementNode] write=True
+  RIGHT_PARENTHESIS: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = First Rest TupleDeconstructionElements[0] TupleDeconstructionElements[1] Initializer
+node TypedVariableDeclarationVariableDeclarationStatementNode : VariableDeclarationStatementNode
+  ReadonlyModifier: Token? write=True
+  READONLY: Token? write=True
+  OwnershipSpecifier: OwnershipSpecifierNode write=True
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = OwnershipSpecifier Type Initializer
+node UintTypePrimitiveTypeNode : PrimitiveTypeNode
+  UINT: Token write=True
+node UlongTypePrimitiveTypeNode : PrimitiveTypeNode
+  ULONG: Token write=True
+base UnaryNode : SyntaxNode
+base UnaryPatternNode : SyntaxNode
+node UninitializedVariableDeclarationNode : SyntaxNode
+  OwnershipSpecifier: OwnershipSpecifierNode write=True
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  SEMICOLON: Token write=True
+  children 0 = OwnershipSpecifier Type
+node UninitializedVariableStatementStatementNode : StatementNode
+  UninitializedVariable: UninitializedVariableDeclarationNode write=True
+  children 0 = UninitializedVariable
+node UnionElementTypeRefElementTypeRefNode : ElementTypeRefNode
+  LEFT_PARENTHESIS: Token write=True
+  Union: TypeReferenceNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  children 0 = Union
+node UnionTypeStartNode : SyntaxNode
+  LEFT_PARENTHESIS: Token write=True
+  SingleTypeRef: SingleTypeRefNode write=True
+  PIPE: Token write=True
+  children 0 = SingleTypeRef
+node UnknownElementTypeRefElementTypeRefNode : ElementTypeRefNode
+  UNKNOWN: Token write=True
+node UnknownSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  UNKNOWN: Token write=True
+node UnnamedTupleLiteralElementTupleLiteralElementNode : TupleLiteralElementNode
+  Value: ExpressionNode write=True
+  children 0 = Value
+node UnsizedArrayRankArrayRankSuffixNode : ArrayRankSuffixNode
+  LEFT_BRACKET: Token write=True
+  RIGHT_BRACKET: Token write=True
+node UntypedLambdaParamLambdaParamNode : LambdaParamNode
+  Name: Token write=True
+node UshortTypePrimitiveTypeNode : PrimitiveTypeNode
+  USHORT: Token write=True
+node UsingDeclarationNode : SyntaxNode
+  USING: Token write=True
+  Name: QualifiedIdentifierNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Name
+node UsingItemTopLevelItemNode : TopLevelItemNode
+  UsingDeclaration: UsingDeclarationNode write=True
+  children 0 = UsingDeclaration
+node ValidTypeArgumentRecoveringTypeArgumentNode : RecoveringTypeArgumentNode
+  TypeArgument: TypeArgumentNode write=True
+  children 0 = TypeArgument
+node ValueArgumentArgumentNode : ArgumentNode
+  Expression: ExpressionNode write=True
+  children 0 = Expression
+node VarForeachForeachStatementNode : ForeachStatementNode
+  FOREACH: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  VAR: Token write=True
+  Name: Token write=True
+  IN: Token write=True
+  Collection: ExpressionNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Body: BlockNode write=True
+  children 0 = Collection Body
+node VarPatternPrimaryPatternNode : PrimaryPatternNode
+  VAR: Token write=True
+  Name: Token write=True
+node VarTupleDeconstructionVariableDeclarationStatementNode : VariableDeclarationStatementNode
+  ReadonlyModifier: Token? write=True
+  VAR: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  FirstName: Token write=True
+  RestNames: [Token] write=True
+  IDENTIFIERs: [Token] write=True
+  RIGHT_PARENTHESIS: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Initializer
+base VariableDeclarationStatementNode : SyntaxNode
+node VariableDeclarationStatementStatementNode : StatementNode
+  VariableDeclaration: VariableDeclarationStatementNode write=True
+  children 0 = VariableDeclaration
+node VoidCoalescingNode : SyntaxNode
+  Left: LogicalOrNode write=True
+  LogicalOrs: [LogicalOrNode] write=True
+  children 0 = Left LogicalOrs[0] LogicalOrs[1]
+node VoidSingleTypeRefSingleTypeRefNode : SingleTypeRefNode
+  VOID: Token write=True
+node WhenGuardNode : SyntaxNode
+  WHEN: Token write=True
+  Condition: VoidCoalescingNode write=True
+  children 0 = Condition
+base WhereClauseNode : SyntaxNode
+node WhileStatementNode : SyntaxNode
+  WHILE: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Condition: ExpressionNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Body: BlockNode write=True
+  children 0 = Condition Body
+node WhileStatementStatementNode : StatementNode
+  WhileStatement: WhileStatementNode write=True
+  children 0 = WhileStatement
+node WithBlockStatementNode : SyntaxNode
+  WITH: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  Expression: ExpressionNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Body: BlockNode write=True
+  children 0 = Expression Body
+node WithBlockStatementStatementNode : StatementNode
+  WithBlockStatement: WithBlockStatementNode write=True
+  children 0 = WithBlockStatement
+base WithClauseNode : SyntaxNode
+node WithDeclarationNode : SyntaxNode
+  WITH: Token write=True
+  TypeName: Token write=True
+  COLON: Token write=True
+  AbstractName: Token write=True
+  AbstractTypeArgs: TypeArgumentListNode write=True
+  LEFT_BRACE: Token write=True
+  Mappings: [MemberMappingNode] write=True
+  RIGHT_BRACE: Token write=True
+  children 0 = AbstractTypeArgs Mappings[0] Mappings[1]
+node WithDiscardDeclarationStatementNode : SyntaxNode
+  WITH: Token write=True
+  Type: TypeReferenceNode write=True
+  DISCARD: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Type Initializer
+node WithDiscardDeclarationStatementStatementNode : StatementNode
+  WithDiscardDeclaration: WithDiscardDeclarationStatementNode write=True
+  children 0 = WithDiscardDeclaration
+node WithItemTopLevelItemNode : TopLevelItemNode
+  WithDeclaration: WithDeclarationNode write=True
+  children 0 = WithDeclaration
+node WithPushStatementNode : SyntaxNode
+  WITH: Token write=True
+  Value: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Value
+node WithPushStatementStatementNode : StatementNode
+  WithPushStatement: WithPushStatementNode write=True
+  children 0 = WithPushStatement
+node WithTypedDeclarationStatementNode : SyntaxNode
+  WITH: Token write=True
+  Type: TypeReferenceNode write=True
+  Name: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Type Initializer
+node WithTypedDeclarationStatementStatementNode : StatementNode
+  WithTypedDeclaration: WithTypedDeclarationStatementNode write=True
+  children 0 = WithTypedDeclaration
+node WithVarBlockStatementNode : SyntaxNode
+  WITH: Token write=True
+  LEFT_PARENTHESIS: Token write=True
+  VAR: Token write=True
+  Name: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  RIGHT_PARENTHESIS: Token write=True
+  Body: BlockNode write=True
+  children 0 = Initializer Body
+node WithVarBlockStatementStatementNode : StatementNode
+  WithVarBlockStatement: WithVarBlockStatementNode write=True
+  children 0 = WithVarBlockStatement
+node WithVarDeclarationStatementNode : SyntaxNode
+  WITH: Token write=True
+  VAR: Token write=True
+  Name: Token write=True
+  EQUAL: Token write=True
+  Initializer: ExpressionNode write=True
+  SEMICOLON: Token write=True
+  children 0 = Initializer
+node WithVarDeclarationStatementStatementNode : StatementNode
+  WithVarDeclaration: WithVarDeclarationStatementNode write=True
+  children 0 = WithVarDeclaration
+node WrittenOwnershipSpecifierParameterOwnershipSpecifierNode : ParameterOwnershipSpecifierNode
+  Specifier: OwnershipSpecifierNode write=True
+  children 0 = Specifier

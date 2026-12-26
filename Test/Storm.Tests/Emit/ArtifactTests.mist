@@ -15,6 +15,7 @@ public sealed class ArtifactTests
     [InlineData("Literals")]
     [InlineData("Mist")]
     [InlineData("Modes")]
+    [InlineData("Nodes")]
     [InlineData("Predicates")]
     [InlineData("Shapes")]
     [InlineData("Small")]

@@ -1,0 +1,106 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.IR;
+
+namespace Storm.Emit;
+
+public sealed class NodeDeclaration
+{
+    public RuleIR Rule { get; }
+    public string Name { get; }
+    public string Base { get; }
+
+    // The common base of a rule's alternatives, which declares nothing itself.
+    public bool IsBase { get; }
+    public List<TraitIR> Traits { get; }
+    public List<List<NodeCapture>> Shapes { get; }
+    public List<NodeCapture> Properties { get; }
+    public List<GroupStruct> Groups { get; }
+    public List<ObsoleteShim> Shims { get; }
+
+    public NodeDeclaration(RuleIR rule, string name, string baseName, bool isBase, List<TraitIR> traits, List<List<NodeCapture>> shapes, List<NodeCapture> properties, List<GroupStruct> groups, List<ObsoleteShim> shims)
+    {
+        Rule = rule;
+        Name = name;
+        Base = baseName;
+        IsBase = isBase;
+        Traits = traits;
+        Shapes = shapes;
+        Properties = properties;
+        Groups = groups;
+        Shims = shims;
+    }
+
+    public bool IsAlwaysSet(NodeCapture property)
+    {
+        return Shapes.All(shape => shape.Any(capture => capture.Name == property.Name && !capture.MayBeAbsent));
+    }
+}
+
+public static class AstPlan
+{
+    public static List<NodeDeclaration> Of(EmissionContext context)
+    {
+        var declarations = new List<NodeDeclaration>();
+        foreach (var rule in context.Grammar.Rules)
+        {
+            if (NodePlanner.HasSharedNode(rule))
+            {
+                declarations.Add(Shared(rule, context));
+            }
+            else
+            {
+                AddPerAlternative(rule, context, declarations);
+            }
+        }
+
+        return declarations;
+    }
+
+    private static NodeDeclaration Shared(RuleIR rule, EmissionContext context)
+    {
+        var name = Names.NodeOf(rule);
+        var plan = NodePlanner.PlanShared(rule, name, context.EmitObsoleteShims);
+        var shapes = plan.Shapes.Select(shape => shape.Captures).ToList();
+        return new NodeDeclaration(rule, name, "SyntaxNode", false, Traits(context, rule.Name), shapes, plan.Properties, plan.Groups, plan.Shims);
+    }
+
+    private static void AddPerAlternative(RuleIR rule, EmissionContext context, List<NodeDeclaration> declarations)
+    {
+        var baseName = Names.NodeOf(rule);
+        declarations.Add(new NodeDeclaration(rule, baseName, "SyntaxNode", true, new List<TraitIR>(), new List<List<NodeCapture>>(), new List<NodeCapture>(), new List<GroupStruct>(), new List<ObsoleteShim>()));
+        foreach (var alternative in rule.Alternatives)
+        {
+            if (alternative.Expression is InlineBlockIR block)
+            {
+                foreach (var arm in block.LeafArms())
+                {
+                    var name = Names.PascalCase(arm.Label ?? arm.TargetRule.Name);
+                    var captures = new List<NodeCapture> { new NodeCapture(name, CaptureType.Node(arm.TargetRule, CaptureCount.One), void, false, true) };
+                    declarations.Add(new NodeDeclaration(rule, arm.AlternativeName + baseName, baseName, false, new List<TraitIR>(), new List<List<NodeCapture>> { captures }, captures, new List<GroupStruct>(), new List<ObsoleteShim>()));
+                }
+            }
+            else
+            {
+                var alternativeName = alternative.AlternativeName ?? "Default";
+                var name = alternativeName + baseName;
+                var plan = NodePlanner.Plan(alternative, name, context.EmitObsoleteShims);
+                declarations.Add(new NodeDeclaration(rule, name, baseName, false, Traits(context, $"{rule.Name}.{alternativeName}"), new List<List<NodeCapture>> { plan.Captures }, plan.Captures, plan.Groups, plan.Shims));
+            }
+        }
+    }
+
+    private static List<TraitIR> Traits(EmissionContext context, string key)
+    {
+        var traits = new List<TraitIR>();
+        foreach (var declared in context.TraitsOf(key))
+        {
+            if (!traits.Any(existing => existing.Name == declared.Name))
+            {
+                traits.Add(declared);
+            }
+        }
+
+        return traits;
+    }
+}

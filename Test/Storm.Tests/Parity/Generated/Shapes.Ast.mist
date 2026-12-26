@@ -1,0 +1,753 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Shapes.Generated;
+
+public sealed class TypeArgsNode : SyntaxNode
+{
+    public Token LT { get; set; }
+    public Token IDENT { get; set; }
+    public Token GT { get; set; }
+}
+
+public class ItemNode : SyntaxNode
+{
+}
+
+public sealed class GroupedItemNode : ItemNode
+{
+    public Token Name { get; set; }
+    public TypeArgsNode TypeArgs { get; set; }
+
+    public GroupedItemNode(TypeArgsNode typeArgsValue)
+    {
+        TypeArgs = typeArgsValue;
+    }
+}
+
+public sealed class PlainItemNode : ItemNode
+{
+    public Token Name { get; set; }
+}
+
+public class OuterNode : SyntaxNode
+{
+}
+
+public sealed class ClosedOuterNode : OuterNode
+{
+    public ItemNode Item { get; set; }
+    public Token RP { get; set; }
+
+    public ClosedOuterNode(ItemNode itemValue)
+    {
+        Item = itemValue;
+    }
+}
+
+public sealed class OpenOuterNode : OuterNode
+{
+    public ItemNode Item { get; set; }
+
+    public OpenOuterNode(ItemNode itemValue)
+    {
+        Item = itemValue;
+    }
+}
+
+public sealed class ElemNode : SyntaxNode
+{
+    public Token IDENT { get; set; }
+}
+
+public sealed class ListNode : SyntaxNode
+{
+    public ElemNode First { get; set; }
+    public ImmutableArray<ElemNode> Elems { get; set; } = ImmutableArray<ElemNode>.Empty;
+
+    public ListNode(ElemNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class RunNode : SyntaxNode
+{
+    public ElemNode First { get; set; }
+    public ImmutableArray<ElemNode> Elems { get; set; } = ImmutableArray<ElemNode>.Empty;
+
+    public RunNode(ElemNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class TupleNode : SyntaxNode
+{
+    public Token LP { get; set; }
+    public ElemNode First { get; set; }
+    public Token COMMA { get; set; }
+    public ElemNode Rest { get; set; }
+    public ImmutableArray<ElemNode> Elems { get; set; } = ImmutableArray<ElemNode>.Empty;
+    public Token RP { get; set; }
+
+    public TupleNode(ElemNode firstValue, ElemNode restValue)
+    {
+        First = firstValue;
+        Rest = restValue;
+    }
+}
+
+public sealed class CallNode : SyntaxNode
+{
+    public Token Name { get; set; }
+    public TypeArgsNode? TypeArgs { get; set; }
+}
+
+public sealed class HeldNode : SyntaxNode
+{
+    public Token Name { get; set; }
+    public ElemNode? Inner { get; set; }
+    public ElemNode? Held { get; set; }
+}
+
+public sealed class NestedNode : SyntaxNode
+{
+    public ElemNode First { get; set; }
+    public ImmutableArray<ElemNode> Elems { get; set; } = ImmutableArray<ElemNode>.Empty;
+    public Token? GT { get; set; }
+
+    public NestedNode(ElemNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class PairsNode : SyntaxNode
+{
+    public Token Head { get; set; }
+    public ImmutableArray<PairsNodeGroup0> Group0 { get; set; } = ImmutableArray<PairsNodeGroup0>.Empty;
+
+    [System.Obsolete("Use Group0")]
+    public Token Key
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Key;
+            }
+            return default;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public Token Value
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Value;
+            }
+            return default;
+        }
+    }
+}
+
+public struct PairsNodeGroup0
+{
+    public Token Key;
+    public Token Value;
+}
+
+public sealed class NestNode : SyntaxNode
+{
+    public Token Head { get; set; }
+    public ImmutableArray<NestNodeGroup0> Group0 { get; set; } = ImmutableArray<NestNodeGroup0>.Empty;
+
+    [System.Obsolete("Use Group0")]
+    public Token Key
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].Key;
+            }
+            return default;
+        }
+    }
+}
+
+public struct NestNodeGroup0
+{
+    public Token Key;
+    public NestNodeGroup0Group0? Group0;
+
+    public struct NestNodeGroup0Group0
+    {
+        public ElemNode Value;
+        public Token Mark;
+
+        public NestNodeGroup0Group0(ElemNode valueValue)
+        {
+            Value = valueValue;
+        }
+    }
+}
+
+public sealed class ParensNode : SyntaxNode
+{
+    public ElemNode First { get; set; }
+    public ImmutableArray<ElemNode> Elems { get; set; } = ImmutableArray<ElemNode>.Empty;
+
+    public ParensNode(ElemNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class StatedNode : SyntaxNode
+{
+    public ElemNode First { get; set; }
+    public ImmutableArray<ElemNode> Elems { get; set; } = ImmutableArray<ElemNode>.Empty;
+
+    public StatedNode(ElemNode firstValue)
+    {
+        First = firstValue;
+    }
+}
+
+public sealed class HeadNode : SyntaxNode
+{
+    public Token First { get; set; }
+    public Token LT { get; set; }
+}
+
+public sealed class WideNode : SyntaxNode
+{
+    public Token First { get; set; }
+    public Token LT { get; set; }
+    public Token Value { get; set; }
+    public Token GT { get; set; }
+}
+
+public sealed class BareNode : SyntaxNode
+{
+    public Token First { get; set; }
+    public Token LT { get; set; }
+    public Token SEMI { get; set; }
+}
+
+public class PickNode : SyntaxNode
+{
+}
+
+public sealed class WideArmPickNode : PickNode
+{
+    public WideNode Wide { get; set; }
+
+    public WideArmPickNode(WideNode wideValue)
+    {
+        Wide = wideValue;
+    }
+}
+
+public sealed class BareArmPickNode : PickNode
+{
+    public BareNode Bare { get; set; }
+
+    public BareArmPickNode(BareNode bareValue)
+    {
+        Bare = bareValue;
+    }
+}
+
+public sealed class OrderedNode : SyntaxNode
+{
+    public ElemNode Elem { get; set; }
+    public ElemNode Second { get; set; }
+
+    public OrderedNode(ElemNode elemValue, ElemNode secondValue)
+    {
+        Elem = elemValue;
+        Second = secondValue;
+    }
+}
+
+public sealed class InterleavedNode : SyntaxNode
+{
+    public ElemNode X { get; set; }
+    public ImmutableArray<InterleavedNodeGroup0> Group0 { get; set; } = ImmutableArray<InterleavedNodeGroup0>.Empty;
+    public Token SEMI { get; set; }
+    public ElemNode Y { get; set; }
+
+    public InterleavedNode(ElemNode xValue, ElemNode yValue)
+    {
+        X = xValue;
+        Y = yValue;
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ElemNode? A
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].A;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<ElemNode> Elems
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<ElemNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.A);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ElemNode? B
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].B;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<ElemNode> Elems2
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<ElemNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.B);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+}
+
+public struct InterleavedNodeGroup0
+{
+    public ElemNode A;
+    public ElemNode B;
+
+    public InterleavedNodeGroup0(ElemNode aValue, ElemNode bValue)
+    {
+        A = aValue;
+        B = bValue;
+    }
+}
+
+public sealed class UnionNode : SyntaxNode
+{
+    internal int __StormAlternative { get; set; }
+    public Token LT { get; set; }
+    public ElemNode? First { get; set; }
+    public Token LP { get; set; }
+    public ElemNode? Second { get; set; }
+}
+
+public sealed class AliasNode : SyntaxNode
+{
+    internal int __StormAlternative { get; set; }
+    public Token SEMI { get; set; }
+    public ElemNode? Inner { get; set; }
+    public ElemNode? Held { get; set; }
+    public Token LP { get; set; }
+}
+
+public sealed class SharedNode : SyntaxNode
+{
+    internal int __StormAlternative { get; set; }
+    public ImmutableArray<SharedNodeGroup0> Group0 { get; set; } = ImmutableArray<SharedNodeGroup0>.Empty;
+    public Token SEMI { get; set; }
+    public Token LP { get; set; }
+    public ImmutableArray<SharedNodeGroup0Alternative2> Group0Alternative2 { get; set; } = ImmutableArray<SharedNodeGroup0Alternative2>.Empty;
+    public Token GT { get; set; }
+
+    [System.Obsolete("Use Group0")]
+    public ElemNode? A
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].A;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<ElemNode> Elems
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<ElemNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.A);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ElemNode? B
+    {
+        get
+        {
+            if (Group0.Length > 0)
+            {
+                return Group0[Group0.Length - 1].B;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0")]
+    public ImmutableArray<ElemNode> Elems2
+    {
+        get
+        {
+            var rounds = ImmutableArray.CreateBuilder<ElemNode>();
+            foreach (var round in Group0)
+            {
+                rounds.Add(round.B);
+            }
+            return rounds.ToImmutable();
+        }
+    }
+
+    [System.Obsolete("Use Group0Alternative2")]
+    public ElemNode? C
+    {
+        get
+        {
+            if (Group0Alternative2.Length > 0)
+            {
+                return Group0Alternative2[Group0Alternative2.Length - 1].C;
+            }
+            return void;
+        }
+    }
+
+    [System.Obsolete("Use Group0Alternative2")]
+    public ElemNode? D
+    {
+        get
+        {
+            if (Group0Alternative2.Length > 0)
+            {
+                return Group0Alternative2[Group0Alternative2.Length - 1].D;
+            }
+            return void;
+        }
+    }
+}
+
+public struct SharedNodeGroup0
+{
+    public ElemNode A;
+    public ElemNode B;
+
+    public SharedNodeGroup0(ElemNode aValue, ElemNode bValue)
+    {
+        A = aValue;
+        B = bValue;
+    }
+}
+
+public struct SharedNodeGroup0Alternative2
+{
+    public ElemNode C;
+    public ElemNode D;
+
+    public SharedNodeGroup0Alternative2(ElemNode cValue, ElemNode dValue)
+    {
+        C = cValue;
+        D = dValue;
+    }
+}
+
+public sealed class PrefixNode : SyntaxNode
+{
+    public ElemNode A { get; set; }
+    public Token SEMI { get; set; }
+
+    public PrefixNode(ElemNode aValue)
+    {
+        A = aValue;
+    }
+}
+
+public sealed class RelabelNode : SyntaxNode
+{
+    public ElemNode B { get; set; }
+    public Token SEMI { get; set; }
+    public ElemNode C { get; set; }
+
+    public RelabelNode(ElemNode bValue, ElemNode cValue)
+    {
+        B = bValue;
+        C = cValue;
+    }
+}
+
+public sealed class OtherNode : SyntaxNode
+{
+    public ElemNode A { get; set; }
+    public Token SEMI { get; set; }
+    public Token LP { get; set; }
+
+    public OtherNode(ElemNode aValue)
+    {
+        A = aValue;
+    }
+}
+
+public class ProjectionNode : SyntaxNode
+{
+}
+
+public sealed class RelabelArmProjectionNode : ProjectionNode
+{
+    public RelabelNode Relabel { get; set; }
+
+    public RelabelArmProjectionNode(RelabelNode relabelValue)
+    {
+        Relabel = relabelValue;
+    }
+}
+
+public sealed class OtherArmProjectionNode : ProjectionNode
+{
+    public OtherNode Other { get; set; }
+
+    public OtherArmProjectionNode(OtherNode otherValue)
+    {
+        Other = otherValue;
+    }
+}
+
+public sealed class DirectNode : SyntaxNode
+{
+    public PrefixNode Head { get; set; }
+    public ElemNode Tail { get; set; }
+
+    public DirectNode(PrefixNode headValue, ElemNode tailValue)
+    {
+        Head = headValue;
+        Tail = tailValue;
+    }
+}
+
+public class NominalNode : SyntaxNode
+{
+}
+
+public sealed class DirectArmNominalNode : NominalNode
+{
+    public DirectNode Direct { get; set; }
+
+    public DirectArmNominalNode(DirectNode directValue)
+    {
+        Direct = directValue;
+    }
+}
+
+public sealed class OtherArmNominalNode : NominalNode
+{
+    public OtherNode Other { get; set; }
+
+    public OtherArmNominalNode(OtherNode otherValue)
+    {
+        Other = otherValue;
+    }
+}
+
+public sealed class LeadNode : SyntaxNode
+{
+    public Token A { get; set; }
+}
+
+public sealed class MidNode : SyntaxNode
+{
+    public LeadNode A { get; set; }
+    public Token B { get; set; }
+
+    public MidNode(LeadNode aValue)
+    {
+        A = aValue;
+    }
+}
+
+public sealed class DeepNode : SyntaxNode
+{
+    public MidNode B { get; set; }
+    public Token C { get; set; }
+
+    public DeepNode(MidNode bValue)
+    {
+        B = bValue;
+    }
+}
+
+public sealed class SideNode : SyntaxNode
+{
+    public LeadNode A { get; set; }
+    public Token D { get; set; }
+
+    public SideNode(LeadNode aValue)
+    {
+        A = aValue;
+    }
+}
+
+public class LayeredNode : SyntaxNode
+{
+}
+
+public sealed class DeepArmLayeredNode : LayeredNode
+{
+    public DeepNode Deep { get; set; }
+
+    public DeepArmLayeredNode(DeepNode deepValue)
+    {
+        Deep = deepValue;
+    }
+}
+
+public sealed class SideArmLayeredNode : LayeredNode
+{
+    public SideNode Side { get; set; }
+
+    public SideArmLayeredNode(SideNode sideValue)
+    {
+        Side = sideValue;
+    }
+}
+
+public sealed class SpreadNode : SyntaxNode
+{
+    public Token X { get; set; }
+    public Token B { get; set; }
+}
+
+public sealed class FlatNode : SyntaxNode
+{
+    public Token P { get; set; }
+    public Token Q { get; set; }
+    public Token C { get; set; }
+}
+
+public class UnfoldedNode : SyntaxNode
+{
+}
+
+public sealed class FlatArmUnfoldedNode : UnfoldedNode
+{
+    public FlatNode Flat { get; set; }
+
+    public FlatArmUnfoldedNode(FlatNode flatValue)
+    {
+        Flat = flatValue;
+    }
+}
+
+public sealed class SideArmUnfoldedNode : UnfoldedNode
+{
+    public SideNode Side { get; set; }
+
+    public SideArmUnfoldedNode(SideNode sideValue)
+    {
+        Side = sideValue;
+    }
+}
+
+public sealed class CapturesNode : SyntaxNode
+{
+    public OrderedNode Ordered { get; set; }
+    public Token SEMI { get; set; }
+    public InterleavedNode Interleaved { get; set; }
+    public Token GT { get; set; }
+    public UnionNode FirstUnion { get; set; }
+    public Token GT2 { get; set; }
+    public UnionNode SecondUnion { get; set; }
+    public Token GT3 { get; set; }
+    public AliasNode FirstAlias { get; set; }
+    public Token GT4 { get; set; }
+    public AliasNode SecondAlias { get; set; }
+    public Token GT5 { get; set; }
+    public AliasNode MissingAlias { get; set; }
+    public Token GT6 { get; set; }
+    public SharedNode FirstShared { get; set; }
+    public SharedNode SecondShared { get; set; }
+    public ProjectionNode Projection { get; set; }
+    public Token GT7 { get; set; }
+    public NominalNode Nominal { get; set; }
+    public Token GT8 { get; set; }
+    public ProjectionNode Other { get; set; }
+    public Token GT9 { get; set; }
+    public NominalNode? Absent { get; set; }
+    public Token GT10 { get; set; }
+
+    public CapturesNode(OrderedNode orderedValue, InterleavedNode interleavedValue, UnionNode firstUnionValue, UnionNode secondUnionValue, AliasNode firstAliasValue, AliasNode secondAliasValue, AliasNode missingAliasValue, SharedNode firstSharedValue, SharedNode secondSharedValue, ProjectionNode projectionValue, NominalNode nominalValue, ProjectionNode otherValue)
+    {
+        Ordered = orderedValue;
+        Interleaved = interleavedValue;
+        FirstUnion = firstUnionValue;
+        SecondUnion = secondUnionValue;
+        FirstAlias = firstAliasValue;
+        SecondAlias = secondAliasValue;
+        MissingAlias = missingAliasValue;
+        FirstShared = firstSharedValue;
+        SecondShared = secondSharedValue;
+        Projection = projectionValue;
+        Nominal = nominalValue;
+        Other = otherValue;
+    }
+}
+
+public class CaptureReplayNode : SyntaxNode
+{
+}
+
+public sealed class ClosedCaptureReplayNode : CaptureReplayNode
+{
+    public CapturesNode Captures { get; set; }
+    public Token RP { get; set; }
+
+    public ClosedCaptureReplayNode(CapturesNode capturesValue)
+    {
+        Captures = capturesValue;
+    }
+}
+
+public sealed class OpenCaptureReplayNode : CaptureReplayNode
+{
+    public CapturesNode Captures { get; set; }
+
+    public OpenCaptureReplayNode(CapturesNode capturesValue)
+    {
+        Captures = capturesValue;
+    }
+}
