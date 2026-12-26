@@ -25,6 +25,25 @@ public sealed class EmissionFixtureTests
     public void AGrammarFixtureRecordsTheReferenceLoweringAndArtifacts(string grammar)
     {
         var folder = Path.Combine(Root, "Grammars", grammar);
+        var production = Production(grammar);
+        EmissionContext context(bool shims, bool memoized)
+        {
+            return new EmissionContext(production.ConsumerNamespace, production.GrammarName, production.Grammar, memoized ? production.Memoization : null, production.Traits, production.RuleTraitBindings, shims);
+        }
+
+        Check(Path.Combine(folder, "grammar.ir"), EmissionSnapshot.Write(production));
+        Check(Path.Combine(folder, "artifacts.txt"), string.Concat(
+            Fingerprint("runtime", AstEmitter.EmitRuntimeTypes()),
+            Fingerprint("ast", AstEmitter.EmitAstNodes(production)),
+            Fingerprint("ast-shims", AstEmitter.EmitAstNodes(context(shims: true, memoized: true))),
+            Fingerprint("lexer", LexerEmitter.Emit(production)),
+            Fingerprint("parser", ParserEmitter.Emit(production)),
+            Fingerprint("parser-unmemoized", ParserEmitter.Emit(context(shims: false, memoized: false)))));
+    }
+
+    internal static EmissionContext Production(string grammar)
+    {
+        var folder = Path.Combine(Root, "Grammars", grammar);
         var shared = Path.Combine(RepositoryRoot(), "Test", "Fixtures", "Parity", grammar + ".storm");
         var root = File.Exists(shared)
             ? shared
@@ -39,21 +58,7 @@ public sealed class EmissionFixtureTests
         var name = Path.GetFileNameWithoutExtension(root);
         var traits = TraitIRBuilder.Build(storm);
 
-        EmissionContext context(bool shims, bool memoized)
-        {
-            return new EmissionContext(name + ".Generated", name, lowering.Grammar!, memoized ? MemoizationAnalysisPass.Run(lowering.Grammar!) : null, traits.Traits, traits.RuleTraitBindings, shims);
-        }
-
-        var production = context(shims: false, memoized: true);
-
-        Check(Path.Combine(folder, "grammar.ir"), EmissionSnapshot.Write(production));
-        Check(Path.Combine(folder, "artifacts.txt"), string.Concat(
-            Fingerprint("runtime", AstEmitter.EmitRuntimeTypes()),
-            Fingerprint("ast", AstEmitter.EmitAstNodes(production)),
-            Fingerprint("ast-shims", AstEmitter.EmitAstNodes(context(shims: true, memoized: true))),
-            Fingerprint("lexer", LexerEmitter.Emit(production)),
-            Fingerprint("parser", ParserEmitter.Emit(production)),
-            Fingerprint("parser-unmemoized", ParserEmitter.Emit(context(shims: false, memoized: false)))));
+        return new EmissionContext(name + ".Generated", name, lowering.Grammar!, MemoizationAnalysisPass.Run(lowering.Grammar!), traits.Traits, traits.RuleTraitBindings, false);
     }
 
     [Fact]

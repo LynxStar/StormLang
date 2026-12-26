@@ -1,0 +1,125 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Unicode.Generated;
+
+public enum TokenKind : int
+{
+    default HIGH = 0,
+    SURROGATE = 1,
+    EMOJI = 2,
+    NUL = 3,
+    GREEK = 4,
+    KELVIN = 5,
+    LINE = 6,
+    REST = 7,
+    OTHER = 8,
+    EndOfFile = 9,
+    Error = 10,
+}
+
+public static class UnicodeLexer
+{
+    private static readonly List<int> Classes = Decode("1:1,47:2,10:3,7:2,26:3,4:2,1:3,1:2,26:3,10:2,1:4,746:2,144:5,7208:2,2:4,7:2,207:6,42:2,1:7,46804:2,62:8,1:9,1474:8,1:10,512:8,7935:2,256:11,");
+    private static readonly List<int> Transitions0 = Decode("1:2,1:3,1:0,1:4,1:5,1:6,1:7,1:8,1:9,1:8,1:10,37:0,1:5,48:0,1:11,11:0,1:10,11:0,");
+    private static readonly List<int> Accepting0 = Decode("1:0,1:4,1:9,1:7,1:5,1:8,1:6,2:2,1:1,1:3,");
+    private static readonly List<int> Modes = Decode("9:1,");
+
+    public static int GetTokenMode(int tokenKind)
+    {
+        return Modes[tokenKind];
+    }
+
+    public static bool IsHidden(int tokenKind)
+    {
+        return false;
+    }
+
+    private static List<int> Decode(string data)
+    {
+        var values = new List<int>();
+        var count = 0;
+        var number = 0;
+        foreach (char digit in data)
+        {
+            if (digit == ':')
+            {
+                count = number;
+                number = 0;
+            }
+            else if (digit == ',')
+            {
+                while (count > 0)
+                {
+                    values.Add(number - 1);
+                    count -= 1;
+                }
+                number = 0;
+            }
+            else
+            {
+                number = number * 10 + (int)digit - 48;
+            }
+        }
+        return values;
+    }
+
+    private static string Slice(string input, int start, int end)
+    {
+        if (0 <= start && start <= end && end <= input.Length) { return input[start..end]; }
+        return "";
+    }
+
+    public static TokenStream Lex(SourceText source, DiagnosticBag diagnostics)
+    {
+        var tokens = ImmutableArray.CreateBuilder<Token>();
+        var input = source.Contents;
+        var stack = new Stack<int>();
+        stack.Push(0);
+        var pos = 0;
+        var line = 1;
+        var column = 1;
+        while (pos < input.Length)
+        {
+            var transitions = Transitions0;
+            var accepting = Accepting0;
+            var state = 0;
+            var kind = -1;
+            var end = pos;
+            var scan = pos;
+            while (scan < input.Length)
+            {
+                int code = input[scan];
+                state = transitions[state * 11 + Classes[code]];
+                if (state < 0) { break; }
+                scan += 1;
+                if (accepting[state] >= 0)
+                {
+                    kind = accepting[state];
+                    end = scan;
+                }
+            }
+            if (kind < 0)
+            {
+                kind = (int)TokenKind.Error;
+                end = pos + 1;
+                diagnostics.Add($"Unexpected character '{input[pos]}'", source.Path, line, column);
+            }
+            var start = pos;
+            var from = new LinePosition(line, column);
+            while (pos < end)
+            {
+                if (input[pos] == '\n') { line += 1; column = 1; }
+                else { column += 1; }
+                pos += 1;
+            }
+            var channel = TokenChannel.Default;
+            if (IsHidden(kind)) { channel = TokenChannel.Hidden; }
+            tokens.Add(new Token(kind, new SourceSpan(start, end - start), from, new LinePosition(line, column), channel, Slice(input, start, end)));
+        }
+        var eof = new LinePosition(line, column);
+        tokens.Add(new Token((int)TokenKind.EndOfFile, new SourceSpan(pos, 0), eof, eof, TokenChannel.Default, ""));
+        return new TokenStream(source, tokens.ToImmutable());
+    }
+}

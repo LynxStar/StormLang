@@ -43,9 +43,13 @@ public class AstObserver
         labelled = new Dictionary<System.Object, string>();
         types = new List<System.Type>();
         var found = new SortedDictionary<string, System.Type>(System.StringComparer.Ordinal);
+        System.Object root = new Storm.Runtime.SyntaxNode();
+        var syntaxNode = root.GetType();
         foreach (System.Type declared in Assembly.GetExecutingAssembly().GetTypes())
         {
-            if ((declared.IsPublic || declared.IsNestedPublic) && (declared.Namespace ?? "") == scope)
+            var isGroup = declared.IsValueType && !declared.IsEnum;
+            var isDeclaration = declared.IsInterface || isGroup || declared.IsSubclassOf(syntaxNode);
+            if (isDeclaration && (declared.IsPublic || declared.IsNestedPublic) && (declared.Namespace ?? "") == scope)
             {
                 found.Add(declared.FullName ?? "", declared);
             }

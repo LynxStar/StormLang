@@ -1,0 +1,6 @@
+if;of;iffy;let;+
+IDENT=0/0:if@0+2:1:1-1:3:Default|SEMI=3/0:;@2+1:1:3-1:4:Default|IDENT=0/0:of@3+2:1:4-1:6:Default|SEMI=3/0:;@5+1:1:6-1:7:Default|IDENT=0/0:iffy@6+4:1:7-1:11:Default|SEMI=3/0:;@10+1:1:11-1:12:Default|IDENT=0/0:let@11+3:1:12-1:15:Default|SEMI=3/0:;@14+1:1:15-1:16:Default|ANY=2/0:+@15+1:1:16-1:17:Default|EndOfFile=4/-1:@16+0:1:17-1:17:Default|
+"a"\n+=word
+QUOTED=1/0:"a"@0+3:1:1-1:4:Default|Error=5/-1:\n@3+1:1:4-2:1:Default|ANY=2/0:+=@4+2:2:1-2:3:Default|IDENT=0/0:word@6+4:2:3-2:7:Default|EndOfFile=4/-1:@10+0:2:7-2:7:Default|input:1:4 Unexpected character '\n'|
+\n\n
+Error=5/-1:\n@0+1:1:1-2:1:Default|Error=5/-1:\n@1+1:2:1-3:1:Default|EndOfFile=4/-1:@2+0:3:1-3:1:Default|input:1:1 Unexpected character '\n'|input:2:1 Unexpected character '\n'|

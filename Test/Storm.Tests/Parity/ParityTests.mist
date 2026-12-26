@@ -14,7 +14,7 @@ public class ParityTests
         var trace = "";
         foreach (Token token in stream.AllTokens)
         {
-            var name = TokenKind.Name(token.Kind);
+            var name = (TokenKind)token.Kind;
             trace += $"{name}={token.Kind}:{token.Lexeme}@{token.Span.Start}/{token.Span.Length}:{token.Channel}|";
         }
         foreach (DiagnosticEntry entry in bag.Entries)

@@ -68,6 +68,43 @@ public sealed class LexerPlanTests
         return kind;
     }
 
+    [Fact]
+    [Trait("Tier", "1")]
+    public void FlatTablesRememberTheLastNonemptyPrefixAcceptedByTheNfa()
+    {
+        var random = new RandomPatterns(1058);
+        for (var sample = 0; sample < 40; sample += 1)
+        {
+            var tokens = random.Tokens();
+            var grammar = new GrammarIR(tokens, new List<RuleIR>());
+            if (LexerPlan.Build(grammar) is LexerPlan plan && new NfaBuilder().BuildCombined(tokens) is Nfa nfa)
+            {
+                for (var trial = 0; trial < 25; trial += 1)
+                {
+                    var input = random.Input();
+                    var expected = -1;
+                    var length = 0;
+                    for (var i = 1; i <= input.Length; i += 1)
+                    {
+                        var winner = nfa.AcceptingToken(TextOps.Slice(input, 0, i));
+                        if (winner >= 0)
+                        {
+                            expected = winner;
+                            length = i;
+                        }
+                    }
+                    var end = 0;
+                    Assert.Equal(expected, Longest(plan, plan.Tables[0], input, 0, ref end));
+                    Assert.Equal(length, end);
+                }
+            }
+            else
+            {
+                Assert.Fail("Generated token expressions must build");
+            }
+        }
+    }
+
     private static TokenIR InMode(string name, string pattern, int index, string mode, ModeActionIR action)
     {
         return new TokenIR(name, new RegexLiteralIR(pattern), false, index, false, mode, action, name);
