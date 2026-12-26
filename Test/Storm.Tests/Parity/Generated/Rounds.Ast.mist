@@ -1,0 +1,100 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Rounds.Generated;
+
+public sealed class ElemNode : SyntaxNode
+{
+    public Token IDENT { get; set; }
+}
+
+public sealed class ItemNode : SyntaxNode
+{
+    public ImmutableArray<ItemNodeGroup0> Group0 { get; set; } = ImmutableArray<ItemNodeGroup0>.Empty;
+}
+
+public struct ItemNodeGroup0
+{
+    public ElemNode A;
+    public ImmutableArray<ItemNodeGroup0Group0> Group0 = ImmutableArray<ItemNodeGroup0Group0>.Empty;
+
+    public ItemNodeGroup0(ElemNode aValue)
+    {
+        A = aValue;
+    }
+
+    public struct ItemNodeGroup0Group0
+    {
+        public ElemNode B;
+        public ElemNode C;
+
+        public ItemNodeGroup0Group0(ElemNode bValue, ElemNode cValue)
+        {
+            B = bValue;
+            C = cValue;
+        }
+    }
+}
+
+public sealed class PairNode : SyntaxNode
+{
+    public Token First { get; set; }
+    public Token COMMA { get; set; }
+    public Token Last { get; set; }
+}
+
+public sealed class ProbeNode : SyntaxNode
+{
+    public PairNode Pair { get; set; }
+
+    public ProbeNode(PairNode pairValue)
+    {
+        Pair = pairValue;
+    }
+}
+
+public sealed class FailedNode : SyntaxNode
+{
+    public ElemNode Elem { get; set; }
+
+    public FailedNode(ElemNode elemValue)
+    {
+        Elem = elemValue;
+    }
+}
+
+public sealed class HeadNode : SyntaxNode
+{
+    public Token First { get; set; }
+}
+
+public sealed class EndingNode : SyntaxNode
+{
+    public Token First { get; set; }
+    public Token COMMA { get; set; }
+    public Token SEMI { get; set; }
+}
+
+public class PickNode : SyntaxNode
+{
+}
+
+public sealed class FullPickNode : PickNode
+{
+    public PairNode Pair { get; set; }
+
+    public FullPickNode(PairNode pairValue)
+    {
+        Pair = pairValue;
+    }
+}
+
+public sealed class ShortPickNode : PickNode
+{
+    public EndingNode Ending { get; set; }
+
+    public ShortPickNode(EndingNode endingValue)
+    {
+        Ending = endingValue;
+    }
+}

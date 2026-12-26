@@ -1,0 +1,317 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+
+namespace Storm.Output;
+
+internal sealed class ParserElements
+{
+    private readonly CodeWriter writer;
+    private readonly TokenMatching tokens;
+    private readonly EmissionErrors errors;
+    private readonly List<NodeDeclaration> declarations;
+    private int next;
+    private int guards;
+
+    public ParserElements(CodeWriter writer, TokenMatching tokens, EmissionErrors errors, List<NodeDeclaration> declarations)
+    {
+        this.writer = writer;
+        this.tokens = tokens;
+        this.errors = errors;
+        this.declarations = declarations;
+        next = 0;
+        guards = 0;
+    }
+
+    private int Take()
+    {
+        next += 1;
+        return next;
+    }
+
+    public void Declare(ParserFrame frame)
+    {
+        foreach (var slot in frame.Slots)
+        {
+            if (slot.IsBuilt)
+            {
+                writer.WriteLine(slot.Declaration());
+            }
+            else if (slot.Type.IsNode || slot.Type.IsOptional)
+            {
+                writer.WriteLine($"{slot.Type.Element}? {slot.Local} = void;");
+            }
+            else
+            {
+                writer.WriteLine($"{slot.Type.Element} {slot.Local} = default;");
+            }
+        }
+    }
+
+    public void Construct(string variable, string typeName, List<string> names, List<string> values)
+    {
+        var required = new Dictionary<string, string>();
+        foreach (var declaration in declarations.Where(candidate => candidate.Name == typeName))
+        {
+            foreach (var property in declaration.Properties)
+            {
+                if (property.Type.IsNode && !property.Type.IsList && !AstRenderer.IsOptional(declaration, property))
+                {
+                    required.Add(property.Name, property.Type.Element);
+                }
+            }
+        }
+        Build(variable, typeName, names, values, required);
+    }
+
+    private void Build(string variable, string typeName, List<string> names, List<string> values, Dictionary<string, string> required)
+    {
+        var arguments = new List<string>();
+        var tests = new List<string>();
+        foreach (var name in required.Keys)
+        {
+            var index = names.IndexOf(name);
+            if (index < 0)
+            {
+                errors.Report(EmissionErrorKind.InvalidStructure, $"Missing required capture {typeName}.{name}");
+                return;
+            }
+            var argument = $"required{Take()}";
+            tests.Add($"{values[index]} is {required[name]} {argument}");
+            arguments.Add(argument);
+        }
+
+        if (tests.Count > 0)
+        {
+            writer.WriteLine($"if ({TextOps.Join(" && ", tests)})");
+            writer.WriteLine("{");
+            writer.Indent();
+            guards += 1;
+        }
+
+        var assignments = new List<string>();
+        for (var i = 0; i < names.Count; i += 1)
+        {
+            if (!required.ContainsKey(names[i]))
+            {
+                assignments.Add($"{names[i]} = {values[i]}");
+            }
+        }
+        var initializer = "";
+        if (assignments.Count > 0)
+        {
+            initializer = " { " + TextOps.Join(", ", assignments) + " }";
+        }
+        writer.WriteLine($"var {variable} = new {typeName}({TextOps.Join(", ", arguments)}){initializer};");
+    }
+
+    public void EndConstruction()
+    {
+        while (guards > 0)
+        {
+            writer.Dedent();
+            writer.WriteLine("}");
+            guards -= 1;
+        }
+    }
+
+    public void Elements(List<ExpressionIR> expressions, string ok, ParserFrame frame)
+    {
+        foreach (var expression in expressions)
+        {
+            Element(expression, ok, frame);
+        }
+    }
+
+    public void Element(ExpressionIR expression, string ok, ParserFrame frame)
+    {
+        if (ExpressionTree.Inner(expression) is ExpressionIR inner)
+        {
+            AttemptBody(expression, inner, ok, frame);
+        }
+        else if (expression is SequenceIR sequence)
+        {
+            Elements(sequence.Elements, ok, frame);
+        }
+        else if (expression is PredicateIR predicate)
+        {
+            Predicate(predicate, ok);
+        }
+        else if (expression is RuleRefIR reference)
+        {
+            Leaf(expression, $"Read{reference.Rule.Name}()", Names.NodeOf(reference.Rule), ok, frame);
+        }
+        else if (tokens.Lookahead(expression) is string test)
+        {
+            Leaf(expression, $"Match({test})", "Token", ok, frame);
+        }
+        else if (expression is StringLiteralIR)
+        {
+            writer.WriteLine($"{ok} = false;");
+        }
+        else
+        {
+            errors.Report(EmissionErrorKind.InvalidStructure, $"Lowering refuses a {ExpressionTree.NameOf(expression)} in a rule body");
+        }
+    }
+
+    private void Leaf(ExpressionIR source, string match, string typeName, string ok, ParserFrame frame)
+    {
+        var feeds = frame.FeedsOf(source);
+        if (feeds.Count == 0)
+        {
+            writer.WriteLine($"if ({ok} && {match} is void)" + " { " + ok + " = false; }");
+            return;
+        }
+
+        var value = $"matched{Take()}";
+        writer.WriteBlock($"if ({ok} && {match} is {typeName} {value})", () =>
+        {
+            foreach (var feed in feeds)
+            {
+                Store(feed, value);
+            }
+        });
+        writer.WriteLine("else { " + ok + " = false; }");
+    }
+
+    private void Store(ParserFeed feed, string value)
+    {
+        if (feed.Appends)
+        {
+            writer.WriteLine($"{feed.Slot.Builder}.Add({value});");
+        }
+        else
+        {
+            writer.WriteLine($"{feed.Slot.Local} = {value};");
+        }
+    }
+
+    private void Predicate(PredicateIR predicate, string ok)
+    {
+        var negate = "!";
+        if (predicate.IsNegated) { negate = ""; }
+        if (tokens.Lookahead(predicate.Inner) is string test)
+        {
+            writer.WriteLine($"if ({ok} && {negate}({test}))" + " { " + ok + " = false; }");
+        }
+        else if (predicate.Inner is RuleRefIR reference)
+        {
+            writer.WriteBlock($"if ({ok})", () =>
+            {
+                writer.WriteLine("var saved = _pos;");
+                writer.WriteLine("var count = diagnostics.Count;");
+                writer.WriteLine($"{ok} = {negate}(Read{reference.Rule.Name}() is void);");
+                writer.WriteLine("Restore(saved, count);");
+            });
+        }
+        else
+        {
+            errors.Report(EmissionErrorKind.InvalidStructure, $"Lowering refuses a predicate on a {ExpressionTree.NameOf(predicate.Inner)} that is no token test");
+        }
+    }
+
+    private void AttemptBody(ExpressionIR wrapper, ExpressionIR inner, string ok, ParserFrame parent)
+    {
+        var id = Take();
+        var optional = wrapper is OptionalIR;
+        var required = wrapper is OneOrMoreIR;
+        var header = $"while ({ok})";
+        if (optional) { header = $"if ({ok})"; }
+        if (required) { writer.WriteLine($"var advanced{id} = false;"); }
+        writer.WriteBlock(header, () =>
+        {
+            var slots = parent.FedBelow(new List<ExpressionIR> { inner });
+            var attempt = new Attempt(id, slots);
+            writer.WriteLine($"var {attempt.Position} = _pos;");
+            writer.WriteLine($"var {attempt.Diagnostics} = diagnostics.Count;");
+            for (var i = 0; i < slots.Count; i += 1)
+            {
+                writer.WriteLine($"var {attempt.SavedAt(i)} = {Attempt.StateOf(slots[i])};");
+            }
+            writer.WriteLine($"var {attempt.Ok} = true;");
+            var frame = new ParserFrame(parent);
+            var groups = new Dictionary<string, List<ParserSlot>>();
+            if (parent.Groups.ContainsKey(inner))
+            {
+                foreach (var plan in parent.Groups[inner])
+                {
+                    if (!groups.ContainsKey(plan.StructName))
+                    {
+                        groups[plan.StructName] = Fields(plan, frame);
+                    }
+                }
+            }
+            Declare(frame);
+            Element(inner, attempt.Ok, frame);
+            var failure = $"!{attempt.Ok}";
+            if (!optional) { failure = failure + $" || _pos == {attempt.Position}"; }
+            writer.WriteBlock($"if ({failure})", () =>
+            {
+                writer.WriteLine($"Restore({attempt.Position}, {attempt.Diagnostics});");
+                for (var i = 0; i < slots.Count; i += 1)
+                {
+                    writer.WriteLine($"{Attempt.StateOf(slots[i])} = {attempt.SavedAt(i)};");
+                }
+                if (!optional) { writer.WriteLine("break;"); }
+            });
+            if (groups.Count > 0)
+            {
+                writer.WriteBlock("else", () => StoreGroups(inner, groups, parent));
+            }
+            if (required) { writer.WriteLine($"advanced{id} = true;"); }
+        });
+        if (required)
+        {
+            writer.WriteLine($"{ok} = advanced{id};");
+        }
+    }
+
+    private List<ParserSlot> Fields(GroupPlan plan, ParserFrame frame)
+    {
+        var fields = new List<ParserSlot>();
+        foreach (var member in plan.Fields)
+        {
+            var captured = member.Type;
+            var variable = $"member{Take()}";
+            if (member.Nested is SequenceIR nested)
+            {
+                captured = captured.Renamed($"{plan.StructName}.{captured.Element}");
+                frame.AddGroup(nested, new GroupPlan(member.Type.Element, captured.Element, variable, nested, plan.Labels));
+            }
+            var slot = new ParserSlot(member.Name, variable, captured, "Builder");
+            frame.Slots.Add(slot);
+            fields.Add(slot);
+            if (member.Nested is SequenceIR sequence)
+            {
+                frame.Feed(sequence, slot, slot.IsBuilt);
+            }
+            else if (NodePlanner.Representative(member.Element, new HashSet<ExpressionIR>()) is ExpressionIR source)
+            {
+                frame.Feed(source, slot, slot.IsBuilt);
+            }
+        }
+        return fields;
+    }
+
+    private void StoreGroups(ExpressionIR inner, Dictionary<string, List<ParserSlot>> groups, ParserFrame parent)
+    {
+        foreach (var group in groups)
+        {
+            var variable = $"round{Take()}";
+            var fields = group.Value;
+            var required = new Dictionary<string, string>();
+            foreach (var member in fields.Where(member => member.Type.IsNode && member.Type.Count == CaptureCount.One))
+            {
+                required.Add(member.Target, member.Type.Element);
+            }
+            Build(variable, group.Key, fields.Select(member => member.Target).ToList(), fields.Select(member => member.Value()).ToList(), required);
+            foreach (var feed in parent.FeedsOf(inner).Where(feed => feed.Slot.Type.Element == group.Key))
+            {
+                Store(feed, variable);
+            }
+            EndConstruction();
+        }
+    }
+}

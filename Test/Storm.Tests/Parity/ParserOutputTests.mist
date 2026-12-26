@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using System.IO;
+using Storm.Emit;
+using Storm.Output;
+using Storm.IR;
+using Storm.Analyze;
+using Storm.Tests.Emit;
+using Xunit;
+
+public class ParserOutputTests
+{
+    [Fact]
+    [Trait("Tier", "1")]
+    public void OnlyTheSuppliedRuleIdsGetCaches()
+    {
+        var grammar = new GrammarIR(new List<TokenIR>(), new List<RuleIR> { Storm.Tests.Emit.Shape.Rule("Elem"), Storm.Tests.Emit.Shape.Item("Elem") });
+        var plan = new MemoizationPlan(new List<string> { "Item" });
+        var context = new EmissionContext("N", "G", grammar, plan, new List<TraitIR>(), new Dictionary<string, List<TraitIR>>(), false);
+        var selected = ParserRenderer.Render(context);
+        var empty = ParserRenderer.Render(new EmissionContext("N", "G", grammar));
+        if (selected is string source && empty is string plain)
+        {
+            Assert.Contains("Dictionary<int, CachedItem> memo0", source);
+            Assert.DoesNotContain("CachedElem", source);
+            Assert.DoesNotContain("Dictionary<int,", plain);
+        }
+        else { Assert.Fail("Expected both plans to render"); }
+    }
+
+    [Fact]
+    [Trait("Tier", "1")]
+    public void UnsupportedPredicatesReturnAnEmissionError()
+    {
+        var predicate = new PredicateIR(new OptionalIR(new TokenRefIR(Storm.Tests.Emit.Shape.Token("LT"))), false);
+        var alternative = new RuleAlternativeIR(void, new List<FieldLabelIR>(), predicate);
+        var rule = new RuleIR("R", new List<RuleAlternativeIR> { alternative });
+        var grammar = new GrammarIR(new List<TokenIR>(), new List<RuleIR> { rule });
+        Assert.Equal("InvalidStructure Lowering refuses a predicate on a OptionalIR that is no token test", Failures.Of(ParserRenderer.Render(new EmissionContext("N", "G", grammar))));
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void NestedFixtureCompilesFromFreshlyLoweredSlots()
+    {
+        var context = ParserFixture.Rounds("../../../../../Fixtures/Parity/");
+        var root = "../../../../Parity/Generated/";
+        var ast = AstRenderer.Render(new List<EmissionContext> { context }, "object");
+        Assert.Equal(File.ReadAllText(root + "Rounds.Ast.mist"), ast.Files["Rounds.Ast.mist"]);
+        Check(root + "Rounds.Lexer.mist", LexerRenderer.Render(context));
+        Check(root + "Rounds.Parser.mist", ParserRenderer.Render(context));
+    }
+
+    [Theory]
+    [Trait("Tier", "3")]
+    [InlineData("Mist", true)]
+    [InlineData("Shapes", true)]
+    [InlineData("Shapes", false)]
+    [InlineData("Nodes", true)]
+    [InlineData("Lists", true)]
+    [InlineData("Predicates", true)]
+    [InlineData("Literals", true)]
+    public void GeneratedParserCompiles(string grammar, bool memo)
+    {
+        var context = EmissionSnapshot.Read(Fixtures.Lines($"Grammars/{grammar}/grammar.ir")).Context(true, memo);
+        var name = grammar;
+        if (!memo)
+        {
+            name = grammar + "Plain";
+            context = new EmissionContext(context.ConsumerNamespace, name, context.Grammar);
+        }
+        var root = "../../../../Parity/Generated/";
+        Check(root + name + ".Parser.mist", ParserRenderer.Render(context));
+        if (memo)
+        {
+            Check(root + grammar + ".Lexer.mist", LexerRenderer.Render(context));
+        }
+    }
+
+    private static void Check(string file, string | EmissionError rendered)
+    {
+        if (rendered is string source)
+        {
+            Assert.Equal(File.ReadAllText(file), source);
+        }
+        else
+        {
+            Assert.Fail(Failures.Of(rendered));
+        }
+    }
+}

@@ -3313,6 +3313,42 @@ public class SyntaxNode
             children.Add(node.Tail);
             return children;
         }
+        if (this is Rounds.Generated.ItemNode node)
+        {
+            foreach (var item0 in node.Group0)
+            {
+                children.Add(item0.A);
+                if (!item0.Group0.IsDefault)
+                {
+                    foreach (var item1 in item0.Group0)
+                    {
+                        children.Add(item1.B);
+                        children.Add(item1.C);
+                    }
+                }
+            }
+            return children;
+        }
+        if (this is Rounds.Generated.ProbeNode node)
+        {
+            children.Add(node.Pair);
+            return children;
+        }
+        if (this is Rounds.Generated.FailedNode node)
+        {
+            children.Add(node.Elem);
+            return children;
+        }
+        if (this is Rounds.Generated.FullPickNode node)
+        {
+            children.Add(node.Pair);
+            return children;
+        }
+        if (this is Rounds.Generated.ShortPickNode node)
+        {
+            children.Add(node.Ending);
+            return children;
+        }
         return children;
     }
 

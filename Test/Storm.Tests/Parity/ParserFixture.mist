@@ -1,0 +1,21 @@
+using System.Collections.Generic;
+using System.IO;
+using Storm.Analyze;
+using Storm.Emit;
+using Storm.IR;
+using Storm.Resolve;
+using Xunit;
+
+public static class ParserFixture
+{
+    public static EmissionContext Rounds(string folder)
+    {
+        var resolution = new StormImportResolver(path => File.ReadAllText(path)).Resolve(folder + "Rounds.storm");
+        var storm = StormGrammar.Build(resolution);
+        var lowered = GrammarIRLowering.Lower(storm);
+        Assert.True(lowered.Succeeded);
+        var grammar = Assert.IsType<GrammarIR>(lowered.Grammar);
+        var memo = new MemoizationPlan(new List<string> { "Pair" });
+        return new EmissionContext("Rounds.Generated", "Rounds", grammar, memo, new List<TraitIR>(), new Dictionary<string, List<TraitIR>>(), false);
+    }
+}

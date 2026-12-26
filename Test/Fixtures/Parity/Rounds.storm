@@ -1,0 +1,13 @@
+grammar Rounds;
+token IDENT = [a-z]+;
+token COMMA = ",";
+token SEMI = ";";
+hidden token WS = [ ]+;
+rule Elem = IDENT;
+rule Item = (a:Elem (COMMA b:Elem c:Elem)*)*;
+rule Pair = first:IDENT COMMA last:IDENT;
+rule Probe = &Pair pair:Pair;
+rule Failed = !Pair !Pair elem:Elem;
+rule Head = first:IDENT;
+rule Ending = first:IDENT COMMA SEMI;
+rule Pick = inline Head: { pair:Pair as Full, ending:Ending as Short };

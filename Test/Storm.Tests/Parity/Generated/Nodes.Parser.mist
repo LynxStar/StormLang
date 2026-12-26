@@ -1,0 +1,2325 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Threading;
+using Storm.Runtime;
+
+namespace Nodes.Generated;
+
+public sealed class NodesParser
+{
+    private static readonly ThreadLocal<int> last = new ThreadLocal<int>();
+    private static readonly ThreadLocal<int> farthest = new ThreadLocal<int>();
+    public static int LastPosition => last.Value;
+    public static int FarthestPosition => farthest.Value;
+
+    private readonly ImmutableArray<Token> _tokens;
+    private readonly ImmutableArray<Token> all;
+    private readonly List<int> indices;
+    private readonly DiagnosticBag diagnostics;
+    private readonly string path;
+    private bool failed;
+    private int _pos;
+    private int maximum;
+
+    private NodesParser(TokenStream stream, DiagnosticBag bag)
+    {
+        diagnostics = bag;
+        path = stream.Source.Path;
+        failed = false;
+        _tokens = stream.DefaultChannelTokens;
+        all = stream.AllTokens;
+        indices = new List<int>();
+        for (var i = 0; i < all.Length; i += 1)
+        {
+            if (all[i].Channel == TokenChannel.Default) { indices.Add(i); }
+        }
+        _pos = 0;
+        maximum = 0;
+    }
+
+    private int Peek(int offset)
+    {
+        if (_pos + offset < _tokens.Length) { return _tokens[_pos + offset].Kind; }
+        return (int)TokenKind.EndOfFile;
+    }
+
+    private Token? Match(bool matches)
+    {
+        if (failed || !matches || _pos >= _tokens.Length) { return void; }
+        var token = _tokens[_pos];
+        _pos += 1;
+        if (_pos > maximum) { maximum = _pos; }
+        return token;
+    }
+
+    private Token Current()
+    {
+        if (_pos < _tokens.Length) { return _tokens[_pos]; }
+        return _tokens[_tokens.Length - 1];
+    }
+
+    private void Error(string message)
+    {
+        if (!failed)
+        {
+            failed = true;
+            var token = Current();
+            diagnostics.Add(message, path, token.Start.Line, token.Start.Column);
+        }
+    }
+
+    private Token Require(int kind)
+    {
+        if (Match(Peek(0) == kind) is Token token) { return token; }
+        var current = Current();
+        Error($"Expected token kind {kind} but found '{current.Lexeme}'");
+        return current;
+    }
+
+    private void Restore(int position, int count)
+    {
+        _pos = position;
+        failed = false;
+        diagnostics.TruncateTo(count);
+    }
+
+    private SourceSpan Span(int start, int end)
+    {
+        if (start >= _tokens.Length) { return new SourceSpan(0, 0); }
+        var first = _tokens[start].Span;
+        if (end == 0) { return first; }
+        var length = _tokens[end - 1].Span.End - first.Start;
+        if (length < 0) { length = 0; }
+        return new SourceSpan(first.Start, length);
+    }
+
+    private void Attach(SyntaxNode node, int start, int end)
+    {
+        node.Span = Span(start, end);
+        var before = all.Length;
+        if (start < indices.Count) { before = indices[start]; }
+        var first = before;
+        while (first > 0 && all[first - 1].Channel == TokenChannel.Hidden) { first -= 1; }
+        if (first < before)
+        {
+            var leading = ImmutableArray.CreateBuilder<Token>();
+            while (first < before)
+            {
+                leading.Add(all[first]);
+                first += 1;
+            }
+            node.LeadingHiddenTokens = leading.ToImmutable();
+        }
+        if (end > 0 && end <= indices.Count)
+        {
+            var after = indices[end - 1] + 1;
+            var trailing = ImmutableArray.CreateBuilder<Token>();
+            while (after < all.Length && all[after].Channel == TokenChannel.Hidden)
+            {
+                trailing.Add(all[after]);
+                after += 1;
+            }
+            if (trailing.Count > 0) { node.TrailingHiddenTokens = trailing.ToImmutable(); }
+        }
+    }
+
+    public static LeafNode? ParseLeaf(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadLeaf();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private sealed class CachedLeaf
+    {
+        public LeafNode? Result;
+        public int End;
+    }
+    private readonly Dictionary<int, CachedLeaf> memo0 = new Dictionary<int, CachedLeaf>();
+    private LeafNode? ReadLeaf()
+    {
+        var start = _pos;
+        if (memo0.ContainsKey(start))
+        {
+            var hit = memo0[start];
+            _pos = hit.End;
+            return hit.Result;
+        }
+        var item = new CachedLeaf();
+        item.Result = BodyLeaf();
+        item.End = start;
+        if (item.Result is LeafNode) { item.End = _pos; }
+        memo0[start] = item;
+        return item.Result;
+    }
+    private LeafNode? BodyLeaf()
+    {
+        var start = _pos;
+        Token _IDENT = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _IDENT = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new LeafNode() { IDENT = _IDENT };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static ChainNode? ParseChain(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadChain();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private sealed class CachedChain
+    {
+        public ChainNode? Result;
+        public int End;
+    }
+    private readonly Dictionary<int, CachedChain> memo1 = new Dictionary<int, CachedChain>();
+    private ChainNode? ReadChain()
+    {
+        var start = _pos;
+        if (memo1.ContainsKey(start))
+        {
+            var hit = memo1[start];
+            _pos = hit.End;
+            return hit.Result;
+        }
+        var item = new CachedChain();
+        item.Result = BodyChain();
+        item.End = start;
+        if (item.Result is ChainNode) { item.End = _pos; }
+        memo1[start] = item;
+        return item.Result;
+    }
+    private ChainNode? BodyChain()
+    {
+        var start = _pos;
+        Token _Name = default;
+        ChainNode? _Next = void;
+        ChainNode? _Chain = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _Next;
+            var _v2_1 = _Chain;
+            var _ok2 = true;
+            if (_ok2 && Match(Peek(0) == (int)TokenKind.DOT) is void) { _ok2 = false; }
+            if (_ok2 && ReadChain() is ChainNode matched3)
+            {
+                _Next = matched3;
+                _Chain = matched3;
+            }
+            else { _ok2 = false; }
+            if (!_ok2)
+            {
+                Restore(_s2, _d2);
+                _Next = _v2_0;
+                _Chain = _v2_1;
+            }
+        }
+        if (ok)
+        {
+            var node = new ChainNode() { Name = _Name, Next = _Next, Chain = _Chain };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static AlwaysNode? ParseAlways(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadAlways();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private AlwaysNode? ReadAlways()
+    {
+        var start = _pos;
+        LeafNode? _Body = void;
+        Token _SEMI = default;
+        var ok = true;
+        if (ok && ReadLeaf() is LeafNode matched1)
+        {
+            _Body = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched2)
+        {
+            _SEMI = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Body is LeafNode required3)
+            {
+                var node = new AlwaysNode(required3) { SEMI = _SEMI };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static PerhapsNode? ParsePerhaps(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadPerhaps();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private PerhapsNode? ReadPerhaps()
+    {
+        var start = _pos;
+        Token _IDENT = default;
+        LeafNode? _Body = void;
+        LeafNode? _Leaf = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _IDENT = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _Body;
+            var _v2_1 = _Leaf;
+            var _ok2 = true;
+            if (_ok2 && Match(Peek(0) == (int)TokenKind.COLON) is void) { _ok2 = false; }
+            if (_ok2 && ReadLeaf() is LeafNode matched3)
+            {
+                _Body = matched3;
+                _Leaf = matched3;
+            }
+            else { _ok2 = false; }
+            if (!_ok2)
+            {
+                Restore(_s2, _d2);
+                _Body = _v2_0;
+                _Leaf = _v2_1;
+            }
+        }
+        if (ok)
+        {
+            var node = new PerhapsNode() { IDENT = _IDENT, Body = _Body, Leaf = _Leaf };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static DetailNode? ParseDetail(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadDetail();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private DetailNode? ReadDetail()
+    {
+        var start = _pos;
+        Token _Name = default;
+        LeafNode? _Body = void;
+        LeafNode? _Extra = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched2)
+        {
+            _Body = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var _s3 = _pos;
+            var _d3 = diagnostics.Count;
+            var _v3_0 = _Extra;
+            var _ok3 = true;
+            if (_ok3 && ReadLeaf() is LeafNode matched4)
+            {
+                _Extra = matched4;
+            }
+            else { _ok3 = false; }
+            if (!_ok3)
+            {
+                Restore(_s3, _d3);
+                _Extra = _v3_0;
+            }
+        }
+        if (ok)
+        {
+            if (_Body is LeafNode required5)
+            {
+                var node = new DetailNode(required5) { Name = _Name, Extra = _Extra };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static WholeNode? ParseWhole(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadWhole();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private WholeNode? ReadWhole()
+    {
+        var start = _pos;
+        Token _Name = default;
+        LeafNode? _Body = void;
+        LeafNode? _Leaf = void;
+        LeafNode? _Extra = void;
+        Token? _Mark = void;
+        var _ItemsBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        Token _SEMI = default;
+        LeafNode? _Last = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _Body;
+            var _v2_1 = _Leaf;
+            var _ok2 = true;
+            if (_ok2 && Match(Peek(0) == (int)TokenKind.COLON) is void) { _ok2 = false; }
+            if (_ok2 && ReadLeaf() is LeafNode matched3)
+            {
+                _Body = matched3;
+                _Leaf = matched3;
+            }
+            else { _ok2 = false; }
+            if (!_ok2)
+            {
+                Restore(_s2, _d2);
+                _Body = _v2_0;
+                _Leaf = _v2_1;
+            }
+        }
+        if (ok)
+        {
+            var _s4 = _pos;
+            var _d4 = diagnostics.Count;
+            var _v4_0 = _Extra;
+            var _ok4 = true;
+            if (_ok4 && ReadLeaf() is LeafNode matched5)
+            {
+                _Extra = matched5;
+            }
+            else { _ok4 = false; }
+            if (!_ok4)
+            {
+                Restore(_s4, _d4);
+                _Extra = _v4_0;
+            }
+        }
+        if (ok)
+        {
+            var _s6 = _pos;
+            var _d6 = diagnostics.Count;
+            var _v6_0 = _Mark;
+            var _ok6 = true;
+            if (_ok6 && Match(Peek(0) == (int)TokenKind.STAR) is Token matched7)
+            {
+                _Mark = matched7;
+            }
+            else { _ok6 = false; }
+            if (!_ok6)
+            {
+                Restore(_s6, _d6);
+                _Mark = _v6_0;
+            }
+        }
+        while (ok)
+        {
+            var _s8 = _pos;
+            var _d8 = diagnostics.Count;
+            var _v8_0 = _ItemsBuilder.Count;
+            var _ok8 = true;
+            if (_ok8 && ReadLeaf() is LeafNode matched9)
+            {
+                _ItemsBuilder.Add(matched9);
+            }
+            else { _ok8 = false; }
+            if (!_ok8 || _pos == _s8)
+            {
+                Restore(_s8, _d8);
+                _ItemsBuilder.Count = _v8_0;
+                break;
+            }
+        }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched10)
+        {
+            _SEMI = matched10;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched11)
+        {
+            _Last = matched11;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Last is LeafNode required12)
+            {
+                var node = new WholeNode(required12) { Name = _Name, Body = _Body, Leaf = _Leaf, Extra = _Extra, Mark = _Mark, Items = _ItemsBuilder.ToImmutable(), SEMI = _SEMI };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static ArmsNode? ParseArms(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadArms();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private ArmsNode? ReadArms()
+    {
+        var start = _pos;
+        var count = diagnostics.Count;
+        if (Try0_Arms() is ArmsNode result0) { return result0; }
+        Restore(start, count);
+        if (Try1_Arms() is ArmsNode result1) { return result1; }
+        Restore(start, count);
+        if (Try2_Arms() is ArmsNode result2) { return result2; }
+        Restore(start, count);
+        if (Try3_Arms() is ArmsNode result3) { return result3; }
+        Restore(start, count);
+        return void;
+    }
+    private ArmsNode? Try0_Arms()
+    {
+        var start = _pos;
+        Token _Name = default;
+        Token _DOT = default;
+        LeafNode? _Body = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.DOT) is Token matched2)
+        {
+            _DOT = matched2;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched3)
+        {
+            _Body = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Body is LeafNode required4)
+            {
+                var node = new FirstArmsNode(required4) { Name = _Name, DOT = _DOT };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+    private ArmsNode? Try1_Arms()
+    {
+        var start = _pos;
+        Token _Name = default;
+        Token _COMMA = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+        {
+            _COMMA = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new SecondArmsNode() { Name = _Name, COMMA = _COMMA };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+    private ArmsNode? Try2_Arms()
+    {
+        var start = _pos;
+        LeafNode? _Body = void;
+        var ok = true;
+        if (ok && ReadLeaf() is LeafNode matched1)
+        {
+            _Body = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Body is LeafNode required2)
+            {
+                var node = new ThirdArmsNode(required2);
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+    private ArmsNode? Try3_Arms()
+    {
+        var start = _pos;
+        Token _STAR = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.STAR) is Token matched1)
+        {
+            _STAR = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new FourthArmsNode() { STAR = _STAR };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static WordsNode? ParseWords(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadWords();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private WordsNode? ReadWords()
+    {
+        var start = _pos;
+        Token _Type = default;
+        LeafNode? _Struct = void;
+        LeafNode? _Class = void;
+        LeafNode? _This = void;
+        LeafNode? _Value = void;
+        LeafNode? _Node = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Type = matched1;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched2)
+        {
+            _Struct = matched2;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched3)
+        {
+            _Class = matched3;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched4)
+        {
+            _This = matched4;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched5)
+        {
+            _Value = matched5;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched6)
+        {
+            _Node = matched6;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Struct is LeafNode required7 && _Class is LeafNode required8 && _This is LeafNode required9 && _Value is LeafNode required10 && _Node is LeafNode required11)
+            {
+                var node = new WordsNode(required7, required8, required9, required10, required11) { Type = _Type };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static OptionalNode? ParseOptional(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadOptional();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private OptionalNode? ReadOptional()
+    {
+        var start = _pos;
+        OptionalNodeGroup0? _group0 = void;
+        Token _SEMI = default;
+        var ok = true;
+        if (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0;
+            var _ok1 = true;
+            Token member2 = default;
+            Token? member3 = void;
+            LeafNode? member4 = void;
+            LeafNode? member5 = void;
+            var member6Builder = ImmutableArray.CreateBuilder<LeafNode>();
+            if (_ok1 && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched7)
+            {
+                member2 = matched7;
+            }
+            else { _ok1 = false; }
+            if (_ok1)
+            {
+                var _s8 = _pos;
+                var _d8 = diagnostics.Count;
+                var _v8_0 = member3;
+                var _ok8 = true;
+                if (_ok8 && Match(Peek(0) == (int)TokenKind.STAR) is Token matched9)
+                {
+                    member3 = matched9;
+                }
+                else { _ok8 = false; }
+                if (!_ok8)
+                {
+                    Restore(_s8, _d8);
+                    member3 = _v8_0;
+                }
+            }
+            if (_ok1 && ReadLeaf() is LeafNode matched10)
+            {
+                member4 = matched10;
+            }
+            else { _ok1 = false; }
+            if (_ok1)
+            {
+                var _s11 = _pos;
+                var _d11 = diagnostics.Count;
+                var _v11_0 = member5;
+                var _ok11 = true;
+                if (_ok11 && ReadLeaf() is LeafNode matched12)
+                {
+                    member5 = matched12;
+                }
+                else { _ok11 = false; }
+                if (!_ok11)
+                {
+                    Restore(_s11, _d11);
+                    member5 = _v11_0;
+                }
+            }
+            while (_ok1)
+            {
+                var _s13 = _pos;
+                var _d13 = diagnostics.Count;
+                var _v13_0 = member6Builder.Count;
+                var _ok13 = true;
+                if (_ok13 && ReadLeaf() is LeafNode matched14)
+                {
+                    member6Builder.Add(matched14);
+                }
+                else { _ok13 = false; }
+                if (!_ok13 || _pos == _s13)
+                {
+                    Restore(_s13, _d13);
+                    member6Builder.Count = _v13_0;
+                    break;
+                }
+            }
+            if (!_ok1)
+            {
+                Restore(_s1, _d1);
+                _group0 = _v1_0;
+            }
+            else
+            {
+                if (member4 is LeafNode required16)
+                {
+                    var round15 = new OptionalNodeGroup0(required16) { Key = member2, Mark = member3, More = member5, Rest = member6Builder.ToImmutable() };
+                    _group0 = round15;
+                }
+            }
+        }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched17)
+        {
+            _SEMI = matched17;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new OptionalNode() { Group0 = _group0, SEMI = _SEMI };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static RepeatedNode? ParseRepeated(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadRepeated();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private RepeatedNode? ReadRepeated()
+    {
+        var start = _pos;
+        var _group0_b = ImmutableArray.CreateBuilder<RepeatedNodeGroup0>();
+        Token _SEMI = default;
+        var ok = true;
+        var advanced1 = false;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0_b.Count;
+            var _ok1 = true;
+            Token member2 = default;
+            Token? member3 = void;
+            LeafNode? member4 = void;
+            LeafNode? member5 = void;
+            var member6Builder = ImmutableArray.CreateBuilder<LeafNode>();
+            if (_ok1 && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched7)
+            {
+                member2 = matched7;
+            }
+            else { _ok1 = false; }
+            if (_ok1)
+            {
+                var _s8 = _pos;
+                var _d8 = diagnostics.Count;
+                var _v8_0 = member3;
+                var _ok8 = true;
+                if (_ok8 && Match(Peek(0) == (int)TokenKind.STAR) is Token matched9)
+                {
+                    member3 = matched9;
+                }
+                else { _ok8 = false; }
+                if (!_ok8)
+                {
+                    Restore(_s8, _d8);
+                    member3 = _v8_0;
+                }
+            }
+            if (_ok1 && ReadLeaf() is LeafNode matched10)
+            {
+                member4 = matched10;
+            }
+            else { _ok1 = false; }
+            if (_ok1)
+            {
+                var _s11 = _pos;
+                var _d11 = diagnostics.Count;
+                var _v11_0 = member5;
+                var _ok11 = true;
+                if (_ok11 && ReadLeaf() is LeafNode matched12)
+                {
+                    member5 = matched12;
+                }
+                else { _ok11 = false; }
+                if (!_ok11)
+                {
+                    Restore(_s11, _d11);
+                    member5 = _v11_0;
+                }
+            }
+            while (_ok1)
+            {
+                var _s13 = _pos;
+                var _d13 = diagnostics.Count;
+                var _v13_0 = member6Builder.Count;
+                var _ok13 = true;
+                if (_ok13 && ReadLeaf() is LeafNode matched14)
+                {
+                    member6Builder.Add(matched14);
+                }
+                else { _ok13 = false; }
+                if (!_ok13 || _pos == _s13)
+                {
+                    Restore(_s13, _d13);
+                    member6Builder.Count = _v13_0;
+                    break;
+                }
+            }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _group0_b.Count = _v1_0;
+                break;
+            }
+            else
+            {
+                if (member4 is LeafNode required16)
+                {
+                    var round15 = new RepeatedNodeGroup0(required16) { Key = member2, Mark = member3, More = member5, Rest = member6Builder.ToImmutable() };
+                    _group0_b.Add(round15);
+                }
+            }
+            advanced1 = true;
+        }
+        ok = advanced1;
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched17)
+        {
+            _SEMI = matched17;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new RepeatedNode() { Group0 = _group0_b.ToImmutable(), SEMI = _SEMI };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static DeepNode? ParseDeep(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadDeep();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private DeepNode? ReadDeep()
+    {
+        var start = _pos;
+        var _group0_b = ImmutableArray.CreateBuilder<DeepNodeGroup0>();
+        Token _SEMI = default;
+        LeafNode? _Last = void;
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0_b.Count;
+            var _ok1 = true;
+            LeafNode? member2 = void;
+            var member3Builder = ImmutableArray.CreateBuilder<DeepNodeGroup0.DeepNodeGroup0Group0>();
+            if (_ok1 && ReadLeaf() is LeafNode matched4)
+            {
+                member2 = matched4;
+            }
+            else { _ok1 = false; }
+            while (_ok1)
+            {
+                var _s5 = _pos;
+                var _d5 = diagnostics.Count;
+                var _v5_0 = member3Builder.Count;
+                var _ok5 = true;
+                LeafNode? member6 = void;
+                var member7Builder = ImmutableArray.CreateBuilder<DeepNodeGroup0.DeepNodeGroup0Group0.DeepNodeGroup0Group0Group0>();
+                if (_ok5 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok5 = false; }
+                if (_ok5 && ReadLeaf() is LeafNode matched8)
+                {
+                    member6 = matched8;
+                }
+                else { _ok5 = false; }
+                var advanced9 = false;
+                while (_ok5)
+                {
+                    var _s9 = _pos;
+                    var _d9 = diagnostics.Count;
+                    var _v9_0 = member7Builder.Count;
+                    var _ok9 = true;
+                    LeafNode? member10 = void;
+                    var member11Builder = ImmutableArray.CreateBuilder<LeafNode>();
+                    DeepNodeGroup0.DeepNodeGroup0Group0.DeepNodeGroup0Group0Group0.DeepNodeGroup0Group0Group0Group0? member12 = void;
+                    if (_ok9 && Match(Peek(0) == (int)TokenKind.DOT) is void) { _ok9 = false; }
+                    if (_ok9 && ReadLeaf() is LeafNode matched13)
+                    {
+                        member10 = matched13;
+                    }
+                    else { _ok9 = false; }
+                    while (_ok9)
+                    {
+                        var _s14 = _pos;
+                        var _d14 = diagnostics.Count;
+                        var _v14_0 = member11Builder.Count;
+                        var _ok14 = true;
+                        if (_ok14 && ReadLeaf() is LeafNode matched15)
+                        {
+                            member11Builder.Add(matched15);
+                        }
+                        else { _ok14 = false; }
+                        if (!_ok14 || _pos == _s14)
+                        {
+                            Restore(_s14, _d14);
+                            member11Builder.Count = _v14_0;
+                            break;
+                        }
+                    }
+                    if (_ok9)
+                    {
+                        var _s16 = _pos;
+                        var _d16 = diagnostics.Count;
+                        var _v16_0 = member12;
+                        var _ok16 = true;
+                        LeafNode? member17 = void;
+                        LeafNode? member18 = void;
+                        if (_ok16 && Match(Peek(0) == (int)TokenKind.COLON) is void) { _ok16 = false; }
+                        if (_ok16 && ReadLeaf() is LeafNode matched19)
+                        {
+                            member17 = matched19;
+                        }
+                        else { _ok16 = false; }
+                        if (_ok16 && ReadLeaf() is LeafNode matched20)
+                        {
+                            member18 = matched20;
+                        }
+                        else { _ok16 = false; }
+                        if (!_ok16)
+                        {
+                            Restore(_s16, _d16);
+                            member12 = _v16_0;
+                        }
+                        else
+                        {
+                            if (member17 is LeafNode required22 && member18 is LeafNode required23)
+                            {
+                                var round21 = new DeepNodeGroup0.DeepNodeGroup0Group0.DeepNodeGroup0Group0Group0.DeepNodeGroup0Group0Group0Group0(required22, required23);
+                                member12 = round21;
+                            }
+                        }
+                    }
+                    if (!_ok9 || _pos == _s9)
+                    {
+                        Restore(_s9, _d9);
+                        member7Builder.Count = _v9_0;
+                        break;
+                    }
+                    else
+                    {
+                        if (member10 is LeafNode required25)
+                        {
+                            var round24 = new DeepNodeGroup0.DeepNodeGroup0Group0.DeepNodeGroup0Group0Group0(required25) { D = member11Builder.ToImmutable(), Group0 = member12 };
+                            member7Builder.Add(round24);
+                        }
+                    }
+                    advanced9 = true;
+                }
+                _ok5 = advanced9;
+                if (!_ok5 || _pos == _s5)
+                {
+                    Restore(_s5, _d5);
+                    member3Builder.Count = _v5_0;
+                    break;
+                }
+                else
+                {
+                    if (member6 is LeafNode required27)
+                    {
+                        var round26 = new DeepNodeGroup0.DeepNodeGroup0Group0(required27) { Group0 = member7Builder.ToImmutable() };
+                        member3Builder.Add(round26);
+                    }
+                }
+            }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _group0_b.Count = _v1_0;
+                break;
+            }
+            else
+            {
+                if (member2 is LeafNode required29)
+                {
+                    var round28 = new DeepNodeGroup0(required29) { Group0 = member3Builder.ToImmutable() };
+                    _group0_b.Add(round28);
+                }
+            }
+        }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched30)
+        {
+            _SEMI = matched30;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched31)
+        {
+            _Last = matched31;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Last is LeafNode required32)
+            {
+                var node = new DeepNode(required32) { Group0 = _group0_b.ToImmutable(), SEMI = _SEMI };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static SplitNode? ParseSplit(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadSplit();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private SplitNode? ReadSplit()
+    {
+        var start = _pos;
+        var count = diagnostics.Count;
+        if (Try0_Split() is SplitNode result0) { return result0; }
+        Restore(start, count);
+        if (Try1_Split() is SplitNode result1) { return result1; }
+        Restore(start, count);
+        if (Try2_Split() is SplitNode result2) { return result2; }
+        Restore(start, count);
+        if (Try3_Split() is SplitNode result3) { return result3; }
+        Restore(start, count);
+        return void;
+    }
+    private SplitNode? Try0_Split()
+    {
+        var start = _pos;
+        LeafNode? _First = void;
+        Token _COMMA = default;
+        LeafNode? _Late = void;
+        LeafNode? _Leaf = void;
+        var ok = true;
+        if (ok && ReadLeaf() is LeafNode matched1)
+        {
+            _First = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+        {
+            _COMMA = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var _s3 = _pos;
+            var _d3 = diagnostics.Count;
+            var _v3_0 = _Late;
+            var _v3_1 = _Leaf;
+            var _ok3 = true;
+            if (_ok3 && Match(Peek(0) == (int)TokenKind.DOT) is void) { _ok3 = false; }
+            if (_ok3 && ReadLeaf() is LeafNode matched4)
+            {
+                _Late = matched4;
+                _Leaf = matched4;
+            }
+            else { _ok3 = false; }
+            if (!_ok3)
+            {
+                Restore(_s3, _d3);
+                _Late = _v3_0;
+                _Leaf = _v3_1;
+            }
+        }
+        if (ok)
+        {
+            var node = new SplitNode() { First = _First, COMMA = _COMMA, Late = _Late, Leaf = _Leaf };
+            node.__StormAlternative = 0;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+    private SplitNode? Try1_Split()
+    {
+        var start = _pos;
+        Token _LP = default;
+        LeafNode? _Second = void;
+        var _RestBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched2)
+        {
+            _Second = matched2;
+        }
+        else { ok = false; }
+        while (ok)
+        {
+            var _s3 = _pos;
+            var _d3 = diagnostics.Count;
+            var _v3_0 = _RestBuilder.Count;
+            var _ok3 = true;
+            if (_ok3 && ReadLeaf() is LeafNode matched4)
+            {
+                _RestBuilder.Add(matched4);
+            }
+            else { _ok3 = false; }
+            if (!_ok3 || _pos == _s3)
+            {
+                Restore(_s3, _d3);
+                _RestBuilder.Count = _v3_0;
+                break;
+            }
+        }
+        if (ok)
+        {
+            var node = new SplitNode() { LP = _LP, Second = _Second, Rest = _RestBuilder.ToImmutable() };
+            node.__StormAlternative = 1;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+    private SplitNode? Try2_Split()
+    {
+        var start = _pos;
+        LeafNode? _First = void;
+        Token _STAR = default;
+        LeafNode? _Second = void;
+        var ok = true;
+        if (ok && ReadLeaf() is LeafNode matched1)
+        {
+            _First = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.STAR) is Token matched2)
+        {
+            _STAR = matched2;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched3)
+        {
+            _Second = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new SplitNode() { First = _First, STAR = _STAR, Second = _Second };
+            node.__StormAlternative = 2;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+    private SplitNode? Try3_Split()
+    {
+        var start = _pos;
+        Token _RP = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.RP) is Token matched1)
+        {
+            _RP = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new SplitNode() { RP = _RP };
+            node.__StormAlternative = 3;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static HeldManyNode? ParseHeldMany(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadHeldMany();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private HeldManyNode? ReadHeldMany()
+    {
+        var start = _pos;
+        Token _SEMI = default;
+        var _HeldBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched1)
+        {
+            _SEMI = matched1;
+        }
+        else { ok = false; }
+        while (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _HeldBuilder.Count;
+            var _ok2 = true;
+            if (_ok2 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok2 = false; }
+            if (_ok2 && ReadLeaf() is LeafNode matched3)
+            {
+                _HeldBuilder.Add(matched3);
+            }
+            else { _ok2 = false; }
+            if (!_ok2 || _pos == _s2)
+            {
+                Restore(_s2, _d2);
+                _HeldBuilder.Count = _v2_0;
+                break;
+            }
+        }
+        if (ok)
+        {
+            var node = new HeldManyNode() { SEMI = _SEMI, Held = _HeldBuilder.ToImmutable() };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static HeldInManyNode? ParseHeldInMany(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadHeldInMany();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private HeldInManyNode? ReadHeldInMany()
+    {
+        var start = _pos;
+        var _COMMAsBuilder = ImmutableArray.CreateBuilder<Token>();
+        var _InnerBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        var _HeldBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _COMMAsBuilder.Count;
+            var _v1_1 = _InnerBuilder.Count;
+            var _v1_2 = _HeldBuilder.Count;
+            var _ok1 = true;
+            if (_ok1 && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+            {
+                _COMMAsBuilder.Add(matched2);
+            }
+            else { _ok1 = false; }
+            if (_ok1)
+            {
+                var _s3 = _pos;
+                var _d3 = diagnostics.Count;
+                var _v3_0 = _InnerBuilder.Count;
+                var _v3_1 = _HeldBuilder.Count;
+                var _ok3 = true;
+                if (_ok3 && Match(Peek(0) == (int)TokenKind.LP) is void) { _ok3 = false; }
+                if (_ok3 && ReadLeaf() is LeafNode matched4)
+                {
+                    _InnerBuilder.Add(matched4);
+                    _HeldBuilder.Add(matched4);
+                }
+                else { _ok3 = false; }
+                if (_ok3 && Match(Peek(0) == (int)TokenKind.RP) is void) { _ok3 = false; }
+                if (!_ok3)
+                {
+                    Restore(_s3, _d3);
+                    _InnerBuilder.Count = _v3_0;
+                    _HeldBuilder.Count = _v3_1;
+                }
+            }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _COMMAsBuilder.Count = _v1_0;
+                _InnerBuilder.Count = _v1_1;
+                _HeldBuilder.Count = _v1_2;
+                break;
+            }
+        }
+        if (ok)
+        {
+            var node = new HeldInManyNode() { COMMAs = _COMMAsBuilder.ToImmutable(), Inner = _InnerBuilder.ToImmutable(), Held = _HeldBuilder.ToImmutable() };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static HeldPairNode? ParseHeldPair(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadHeldPair();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private HeldPairNode? ReadHeldPair()
+    {
+        var start = _pos;
+        Token _SEMI = default;
+        HeldPairNodeGroup0? _group0 = void;
+        LeafNode? _Held = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched1)
+        {
+            _SEMI = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _group0;
+            var _v2_1 = _Held;
+            var _ok2 = true;
+            LeafNode? member3 = void;
+            LeafNode? member4 = void;
+            if (_ok2 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok2 = false; }
+            if (_ok2 && ReadLeaf() is LeafNode matched5)
+            {
+                member3 = matched5;
+                _Held = matched5;
+            }
+            else { _ok2 = false; }
+            if (_ok2 && ReadLeaf() is LeafNode matched6)
+            {
+                member4 = matched6;
+            }
+            else { _ok2 = false; }
+            if (!_ok2)
+            {
+                Restore(_s2, _d2);
+                _group0 = _v2_0;
+                _Held = _v2_1;
+            }
+            else
+            {
+                if (member3 is LeafNode required8 && member4 is LeafNode required9)
+                {
+                    var round7 = new HeldPairNodeGroup0(required8, required9);
+                    _group0 = round7;
+                }
+            }
+        }
+        if (ok)
+        {
+            var node = new HeldPairNode() { SEMI = _SEMI, Group0 = _group0, Held = _Held };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static HeldPairsNode? ParseHeldPairs(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadHeldPairs();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private HeldPairsNode? ReadHeldPairs()
+    {
+        var start = _pos;
+        var _group0_b = ImmutableArray.CreateBuilder<HeldPairsNodeGroup0>();
+        var _HeldBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0_b.Count;
+            var _v1_1 = _HeldBuilder.Count;
+            var _ok1 = true;
+            LeafNode? member2 = void;
+            LeafNode? member3 = void;
+            if (_ok1 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok1 = false; }
+            if (_ok1 && ReadLeaf() is LeafNode matched4)
+            {
+                member2 = matched4;
+                _HeldBuilder.Add(matched4);
+            }
+            else { _ok1 = false; }
+            if (_ok1 && ReadLeaf() is LeafNode matched5)
+            {
+                member3 = matched5;
+            }
+            else { _ok1 = false; }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _group0_b.Count = _v1_0;
+                _HeldBuilder.Count = _v1_1;
+                break;
+            }
+            else
+            {
+                if (member2 is LeafNode required7 && member3 is LeafNode required8)
+                {
+                    var round6 = new HeldPairsNodeGroup0(required7, required8);
+                    _group0_b.Add(round6);
+                }
+            }
+        }
+        if (ok)
+        {
+            var node = new HeldPairsNode() { Group0 = _group0_b.ToImmutable(), Held = _HeldBuilder.ToImmutable() };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static SwappedNode? ParseSwapped(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadSwapped();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private SwappedNode? ReadSwapped()
+    {
+        var start = _pos;
+        var count = diagnostics.Count;
+        if (Try0_Swapped() is SwappedNode result0) { return result0; }
+        Restore(start, count);
+        if (Try1_Swapped() is SwappedNode result1) { return result1; }
+        Restore(start, count);
+        return void;
+    }
+    private SwappedNode? Try0_Swapped()
+    {
+        var start = _pos;
+        var _group0_b = ImmutableArray.CreateBuilder<SwappedNodeGroup0>();
+        Token _SEMI = default;
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0_b.Count;
+            var _ok1 = true;
+            LeafNode? member2 = void;
+            LeafNode? member3 = void;
+            if (_ok1 && ReadLeaf() is LeafNode matched4)
+            {
+                member2 = matched4;
+            }
+            else { _ok1 = false; }
+            if (_ok1 && ReadLeaf() is LeafNode matched5)
+            {
+                member3 = matched5;
+            }
+            else { _ok1 = false; }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _group0_b.Count = _v1_0;
+                break;
+            }
+            else
+            {
+                if (member2 is LeafNode required7 && member3 is LeafNode required8)
+                {
+                    var round6 = new SwappedNodeGroup0(required7, required8);
+                    _group0_b.Add(round6);
+                }
+            }
+        }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched9)
+        {
+            _SEMI = matched9;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new SwappedNode() { Group0 = _group0_b.ToImmutable(), SEMI = _SEMI };
+            node.__StormAlternative = 0;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+    private SwappedNode? Try1_Swapped()
+    {
+        var start = _pos;
+        Token _LP = default;
+        var _group0_b = ImmutableArray.CreateBuilder<SwappedNodeGroup0Alternative2>();
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        while (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _group0_b.Count;
+            var _ok2 = true;
+            LeafNode? member3 = void;
+            LeafNode? member4 = void;
+            if (_ok2 && ReadLeaf() is LeafNode matched5)
+            {
+                member3 = matched5;
+            }
+            else { _ok2 = false; }
+            if (_ok2 && ReadLeaf() is LeafNode matched6)
+            {
+                member4 = matched6;
+            }
+            else { _ok2 = false; }
+            if (!_ok2 || _pos == _s2)
+            {
+                Restore(_s2, _d2);
+                _group0_b.Count = _v2_0;
+                break;
+            }
+            else
+            {
+                if (member3 is LeafNode required8 && member4 is LeafNode required9)
+                {
+                    var round7 = new SwappedNodeGroup0Alternative2(required8, required9);
+                    _group0_b.Add(round7);
+                }
+            }
+        }
+        if (ok)
+        {
+            var node = new SwappedNode() { LP = _LP, Group0Alternative2 = _group0_b.ToImmutable() };
+            node.__StormAlternative = 1;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static DirectNode? ParseDirect(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadDirect();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private DirectNode? ReadDirect()
+    {
+        var start = _pos;
+        var count = diagnostics.Count;
+        if (Try0_Direct() is DirectNode result0) { return result0; }
+        Restore(start, count);
+        if (Try1_Direct() is DirectNode result1) { return result1; }
+        Restore(start, count);
+        return void;
+    }
+    private DirectNode? Try0_Direct()
+    {
+        var start = _pos;
+        var _group0_b = ImmutableArray.CreateBuilder<DirectNodeGroup0>();
+        Token _SEMI = default;
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0_b.Count;
+            var _ok1 = true;
+            LeafNode? member2 = void;
+            LeafNode? member3 = void;
+            if (_ok1 && ReadLeaf() is LeafNode matched4)
+            {
+                member2 = matched4;
+            }
+            else { _ok1 = false; }
+            if (_ok1 && ReadLeaf() is LeafNode matched5)
+            {
+                member3 = matched5;
+            }
+            else { _ok1 = false; }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _group0_b.Count = _v1_0;
+                break;
+            }
+            else
+            {
+                if (member2 is LeafNode required7 && member3 is LeafNode required8)
+                {
+                    var round6 = new DirectNodeGroup0(required7, required8);
+                    _group0_b.Add(round6);
+                }
+            }
+        }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched9)
+        {
+            _SEMI = matched9;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new DirectNode() { Group0 = _group0_b.ToImmutable(), SEMI = _SEMI };
+            node.__StormAlternative = 0;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+    private DirectNode? Try1_Direct()
+    {
+        var start = _pos;
+        LeafNode? _A = void;
+        Token _COMMA = default;
+        var ok = true;
+        if (ok && ReadLeaf() is LeafNode matched1)
+        {
+            _A = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+        {
+            _COMMA = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new DirectNode() { A = _A, COMMA = _COMMA };
+            node.__StormAlternative = 1;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static SwitchingNode? ParseSwitching(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadSwitching();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private SwitchingNode? ReadSwitching()
+    {
+        var start = _pos;
+        var count = diagnostics.Count;
+        if (Try0_Switching() is SwitchingNode result0) { return result0; }
+        Restore(start, count);
+        if (Try1_Switching() is SwitchingNode result1) { return result1; }
+        Restore(start, count);
+        return void;
+    }
+    private SwitchingNode? Try0_Switching()
+    {
+        var start = _pos;
+        LeafNode? _A = void;
+        Token _COMMA = default;
+        var ok = true;
+        if (ok && ReadLeaf() is LeafNode matched1)
+        {
+            _A = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+        {
+            _COMMA = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new SwitchingNode() { A = _A, COMMA = _COMMA };
+            node.__StormAlternative = 0;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+    private SwitchingNode? Try1_Switching()
+    {
+        var start = _pos;
+        Token _SEMI = default;
+        var _LeafsBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched1)
+        {
+            _SEMI = matched1;
+        }
+        else { ok = false; }
+        var advanced2 = false;
+        while (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _LeafsBuilder.Count;
+            var _ok2 = true;
+            if (_ok2 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok2 = false; }
+            if (_ok2 && ReadLeaf() is LeafNode matched3)
+            {
+                _LeafsBuilder.Add(matched3);
+            }
+            else { _ok2 = false; }
+            if (!_ok2 || _pos == _s2)
+            {
+                Restore(_s2, _d2);
+                _LeafsBuilder.Count = _v2_0;
+                break;
+            }
+            advanced2 = true;
+        }
+        ok = advanced2;
+        if (ok)
+        {
+            var node = new SwitchingNode() { SEMI = _SEMI, Leafs = _LeafsBuilder.ToImmutable() };
+            node.__StormAlternative = 1;
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static PrefixNode? ParsePrefix(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadPrefix();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private PrefixNode? ReadPrefix()
+    {
+        var start = _pos;
+        Token _Name = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new PrefixNode() { Name = _Name };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static LeftNode? ParseLeft(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadLeft();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private LeftNode? ReadLeft()
+    {
+        var start = _pos;
+        Token _Name = default;
+        Token _DOT = default;
+        LeafNode? _Tail = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.DOT) is Token matched2)
+        {
+            _DOT = matched2;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched3)
+        {
+            _Tail = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Tail is LeafNode required4)
+            {
+                var node = new LeftNode(required4) { Name = _Name, DOT = _DOT };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static RightNode? ParseRight(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadRight();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private RightNode? ReadRight()
+    {
+        var start = _pos;
+        Token _Name = default;
+        Token _COMMA = default;
+        Token _STAR = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+        {
+            _COMMA = matched2;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.STAR) is Token matched3)
+        {
+            _STAR = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new RightNode() { Name = _Name, COMMA = _COMMA, STAR = _STAR };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static PickNode? ParsePick(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadPick();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private PickNode? ReadPick()
+    {
+        var start = _pos;
+        Token _Name = default;
+        Token _Name_ = default;
+        Token _Name__ = default;
+        var _inlineOk = true;
+        if (_inlineOk && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+            _Name_ = matched1;
+            _Name__ = matched1;
+        }
+        else { _inlineOk = false; }
+        var _inlinePrefixEnd = _pos;
+        if (_inlineOk)
+        {
+            var _peek = Peek(0);
+            if (_peek == (int)TokenKind.DOT)
+            {
+                var _tailOk = true;
+                Token _DOT = default;
+                LeafNode? _Tail = void;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.DOT) is Token matched2)
+                {
+                    _DOT = matched2;
+                }
+                else { _tailOk = false; }
+                if (_tailOk && ReadLeaf() is LeafNode matched3)
+                {
+                    _Tail = matched3;
+                }
+                else { _tailOk = false; }
+                if (_tailOk)
+                {
+                    if (_Tail is LeafNode required4)
+                    {
+                        var _inner = new LeftNode(required4) { Name = _Name, DOT = _DOT };
+                        _inner.Span = Span(start, _pos);
+                        var node = new LeftArmPickNode(_inner);
+                        Attach(node, start, _pos);
+                        return node;
+                    }
+                }
+            }
+            else if (_peek == (int)TokenKind.COMMA)
+            {
+                var _tailOk = true;
+                Token _COMMA = default;
+                Token _STAR = default;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched5)
+                {
+                    _COMMA = matched5;
+                }
+                else { _tailOk = false; }
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.STAR) is Token matched6)
+                {
+                    _STAR = matched6;
+                }
+                else { _tailOk = false; }
+                if (_tailOk)
+                {
+                    var _inner = new RightNode() { Name = _Name, COMMA = _COMMA, STAR = _STAR };
+                    _inner.Span = Span(start, _pos);
+                    var node = new RightArmPickNode(_inner);
+                    Attach(node, start, _pos);
+                    return node;
+                }
+            }
+        }
+        return void;
+    }
+
+    public static OuterNode? ParseOuter(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadOuter();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private OuterNode? ReadOuter()
+    {
+        var start = _pos;
+        Token _LP = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new OuterNode() { LP = _LP };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static InnerNode? ParseInner(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadInner();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private InnerNode? ReadInner()
+    {
+        var start = _pos;
+        Token _LP = default;
+        Token _Name = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched2)
+        {
+            _Name = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new InnerNode() { LP = _LP, Name = _Name };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static InnerLeftNode? ParseInnerLeft(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadInnerLeft();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private InnerLeftNode? ReadInnerLeft()
+    {
+        var start = _pos;
+        Token _LP = default;
+        Token _Name = default;
+        Token _DOT = default;
+        LeafNode? _Body = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched2)
+        {
+            _Name = matched2;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.DOT) is Token matched3)
+        {
+            _DOT = matched3;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched4)
+        {
+            _Body = matched4;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Body is LeafNode required5)
+            {
+                var node = new InnerLeftNode(required5) { LP = _LP, Name = _Name, DOT = _DOT };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static InnerRightNode? ParseInnerRight(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadInnerRight();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private InnerRightNode? ReadInnerRight()
+    {
+        var start = _pos;
+        Token _LP = default;
+        Token _Name = default;
+        Token _COMMA = default;
+        LeafNode? _Body = void;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched2)
+        {
+            _Name = matched2;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched3)
+        {
+            _COMMA = matched3;
+        }
+        else { ok = false; }
+        if (ok && ReadLeaf() is LeafNode matched4)
+        {
+            _Body = matched4;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Body is LeafNode required5)
+            {
+                var node = new InnerRightNode(required5) { LP = _LP, Name = _Name, COMMA = _COMMA };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static SideNode? ParseSide(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadSide();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private SideNode? ReadSide()
+    {
+        var start = _pos;
+        Token _LP = default;
+        Token _STAR = default;
+        Token _Name = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.STAR) is Token matched2)
+        {
+            _STAR = matched2;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched3)
+        {
+            _Name = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new SideNode() { LP = _LP, STAR = _STAR, Name = _Name };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static NestNode? ParseNest(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new NodesParser(tokens, diagnostics);
+        var result = state.ReadNest();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private NestNode? ReadNest()
+    {
+        var start = _pos;
+        Token _LP = default;
+        Token _LP_ = default;
+        Token _LP__ = default;
+        Token _LP___ = default;
+        Token _LP____ = default;
+        var _inlineOk = true;
+        if (_inlineOk && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+            _LP_ = matched1;
+            _LP__ = matched1;
+            _LP___ = matched1;
+            _LP____ = matched1;
+        }
+        else { _inlineOk = false; }
+        var _inlinePrefixEnd = _pos;
+        if (_inlineOk)
+        {
+            var _peek = Peek(0);
+            if (_peek == (int)TokenKind.IDENT)
+            {
+                Token _Name = default;
+                Token _Name_ = default;
+                Token _Name__ = default;
+                var _inlineOk1 = true;
+                if (_inlineOk1 && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched2)
+                {
+                    _Name = matched2;
+                    _Name_ = matched2;
+                    _Name__ = matched2;
+                }
+                else { _inlineOk1 = false; }
+                var _inlinePrefixEnd1 = _pos;
+                if (_inlineOk1)
+                {
+                    var _peek1 = Peek(0);
+                    if (_peek1 == (int)TokenKind.DOT)
+                    {
+                        var _tailOk1 = true;
+                        Token _DOT = default;
+                        LeafNode? _Body = void;
+                        if (_tailOk1 && Match(Peek(0) == (int)TokenKind.DOT) is Token matched3)
+                        {
+                            _DOT = matched3;
+                        }
+                        else { _tailOk1 = false; }
+                        if (_tailOk1 && ReadLeaf() is LeafNode matched4)
+                        {
+                            _Body = matched4;
+                        }
+                        else { _tailOk1 = false; }
+                        if (_tailOk1)
+                        {
+                            if (_Body is LeafNode required5)
+                            {
+                                var _inner1 = new InnerLeftNode(required5) { LP = _LP, Name = _Name, DOT = _DOT };
+                                _inner1.Span = Span(start, _pos);
+                                var node1 = new InnerLeftArmNestNode(_inner1);
+                                Attach(node1, start, _pos);
+                                return node1;
+                            }
+                        }
+                    }
+                    else if (_peek1 == (int)TokenKind.COMMA)
+                    {
+                        var _tailOk1 = true;
+                        Token _COMMA = default;
+                        LeafNode? _Body = void;
+                        if (_tailOk1 && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched6)
+                        {
+                            _COMMA = matched6;
+                        }
+                        else { _tailOk1 = false; }
+                        if (_tailOk1 && ReadLeaf() is LeafNode matched7)
+                        {
+                            _Body = matched7;
+                        }
+                        else { _tailOk1 = false; }
+                        if (_tailOk1)
+                        {
+                            if (_Body is LeafNode required8)
+                            {
+                                var _inner1 = new InnerRightNode(required8) { LP = _LP, Name = _Name, COMMA = _COMMA };
+                                _inner1.Span = Span(start, _pos);
+                                var node1 = new InnerRightArmNestNode(_inner1);
+                                Attach(node1, start, _pos);
+                                return node1;
+                            }
+                        }
+                    }
+                }
+            }
+            else if (_peek == (int)TokenKind.STAR)
+            {
+                var _tailOk = true;
+                Token _STAR = default;
+                Token _Name = default;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.STAR) is Token matched9)
+                {
+                    _STAR = matched9;
+                }
+                else { _tailOk = false; }
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched10)
+                {
+                    _Name = matched10;
+                }
+                else { _tailOk = false; }
+                if (_tailOk)
+                {
+                    var _inner = new SideNode() { LP = _LP, STAR = _STAR, Name = _Name };
+                    _inner.Span = Span(start, _pos);
+                    var node = new SideArmNestNode(_inner);
+                    Attach(node, start, _pos);
+                    return node;
+                }
+            }
+        }
+        return void;
+    }
+}

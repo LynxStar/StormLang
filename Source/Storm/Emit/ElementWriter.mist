@@ -23,6 +23,21 @@ public sealed class ElementWriter
 
     public ParserFrame DeclareNode(List<NodeSlot> slots, RuleAlternativeIR alternative, string nodeName, List<string> takenLocals)
     {
+        var frame = PlanNode(slots, alternative, nodeName, takenLocals);
+        Declare(frame);
+        return frame;
+    }
+
+    public void Declare(ParserFrame frame)
+    {
+        foreach (var slot in frame.Slots)
+        {
+            writer.WriteLine(slot.Declaration());
+        }
+    }
+
+    public static ParserFrame PlanNode(List<NodeSlot> slots, RuleAlternativeIR alternative, string nodeName, List<string> takenLocals)
+    {
         var frame = new ParserFrame(void);
         var groupLocals = new Dictionary<ExpressionIR, string>();
         foreach (var group in AnonymousGroups.Detect(alternative))
@@ -59,7 +74,6 @@ public sealed class ElementWriter
                 used.Add(name);
             }
 
-            writer.WriteLine(slot.Declaration());
             frame.Slots.Add(slot);
             frame.Feed(declared.Source, slot, declared.Appends);
         }

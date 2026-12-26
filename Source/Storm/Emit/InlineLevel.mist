@@ -105,6 +105,12 @@ public sealed class InlineLevel
 
     public void Declare(ElementWriter elements)
     {
+        Plan();
+        elements.Declare(Frame);
+    }
+
+    public void Plan()
+    {
         var taken = new List<string>();
         if (Parent is InlineLevel outer)
         {
@@ -117,7 +123,7 @@ public sealed class InlineLevel
         foreach (var consumer in Consumers())
         {
             var slots = consumer.Slots.Where(slot => ownSources.Contains(slot.Source)).ToList();
-            var frame = elements.DeclareNode(slots, consumer.Alternative, consumer.NodeName, taken);
+            var frame = ElementWriter.PlanNode(slots, consumer.Alternative, consumer.NodeName, taken);
             taken.AddRange(frame.Locals());
             captures.AddRange(slots);
             merged.Slots.AddRange(frame.Slots);

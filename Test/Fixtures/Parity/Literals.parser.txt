@@ -1,0 +1,16 @@
+Word|if
+1/1|prior:2:3 seed(WordNode@0+2||)
+Word|iffy
+0/0|prior:2:3 seed
+Choice|of
+1/1|prior:2:3 seed(ChoiceNode@0+2||)
+Choice|;
+1/1|prior:2:3 seed(ChoiceNode@0+1||)
+Choice|other
+0/0|prior:2:3 seed
+Let|let;a
+3/3|prior:2:3 seed(LetNode@0+5||)
+Quoted|"a"\
+2/2|prior:2:3 seed(QuotedNode@0+4||)
+Tab|	a
+2/2|prior:2:3 seed(TabNode@0+2||)

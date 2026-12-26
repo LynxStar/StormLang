@@ -1,0 +1,174 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+
+namespace Storm.Output;
+
+public sealed class ParserRenderer
+{
+    private readonly CodeWriter writer;
+    private readonly EmissionContext context;
+    private readonly EmissionErrors errors;
+    private readonly TokenMatching tokens;
+    private readonly List<NodeDeclaration> declarations;
+
+    private ParserRenderer(EmissionContext context)
+    {
+        this.context = context;
+        writer = new CodeWriter();
+        errors = new EmissionErrors();
+        tokens = new TokenMatching(context.Grammar);
+        declarations = AstPlan.Of(context);
+    }
+
+    public static string | EmissionError Render(EmissionContext context)
+    {
+        foreach (var refusal in AstRenderer.Refusals(context))
+        {
+            return new EmissionError(EmissionErrorKind.InvalidStructure, refusal);
+        }
+
+        var renderer = new ParserRenderer(context);
+        renderer.File();
+        if (renderer.errors.First is EmissionError error)
+        {
+            return error;
+        }
+
+        return renderer.writer.Text();
+    }
+
+    private void File()
+    {
+        var parser = context.GrammarName + "Parser";
+        writer.WriteLines(new List<string>
+        {
+            "using System.Collections.Generic;",
+            "using System.Collections.Immutable;",
+            "using System.Threading;",
+            "using Storm.Runtime;",
+            "",
+            $"namespace {context.ConsumerNamespace};",
+            "",
+        });
+        writer.WriteBlock($"public sealed class {parser}", () =>
+        {
+            ParserSupport.Write(writer, parser);
+            foreach (var rule in context.Grammar.Rules)
+            {
+                writer.WriteEmptyLine();
+                Entry(rule, parser);
+                Rule(rule);
+            }
+        });
+    }
+
+    private void Entry(RuleIR rule, string parser)
+    {
+        writer.WriteBlock($"public static {Names.NodeOf(rule)}? Parse{rule.Name}(TokenStream tokens, DiagnosticBag diagnostics)", () =>
+        {
+            writer.WriteLine($"var state = new {parser}(tokens, diagnostics);");
+            writer.WriteLine($"var result = state.Read{rule.Name}();");
+            writer.WriteLine("last.Value = state._pos;");
+            writer.WriteLine("farthest.Value = state.maximum;");
+            writer.WriteLine("return result;");
+        });
+    }
+
+    private void Rule(RuleIR rule)
+    {
+        var node = Names.NodeOf(rule);
+        var method = $"Read{rule.Name}";
+        if (context.Memoization.IsMemoized(rule.Name))
+        {
+            var cache = $"memo{context.Memoization.RuleIds[rule.Name]}";
+            var entry = $"Cached{rule.Name}";
+            writer.WriteBlock($"private sealed class {entry}", () =>
+            {
+                writer.WriteLine($"public {node}? Result;");
+                writer.WriteLine("public int End;");
+            });
+            writer.WriteLine($"private readonly Dictionary<int, {entry}> {cache} = new Dictionary<int, {entry}>();");
+            writer.WriteBlock($"private {node}? {method}()", () =>
+            {
+                writer.WriteLine("var start = _pos;");
+                writer.WriteBlock($"if ({cache}.ContainsKey(start))", () =>
+                {
+                    writer.WriteLine($"var hit = {cache}[start];");
+                    writer.WriteLine("_pos = hit.End;");
+                    writer.WriteLine("return hit.Result;");
+                });
+                writer.WriteLine($"var item = new {entry}();");
+                writer.WriteLine($"item.Result = Body{rule.Name}();");
+                writer.WriteLine("item.End = start;");
+                writer.WriteLine($"if (item.Result is {node})" + " { item.End = _pos; }");
+                writer.WriteLine($"{cache}[start] = item;");
+                writer.WriteLine("return item.Result;");
+            });
+            method = $"Body{rule.Name}";
+        }
+
+        var named = rule.Alternatives.Any(arm => arm.AlternativeName is string);
+        var ordered = named || rule.Alternatives.Count != 1;
+        if (ordered)
+        {
+            writer.WriteBlock($"private {node}? {method}()", () =>
+            {
+                writer.WriteLine("var start = _pos;");
+                writer.WriteLine("var count = diagnostics.Count;");
+                for (var i = 0; i < rule.Alternatives.Count; i += 1)
+                {
+                    writer.WriteLine($"if (Try{i}_{rule.Name}() is {node} result{i})" + " { return result" + $"{i};" + " }");
+                    writer.WriteLine("Restore(start, count);");
+                }
+                writer.WriteLine("return void;");
+            });
+        }
+
+        for (var i = 0; i < rule.Alternatives.Count; i += 1)
+        {
+            var alternative = rule.Alternatives[i];
+            var typeName = node;
+            if (named)
+            {
+                typeName = (alternative.AlternativeName ?? "Default") + node;
+            }
+            if (ordered)
+            {
+                method = $"Try{i}_{rule.Name}";
+            }
+
+            var index = i;
+            writer.WriteBlock($"private {node}? {method}()", () =>
+            {
+                writer.WriteLine("var start = _pos;");
+                var elements = new ParserElements(writer, tokens, errors, declarations);
+                if (alternative.Expression is InlineBlockIR block)
+                {
+                    new ParserInline(writer, tokens, errors, rule.Name, elements).Write(block);
+                }
+                else
+                {
+                    var slots = NodePlanner.Slots(rule, alternative, typeName);
+                    var frame = ElementWriter.PlanNode(slots, alternative, typeName, new List<string>());
+                    elements.Declare(frame);
+                    writer.WriteLine("var ok = true;");
+                    elements.Element(alternative.Expression, "ok", frame);
+                    writer.WriteBlock("if (ok)", () =>
+                    {
+                        elements.Construct("node", typeName, frame.Slots.Select(slot => slot.Target).ToList(), frame.Slots.Select(slot => slot.Value()).ToList());
+                        if (ordered && NodePlanner.HasSharedNode(rule))
+                        {
+                            writer.WriteLine($"node.__StormAlternative = {index};");
+                        }
+                        writer.WriteLine("Attach(node, start, _pos);");
+                        writer.WriteLine("return node;");
+                        elements.EndConstruction();
+                    });
+                }
+                writer.WriteLine("return void;");
+            });
+        }
+    }
+}

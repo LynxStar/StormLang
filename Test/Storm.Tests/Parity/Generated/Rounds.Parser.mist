@@ -1,0 +1,528 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Threading;
+using Storm.Runtime;
+
+namespace Rounds.Generated;
+
+public sealed class RoundsParser
+{
+    private static readonly ThreadLocal<int> last = new ThreadLocal<int>();
+    private static readonly ThreadLocal<int> farthest = new ThreadLocal<int>();
+    public static int LastPosition => last.Value;
+    public static int FarthestPosition => farthest.Value;
+
+    private readonly ImmutableArray<Token> _tokens;
+    private readonly ImmutableArray<Token> all;
+    private readonly List<int> indices;
+    private readonly DiagnosticBag diagnostics;
+    private readonly string path;
+    private bool failed;
+    private int _pos;
+    private int maximum;
+
+    private RoundsParser(TokenStream stream, DiagnosticBag bag)
+    {
+        diagnostics = bag;
+        path = stream.Source.Path;
+        failed = false;
+        _tokens = stream.DefaultChannelTokens;
+        all = stream.AllTokens;
+        indices = new List<int>();
+        for (var i = 0; i < all.Length; i += 1)
+        {
+            if (all[i].Channel == TokenChannel.Default) { indices.Add(i); }
+        }
+        _pos = 0;
+        maximum = 0;
+    }
+
+    private int Peek(int offset)
+    {
+        if (_pos + offset < _tokens.Length) { return _tokens[_pos + offset].Kind; }
+        return (int)TokenKind.EndOfFile;
+    }
+
+    private Token? Match(bool matches)
+    {
+        if (failed || !matches || _pos >= _tokens.Length) { return void; }
+        var token = _tokens[_pos];
+        _pos += 1;
+        if (_pos > maximum) { maximum = _pos; }
+        return token;
+    }
+
+    private Token Current()
+    {
+        if (_pos < _tokens.Length) { return _tokens[_pos]; }
+        return _tokens[_tokens.Length - 1];
+    }
+
+    private void Error(string message)
+    {
+        if (!failed)
+        {
+            failed = true;
+            var token = Current();
+            diagnostics.Add(message, path, token.Start.Line, token.Start.Column);
+        }
+    }
+
+    private Token Require(int kind)
+    {
+        if (Match(Peek(0) == kind) is Token token) { return token; }
+        var current = Current();
+        Error($"Expected token kind {kind} but found '{current.Lexeme}'");
+        return current;
+    }
+
+    private void Restore(int position, int count)
+    {
+        _pos = position;
+        failed = false;
+        diagnostics.TruncateTo(count);
+    }
+
+    private SourceSpan Span(int start, int end)
+    {
+        if (start >= _tokens.Length) { return new SourceSpan(0, 0); }
+        var first = _tokens[start].Span;
+        if (end == 0) { return first; }
+        var length = _tokens[end - 1].Span.End - first.Start;
+        if (length < 0) { length = 0; }
+        return new SourceSpan(first.Start, length);
+    }
+
+    private void Attach(SyntaxNode node, int start, int end)
+    {
+        node.Span = Span(start, end);
+        var before = all.Length;
+        if (start < indices.Count) { before = indices[start]; }
+        var first = before;
+        while (first > 0 && all[first - 1].Channel == TokenChannel.Hidden) { first -= 1; }
+        if (first < before)
+        {
+            var leading = ImmutableArray.CreateBuilder<Token>();
+            while (first < before)
+            {
+                leading.Add(all[first]);
+                first += 1;
+            }
+            node.LeadingHiddenTokens = leading.ToImmutable();
+        }
+        if (end > 0 && end <= indices.Count)
+        {
+            var after = indices[end - 1] + 1;
+            var trailing = ImmutableArray.CreateBuilder<Token>();
+            while (after < all.Length && all[after].Channel == TokenChannel.Hidden)
+            {
+                trailing.Add(all[after]);
+                after += 1;
+            }
+            if (trailing.Count > 0) { node.TrailingHiddenTokens = trailing.ToImmutable(); }
+        }
+    }
+
+    public static ElemNode? ParseElem(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new RoundsParser(tokens, diagnostics);
+        var result = state.ReadElem();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private ElemNode? ReadElem()
+    {
+        var start = _pos;
+        Token _IDENT = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _IDENT = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new ElemNode() { IDENT = _IDENT };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static ItemNode? ParseItem(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new RoundsParser(tokens, diagnostics);
+        var result = state.ReadItem();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private ItemNode? ReadItem()
+    {
+        var start = _pos;
+        var _group0_b = ImmutableArray.CreateBuilder<ItemNodeGroup0>();
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0_b.Count;
+            var _ok1 = true;
+            ElemNode? member2 = void;
+            var member3Builder = ImmutableArray.CreateBuilder<ItemNodeGroup0.ItemNodeGroup0Group0>();
+            if (_ok1 && ReadElem() is ElemNode matched4)
+            {
+                member2 = matched4;
+            }
+            else { _ok1 = false; }
+            while (_ok1)
+            {
+                var _s5 = _pos;
+                var _d5 = diagnostics.Count;
+                var _v5_0 = member3Builder.Count;
+                var _ok5 = true;
+                ElemNode? member6 = void;
+                ElemNode? member7 = void;
+                if (_ok5 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok5 = false; }
+                if (_ok5 && ReadElem() is ElemNode matched8)
+                {
+                    member6 = matched8;
+                }
+                else { _ok5 = false; }
+                if (_ok5 && ReadElem() is ElemNode matched9)
+                {
+                    member7 = matched9;
+                }
+                else { _ok5 = false; }
+                if (!_ok5 || _pos == _s5)
+                {
+                    Restore(_s5, _d5);
+                    member3Builder.Count = _v5_0;
+                    break;
+                }
+                else
+                {
+                    if (member6 is ElemNode required11 && member7 is ElemNode required12)
+                    {
+                        var round10 = new ItemNodeGroup0.ItemNodeGroup0Group0(required11, required12);
+                        member3Builder.Add(round10);
+                    }
+                }
+            }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _group0_b.Count = _v1_0;
+                break;
+            }
+            else
+            {
+                if (member2 is ElemNode required14)
+                {
+                    var round13 = new ItemNodeGroup0(required14) { Group0 = member3Builder.ToImmutable() };
+                    _group0_b.Add(round13);
+                }
+            }
+        }
+        if (ok)
+        {
+            var node = new ItemNode() { Group0 = _group0_b.ToImmutable() };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static PairNode? ParsePair(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new RoundsParser(tokens, diagnostics);
+        var result = state.ReadPair();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private sealed class CachedPair
+    {
+        public PairNode? Result;
+        public int End;
+    }
+    private readonly Dictionary<int, CachedPair> memo0 = new Dictionary<int, CachedPair>();
+    private PairNode? ReadPair()
+    {
+        var start = _pos;
+        if (memo0.ContainsKey(start))
+        {
+            var hit = memo0[start];
+            _pos = hit.End;
+            return hit.Result;
+        }
+        var item = new CachedPair();
+        item.Result = BodyPair();
+        item.End = start;
+        if (item.Result is PairNode) { item.End = _pos; }
+        memo0[start] = item;
+        return item.Result;
+    }
+    private PairNode? BodyPair()
+    {
+        var start = _pos;
+        Token _First = default;
+        Token _COMMA = default;
+        Token _Last = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _First = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+        {
+            _COMMA = matched2;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched3)
+        {
+            _Last = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new PairNode() { First = _First, COMMA = _COMMA, Last = _Last };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static ProbeNode? ParseProbe(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new RoundsParser(tokens, diagnostics);
+        var result = state.ReadProbe();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private ProbeNode? ReadProbe()
+    {
+        var start = _pos;
+        PairNode? _Pair = void;
+        var ok = true;
+        if (ok)
+        {
+            var saved = _pos;
+            var count = diagnostics.Count;
+            ok = !(ReadPair() is void);
+            Restore(saved, count);
+        }
+        if (ok && ReadPair() is PairNode matched1)
+        {
+            _Pair = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Pair is PairNode required2)
+            {
+                var node = new ProbeNode(required2);
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static FailedNode? ParseFailed(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new RoundsParser(tokens, diagnostics);
+        var result = state.ReadFailed();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private FailedNode? ReadFailed()
+    {
+        var start = _pos;
+        ElemNode? _Elem = void;
+        var ok = true;
+        if (ok)
+        {
+            var saved = _pos;
+            var count = diagnostics.Count;
+            ok = (ReadPair() is void);
+            Restore(saved, count);
+        }
+        if (ok)
+        {
+            var saved = _pos;
+            var count = diagnostics.Count;
+            ok = (ReadPair() is void);
+            Restore(saved, count);
+        }
+        if (ok && ReadElem() is ElemNode matched1)
+        {
+            _Elem = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Elem is ElemNode required2)
+            {
+                var node = new FailedNode(required2);
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static HeadNode? ParseHead(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new RoundsParser(tokens, diagnostics);
+        var result = state.ReadHead();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private HeadNode? ReadHead()
+    {
+        var start = _pos;
+        Token _First = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _First = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new HeadNode() { First = _First };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static EndingNode? ParseEnding(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new RoundsParser(tokens, diagnostics);
+        var result = state.ReadEnding();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private EndingNode? ReadEnding()
+    {
+        var start = _pos;
+        Token _First = default;
+        Token _COMMA = default;
+        Token _SEMI = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _First = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+        {
+            _COMMA = matched2;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched3)
+        {
+            _SEMI = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new EndingNode() { First = _First, COMMA = _COMMA, SEMI = _SEMI };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static PickNode? ParsePick(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new RoundsParser(tokens, diagnostics);
+        var result = state.ReadPick();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private PickNode? ReadPick()
+    {
+        var start = _pos;
+        Token _First = default;
+        Token _First_ = default;
+        Token _First__ = default;
+        var _inlineOk = true;
+        if (_inlineOk && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _First = matched1;
+            _First_ = matched1;
+            _First__ = matched1;
+        }
+        else { _inlineOk = false; }
+        var _inlinePrefixEnd = _pos;
+        if (_inlineOk)
+        {
+            var _peek = Peek(0);
+            if (_peek == (int)TokenKind.COMMA)
+            {
+                var _armSaved = _pos;
+                var _armCount = diagnostics.Count;
+                if (_inlineOk)
+                {
+                    var _tailOk = true;
+                    Token _COMMA = default;
+                    Token _Last = default;
+                    if (_tailOk && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
+                    {
+                        _COMMA = matched2;
+                    }
+                    else { _tailOk = false; }
+                    if (_tailOk && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched3)
+                    {
+                        _Last = matched3;
+                    }
+                    else { _tailOk = false; }
+                    if (_tailOk)
+                    {
+                        var _inner = new PairNode() { First = _First, COMMA = _COMMA, Last = _Last };
+                        _inner.Span = Span(start, _pos);
+                        var node = new FullPickNode(_inner);
+                        Attach(node, start, _pos);
+                        return node;
+                    }
+                }
+                Restore(_armSaved, _armCount);
+                if (_inlineOk)
+                {
+                    var _tailOk = true;
+                    Token _COMMA = default;
+                    Token _SEMI = default;
+                    if (_tailOk && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched4)
+                    {
+                        _COMMA = matched4;
+                    }
+                    else { _tailOk = false; }
+                    if (_tailOk && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched5)
+                    {
+                        _SEMI = matched5;
+                    }
+                    else { _tailOk = false; }
+                    if (_tailOk)
+                    {
+                        var _inner = new EndingNode() { First = _First, COMMA = _COMMA, SEMI = _SEMI };
+                        _inner.Span = Span(start, _pos);
+                        var node = new ShortPickNode(_inner);
+                        Attach(node, start, _pos);
+                        return node;
+                    }
+                }
+            }
+        }
+        return void;
+    }
+}

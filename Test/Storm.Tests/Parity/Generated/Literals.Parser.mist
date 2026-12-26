@@ -1,0 +1,364 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Threading;
+using Storm.Runtime;
+
+namespace Literals.Generated;
+
+public sealed class LiteralsParser
+{
+    private static readonly ThreadLocal<int> last = new ThreadLocal<int>();
+    private static readonly ThreadLocal<int> farthest = new ThreadLocal<int>();
+    public static int LastPosition => last.Value;
+    public static int FarthestPosition => farthest.Value;
+
+    private readonly ImmutableArray<Token> _tokens;
+    private readonly ImmutableArray<Token> all;
+    private readonly List<int> indices;
+    private readonly DiagnosticBag diagnostics;
+    private readonly string path;
+    private bool failed;
+    private int _pos;
+    private int maximum;
+
+    private LiteralsParser(TokenStream stream, DiagnosticBag bag)
+    {
+        diagnostics = bag;
+        path = stream.Source.Path;
+        failed = false;
+        _tokens = stream.DefaultChannelTokens;
+        all = stream.AllTokens;
+        indices = new List<int>();
+        for (var i = 0; i < all.Length; i += 1)
+        {
+            if (all[i].Channel == TokenChannel.Default) { indices.Add(i); }
+        }
+        _pos = 0;
+        maximum = 0;
+    }
+
+    private int Peek(int offset)
+    {
+        if (_pos + offset < _tokens.Length) { return _tokens[_pos + offset].Kind; }
+        return (int)TokenKind.EndOfFile;
+    }
+
+    private Token? Match(bool matches)
+    {
+        if (failed || !matches || _pos >= _tokens.Length) { return void; }
+        var token = _tokens[_pos];
+        _pos += 1;
+        if (_pos > maximum) { maximum = _pos; }
+        return token;
+    }
+
+    private Token Current()
+    {
+        if (_pos < _tokens.Length) { return _tokens[_pos]; }
+        return _tokens[_tokens.Length - 1];
+    }
+
+    private void Error(string message)
+    {
+        if (!failed)
+        {
+            failed = true;
+            var token = Current();
+            diagnostics.Add(message, path, token.Start.Line, token.Start.Column);
+        }
+    }
+
+    private Token Require(int kind)
+    {
+        if (Match(Peek(0) == kind) is Token token) { return token; }
+        var current = Current();
+        Error($"Expected token kind {kind} but found '{current.Lexeme}'");
+        return current;
+    }
+
+    private void Restore(int position, int count)
+    {
+        _pos = position;
+        failed = false;
+        diagnostics.TruncateTo(count);
+    }
+
+    private SourceSpan Span(int start, int end)
+    {
+        if (start >= _tokens.Length) { return new SourceSpan(0, 0); }
+        var first = _tokens[start].Span;
+        if (end == 0) { return first; }
+        var length = _tokens[end - 1].Span.End - first.Start;
+        if (length < 0) { length = 0; }
+        return new SourceSpan(first.Start, length);
+    }
+
+    private void Attach(SyntaxNode node, int start, int end)
+    {
+        node.Span = Span(start, end);
+        var before = all.Length;
+        if (start < indices.Count) { before = indices[start]; }
+        var first = before;
+        while (first > 0 && all[first - 1].Channel == TokenChannel.Hidden) { first -= 1; }
+        if (first < before)
+        {
+            var leading = ImmutableArray.CreateBuilder<Token>();
+            while (first < before)
+            {
+                leading.Add(all[first]);
+                first += 1;
+            }
+            node.LeadingHiddenTokens = leading.ToImmutable();
+        }
+        if (end > 0 && end <= indices.Count)
+        {
+            var after = indices[end - 1] + 1;
+            var trailing = ImmutableArray.CreateBuilder<Token>();
+            while (after < all.Length && all[after].Channel == TokenChannel.Hidden)
+            {
+                trailing.Add(all[after]);
+                after += 1;
+            }
+            if (trailing.Count > 0) { node.TrailingHiddenTokens = trailing.ToImmutable(); }
+        }
+    }
+
+    public static WordNode? ParseWord(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new LiteralsParser(tokens, diagnostics);
+        var result = state.ReadWord();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private WordNode? ReadWord()
+    {
+        var start = _pos;
+        Token _Keyword = default;
+        var ok = true;
+        if (ok && Match((Peek(0) == (int)TokenKind.IDENT && _tokens[_pos + 0].Lexeme == "if")) is Token matched1)
+        {
+            _Keyword = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new WordNode() { Keyword = _Keyword };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static ItemNode? ParseItem(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new LiteralsParser(tokens, diagnostics);
+        var result = state.ReadItem();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private ItemNode? ReadItem()
+    {
+        var start = _pos;
+        Token _Name = default;
+        Token _SEMI = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _Name = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched2)
+        {
+            _SEMI = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new ItemNode() { Name = _Name, SEMI = _SEMI };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static ChoiceNode? ParseChoice(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new LiteralsParser(tokens, diagnostics);
+        var result = state.ReadChoice();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private ChoiceNode? ReadChoice()
+    {
+        var start = _pos;
+        Token _Op = default;
+        var ok = true;
+        if (ok && Match(((Peek(0) == (int)TokenKind.IDENT && _tokens[_pos + 0].Lexeme == "if") || (Peek(0) == (int)TokenKind.IDENT && _tokens[_pos + 0].Lexeme == "of") || Peek(0) == (int)TokenKind.SEMI)) is Token matched1)
+        {
+            _Op = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new ChoiceNode() { Op = _Op };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static LetNode? ParseLet(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new LiteralsParser(tokens, diagnostics);
+        var result = state.ReadLet();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private LetNode? ReadLet()
+    {
+        var start = _pos;
+        Token ___SYNTH_let = default;
+        Token _SEMI = default;
+        Token _IDENT = default;
+        var ok = true;
+        if (ok && Match((Peek(0) == (int)TokenKind.IDENT && _tokens[_pos + 0].Lexeme == "let")) is Token matched1)
+        {
+            ___SYNTH_let = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched2)
+        {
+            _SEMI = matched2;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched3)
+        {
+            _IDENT = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new LetNode() { __SYNTH_let = ___SYNTH_let, SEMI = _SEMI, IDENT = _IDENT };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static PunNode? ParsePun(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new LiteralsParser(tokens, diagnostics);
+        var result = state.ReadPun();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private PunNode? ReadPun()
+    {
+        var start = _pos;
+        Token ___SYNTH_PLUS = default;
+        var _IDENTsBuilder = ImmutableArray.CreateBuilder<Token>();
+        var ok = true;
+        if (ok && Match((Peek(0) == (int)TokenKind.ANY && _tokens[_pos + 0].Lexeme == "+")) is Token matched1)
+        {
+            ___SYNTH_PLUS = matched1;
+        }
+        else { ok = false; }
+        while (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _IDENTsBuilder.Count;
+            var _ok2 = true;
+            if (_ok2 && Match((Peek(0) == (int)TokenKind.ANY && _tokens[_pos + 0].Lexeme == "+=")) is void) { _ok2 = false; }
+            if (_ok2 && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched3)
+            {
+                _IDENTsBuilder.Add(matched3);
+            }
+            else { _ok2 = false; }
+            if (!_ok2 || _pos == _s2)
+            {
+                Restore(_s2, _d2);
+                _IDENTsBuilder.Count = _v2_0;
+                break;
+            }
+        }
+        if (ok)
+        {
+            var node = new PunNode() { __SYNTH_PLUS = ___SYNTH_PLUS, IDENTs = _IDENTsBuilder.ToImmutable() };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static QuotedNode? ParseQuoted(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new LiteralsParser(tokens, diagnostics);
+        var result = state.ReadQuoted();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private QuotedNode? ReadQuoted()
+    {
+        var start = _pos;
+        Token ___SYNTH_U0022aU0022 = default;
+        Token ___SYNTH_U005C = default;
+        var ok = true;
+        if (ok && Match((Peek(0) == (int)TokenKind.QUOTED && _tokens[_pos + 0].Lexeme == "\"a\"")) is Token matched1)
+        {
+            ___SYNTH_U0022aU0022 = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match((Peek(0) == (int)TokenKind.ANY && _tokens[_pos + 0].Lexeme == "\\")) is Token matched2)
+        {
+            ___SYNTH_U005C = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new QuotedNode() { __SYNTH_U0022aU0022 = ___SYNTH_U0022aU0022, __SYNTH_U005C = ___SYNTH_U005C };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static TabNode? ParseTab(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new LiteralsParser(tokens, diagnostics);
+        var result = state.ReadTab();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private TabNode? ReadTab()
+    {
+        var start = _pos;
+        Token ___SYNTH_U0009 = default;
+        Token _IDENT = default;
+        var ok = true;
+        if (ok && Match((Peek(0) == (int)TokenKind.ANY && _tokens[_pos + 0].Lexeme == "\t")) is Token matched1)
+        {
+            ___SYNTH_U0009 = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched2)
+        {
+            _IDENT = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new TabNode() { __SYNTH_U0009 = ___SYNTH_U0009, IDENT = _IDENT };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+}

@@ -73,7 +73,7 @@ public sealed class AstRenderer
         }
     }
 
-    private static List<string> Refusals(EmissionContext context)
+    internal static List<string> Refusals(EmissionContext context)
     {
         var reserved = new List<string> { "Span", "Parent", "Origin", "LeadingHiddenTokens", "TrailingHiddenTokens", "Children", "SetParentLinks" };
         var refusals = new List<string>();
@@ -151,7 +151,7 @@ public sealed class AstRenderer
         }
     }
 
-    private static bool IsOptional(NodeDeclaration declaration, NodeCapture property)
+    internal static bool IsOptional(NodeDeclaration declaration, NodeCapture property)
     {
         return property.Type.IsOptional || (property.Type.IsNode && !property.Type.IsList && !declaration.IsAlwaysSet(property));
     }

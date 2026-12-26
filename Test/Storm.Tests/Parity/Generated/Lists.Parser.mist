@@ -1,0 +1,1059 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Threading;
+using Storm.Runtime;
+
+namespace Lists.Generated;
+
+public sealed class ListsParser
+{
+    private static readonly ThreadLocal<int> last = new ThreadLocal<int>();
+    private static readonly ThreadLocal<int> farthest = new ThreadLocal<int>();
+    public static int LastPosition => last.Value;
+    public static int FarthestPosition => farthest.Value;
+
+    private readonly ImmutableArray<Token> _tokens;
+    private readonly ImmutableArray<Token> all;
+    private readonly List<int> indices;
+    private readonly DiagnosticBag diagnostics;
+    private readonly string path;
+    private bool failed;
+    private int _pos;
+    private int maximum;
+
+    private ListsParser(TokenStream stream, DiagnosticBag bag)
+    {
+        diagnostics = bag;
+        path = stream.Source.Path;
+        failed = false;
+        _tokens = stream.DefaultChannelTokens;
+        all = stream.AllTokens;
+        indices = new List<int>();
+        for (var i = 0; i < all.Length; i += 1)
+        {
+            if (all[i].Channel == TokenChannel.Default) { indices.Add(i); }
+        }
+        _pos = 0;
+        maximum = 0;
+    }
+
+    private int Peek(int offset)
+    {
+        if (_pos + offset < _tokens.Length) { return _tokens[_pos + offset].Kind; }
+        return (int)TokenKind.EndOfFile;
+    }
+
+    private Token? Match(bool matches)
+    {
+        if (failed || !matches || _pos >= _tokens.Length) { return void; }
+        var token = _tokens[_pos];
+        _pos += 1;
+        if (_pos > maximum) { maximum = _pos; }
+        return token;
+    }
+
+    private Token Current()
+    {
+        if (_pos < _tokens.Length) { return _tokens[_pos]; }
+        return _tokens[_tokens.Length - 1];
+    }
+
+    private void Error(string message)
+    {
+        if (!failed)
+        {
+            failed = true;
+            var token = Current();
+            diagnostics.Add(message, path, token.Start.Line, token.Start.Column);
+        }
+    }
+
+    private Token Require(int kind)
+    {
+        if (Match(Peek(0) == kind) is Token token) { return token; }
+        var current = Current();
+        Error($"Expected token kind {kind} but found '{current.Lexeme}'");
+        return current;
+    }
+
+    private void Restore(int position, int count)
+    {
+        _pos = position;
+        failed = false;
+        diagnostics.TruncateTo(count);
+    }
+
+    private SourceSpan Span(int start, int end)
+    {
+        if (start >= _tokens.Length) { return new SourceSpan(0, 0); }
+        var first = _tokens[start].Span;
+        if (end == 0) { return first; }
+        var length = _tokens[end - 1].Span.End - first.Start;
+        if (length < 0) { length = 0; }
+        return new SourceSpan(first.Start, length);
+    }
+
+    private void Attach(SyntaxNode node, int start, int end)
+    {
+        node.Span = Span(start, end);
+        var before = all.Length;
+        if (start < indices.Count) { before = indices[start]; }
+        var first = before;
+        while (first > 0 && all[first - 1].Channel == TokenChannel.Hidden) { first -= 1; }
+        if (first < before)
+        {
+            var leading = ImmutableArray.CreateBuilder<Token>();
+            while (first < before)
+            {
+                leading.Add(all[first]);
+                first += 1;
+            }
+            node.LeadingHiddenTokens = leading.ToImmutable();
+        }
+        if (end > 0 && end <= indices.Count)
+        {
+            var after = indices[end - 1] + 1;
+            var trailing = ImmutableArray.CreateBuilder<Token>();
+            while (after < all.Length && all[after].Channel == TokenChannel.Hidden)
+            {
+                trailing.Add(all[after]);
+                after += 1;
+            }
+            if (trailing.Count > 0) { node.TrailingHiddenTokens = trailing.ToImmutable(); }
+        }
+    }
+
+    public static LeafNode? ParseLeaf(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadLeaf();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private LeafNode? ReadLeaf()
+    {
+        var start = _pos;
+        Token _IDENT = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched1)
+        {
+            _IDENT = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new LeafNode() { IDENT = _IDENT };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static MultiplicativeNode? ParseMultiplicative(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadMultiplicative();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private sealed class CachedMultiplicative
+    {
+        public MultiplicativeNode? Result;
+        public int End;
+    }
+    private readonly Dictionary<int, CachedMultiplicative> memo0 = new Dictionary<int, CachedMultiplicative>();
+    private MultiplicativeNode? ReadMultiplicative()
+    {
+        var start = _pos;
+        if (memo0.ContainsKey(start))
+        {
+            var hit = memo0[start];
+            _pos = hit.End;
+            return hit.Result;
+        }
+        var item = new CachedMultiplicative();
+        item.Result = BodyMultiplicative();
+        item.End = start;
+        if (item.Result is MultiplicativeNode) { item.End = _pos; }
+        memo0[start] = item;
+        return item.Result;
+    }
+    private MultiplicativeNode? BodyMultiplicative()
+    {
+        var start = _pos;
+        LeafNode? _Left = void;
+        var _group0_b = ImmutableArray.CreateBuilder<MultiplicativeNodeGroup0>();
+        var ok = true;
+        if (ok && ReadLeaf() is LeafNode matched1)
+        {
+            _Left = matched1;
+        }
+        else { ok = false; }
+        while (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _group0_b.Count;
+            var _ok2 = true;
+            Token member3 = default;
+            LeafNode? member4 = void;
+            if (_ok2 && Match((Peek(0) == (int)TokenKind.PLUS || Peek(0) == (int)TokenKind.MINUS)) is Token matched5)
+            {
+                member3 = matched5;
+            }
+            else { _ok2 = false; }
+            if (_ok2 && ReadLeaf() is LeafNode matched6)
+            {
+                member4 = matched6;
+            }
+            else { _ok2 = false; }
+            if (!_ok2 || _pos == _s2)
+            {
+                Restore(_s2, _d2);
+                _group0_b.Count = _v2_0;
+                break;
+            }
+            else
+            {
+                if (member4 is LeafNode required8)
+                {
+                    var round7 = new MultiplicativeNodeGroup0(required8) { Op = member3 };
+                    _group0_b.Add(round7);
+                }
+            }
+        }
+        if (ok)
+        {
+            if (_Left is LeafNode required9)
+            {
+                var node = new MultiplicativeNode(required9) { Group0 = _group0_b.ToImmutable() };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static AdditiveNode? ParseAdditive(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadAdditive();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private sealed class CachedAdditive
+    {
+        public AdditiveNode? Result;
+        public int End;
+    }
+    private readonly Dictionary<int, CachedAdditive> memo1 = new Dictionary<int, CachedAdditive>();
+    private AdditiveNode? ReadAdditive()
+    {
+        var start = _pos;
+        if (memo1.ContainsKey(start))
+        {
+            var hit = memo1[start];
+            _pos = hit.End;
+            return hit.Result;
+        }
+        var item = new CachedAdditive();
+        item.Result = BodyAdditive();
+        item.End = start;
+        if (item.Result is AdditiveNode) { item.End = _pos; }
+        memo1[start] = item;
+        return item.Result;
+    }
+    private AdditiveNode? BodyAdditive()
+    {
+        var start = _pos;
+        MultiplicativeNode? _Left = void;
+        var _group0_b = ImmutableArray.CreateBuilder<AdditiveNodeGroup0>();
+        var ok = true;
+        if (ok && ReadMultiplicative() is MultiplicativeNode matched1)
+        {
+            _Left = matched1;
+        }
+        else { ok = false; }
+        while (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _group0_b.Count;
+            var _ok2 = true;
+            Token member3 = default;
+            MultiplicativeNode? member4 = void;
+            if (_ok2 && Match((Peek(0) == (int)TokenKind.PLUS || Peek(0) == (int)TokenKind.MINUS)) is Token matched5)
+            {
+                member3 = matched5;
+            }
+            else { _ok2 = false; }
+            if (_ok2 && ReadMultiplicative() is MultiplicativeNode matched6)
+            {
+                member4 = matched6;
+            }
+            else { _ok2 = false; }
+            if (!_ok2 || _pos == _s2)
+            {
+                Restore(_s2, _d2);
+                _group0_b.Count = _v2_0;
+                break;
+            }
+            else
+            {
+                if (member4 is MultiplicativeNode required8)
+                {
+                    var round7 = new AdditiveNodeGroup0(required8) { Op = member3 };
+                    _group0_b.Add(round7);
+                }
+            }
+        }
+        if (ok)
+        {
+            if (_Left is MultiplicativeNode required9)
+            {
+                var node = new AdditiveNode(required9) { Group0 = _group0_b.ToImmutable() };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static SignsNode? ParseSigns(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadSigns();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private SignsNode? ReadSigns()
+    {
+        var start = _pos;
+        var _OpBuilder = ImmutableArray.CreateBuilder<Token>();
+        LeafNode? _First = void;
+        var _SEMIsBuilder = ImmutableArray.CreateBuilder<Token>();
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _OpBuilder.Count;
+            var _ok1 = true;
+            if (_ok1 && Match((Peek(0) == (int)TokenKind.PLUS || Peek(0) == (int)TokenKind.MINUS)) is Token matched2)
+            {
+                _OpBuilder.Add(matched2);
+            }
+            else { _ok1 = false; }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _OpBuilder.Count = _v1_0;
+                break;
+            }
+        }
+        if (ok && ReadLeaf() is LeafNode matched3)
+        {
+            _First = matched3;
+        }
+        else { ok = false; }
+        var advanced4 = false;
+        while (ok)
+        {
+            var _s4 = _pos;
+            var _d4 = diagnostics.Count;
+            var _v4_0 = _SEMIsBuilder.Count;
+            var _ok4 = true;
+            if (_ok4 && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched5)
+            {
+                _SEMIsBuilder.Add(matched5);
+            }
+            else { _ok4 = false; }
+            if (!_ok4 || _pos == _s4)
+            {
+                Restore(_s4, _d4);
+                _SEMIsBuilder.Count = _v4_0;
+                break;
+            }
+            advanced4 = true;
+        }
+        ok = advanced4;
+        if (ok)
+        {
+            if (_First is LeafNode required6)
+            {
+                var node = new SignsNode(required6) { Op = _OpBuilder.ToImmutable(), SEMIs = _SEMIsBuilder.ToImmutable() };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static NamesNode? ParseNames(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadNames();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private NamesNode? ReadNames()
+    {
+        var start = _pos;
+        var _NamesBuilder = ImmutableArray.CreateBuilder<Token>();
+        var _COMMAsBuilder = ImmutableArray.CreateBuilder<Token>();
+        Token _Last = default;
+        var ok = true;
+        var advanced1 = false;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _NamesBuilder.Count;
+            var _v1_1 = _COMMAsBuilder.Count;
+            var _ok1 = true;
+            if (_ok1 && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched2)
+            {
+                _NamesBuilder.Add(matched2);
+            }
+            else { _ok1 = false; }
+            if (_ok1 && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched3)
+            {
+                _COMMAsBuilder.Add(matched3);
+            }
+            else { _ok1 = false; }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _NamesBuilder.Count = _v1_0;
+                _COMMAsBuilder.Count = _v1_1;
+                break;
+            }
+            advanced1 = true;
+        }
+        ok = advanced1;
+        if (ok && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched4)
+        {
+            _Last = matched4;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new NamesNode() { Names = _NamesBuilder.ToImmutable(), COMMAs = _COMMAsBuilder.ToImmutable(), Last = _Last };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static TreeNode? ParseTree(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadTree();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private TreeNode? ReadTree()
+    {
+        var start = _pos;
+        Token _LP = default;
+        var _group0_b = ImmutableArray.CreateBuilder<TreeNodeGroup0>();
+        Token _RP = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        var advanced2 = false;
+        while (ok)
+        {
+            var _s2 = _pos;
+            var _d2 = diagnostics.Count;
+            var _v2_0 = _group0_b.Count;
+            var _ok2 = true;
+            Token member3 = default;
+            TreeNodeGroup0.TreeNodeGroup0Group0? member4 = void;
+            var member5Builder = ImmutableArray.CreateBuilder<TreeNodeGroup0.TreeNodeGroup0Group1>();
+            if (_ok2 && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched6)
+            {
+                member3 = matched6;
+            }
+            else { _ok2 = false; }
+            if (_ok2)
+            {
+                var _s7 = _pos;
+                var _d7 = diagnostics.Count;
+                var _v7_0 = member4;
+                var _ok7 = true;
+                Token member8 = default;
+                LeafNode? member9 = void;
+                var member10Builder = ImmutableArray.CreateBuilder<TreeNodeGroup0.TreeNodeGroup0Group0.TreeNodeGroup0Group0Group0>();
+                if (_ok7 && Match(Peek(0) == (int)TokenKind.PLUS) is Token matched11)
+                {
+                    member8 = matched11;
+                }
+                else { _ok7 = false; }
+                if (_ok7 && ReadLeaf() is LeafNode matched12)
+                {
+                    member9 = matched12;
+                }
+                else { _ok7 = false; }
+                while (_ok7)
+                {
+                    var _s13 = _pos;
+                    var _d13 = diagnostics.Count;
+                    var _v13_0 = member10Builder.Count;
+                    var _ok13 = true;
+                    LeafNode? member14 = void;
+                    Token member15 = default;
+                    if (_ok13 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok13 = false; }
+                    if (_ok13 && ReadLeaf() is LeafNode matched16)
+                    {
+                        member14 = matched16;
+                    }
+                    else { _ok13 = false; }
+                    if (_ok13 && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched17)
+                    {
+                        member15 = matched17;
+                    }
+                    else { _ok13 = false; }
+                    if (!_ok13 || _pos == _s13)
+                    {
+                        Restore(_s13, _d13);
+                        member10Builder.Count = _v13_0;
+                        break;
+                    }
+                    else
+                    {
+                        if (member14 is LeafNode required19)
+                        {
+                            var round18 = new TreeNodeGroup0.TreeNodeGroup0Group0.TreeNodeGroup0Group0Group0(required19) { Also = member15 };
+                            member10Builder.Add(round18);
+                        }
+                    }
+                }
+                if (!_ok7)
+                {
+                    Restore(_s7, _d7);
+                    member4 = _v7_0;
+                }
+                else
+                {
+                    if (member9 is LeafNode required21)
+                    {
+                        var round20 = new TreeNodeGroup0.TreeNodeGroup0Group0(required21) { Op = member8, Group0 = member10Builder.ToImmutable() };
+                        member4 = round20;
+                    }
+                }
+            }
+            var advanced22 = false;
+            while (_ok2)
+            {
+                var _s22 = _pos;
+                var _d22 = diagnostics.Count;
+                var _v22_0 = member5Builder.Count;
+                var _ok22 = true;
+                LeafNode? member23 = void;
+                LeafNode? member24 = void;
+                if (_ok22 && Match(Peek(0) == (int)TokenKind.MINUS) is void) { _ok22 = false; }
+                if (_ok22 && ReadLeaf() is LeafNode matched25)
+                {
+                    member23 = matched25;
+                }
+                else { _ok22 = false; }
+                if (_ok22 && ReadLeaf() is LeafNode matched26)
+                {
+                    member24 = matched26;
+                }
+                else { _ok22 = false; }
+                if (!_ok22 || _pos == _s22)
+                {
+                    Restore(_s22, _d22);
+                    member5Builder.Count = _v22_0;
+                    break;
+                }
+                else
+                {
+                    if (member23 is LeafNode required28 && member24 is LeafNode required29)
+                    {
+                        var round27 = new TreeNodeGroup0.TreeNodeGroup0Group1(required28, required29);
+                        member5Builder.Add(round27);
+                    }
+                }
+                advanced22 = true;
+            }
+            _ok2 = advanced22;
+            if (!_ok2 || _pos == _s2)
+            {
+                Restore(_s2, _d2);
+                _group0_b.Count = _v2_0;
+                break;
+            }
+            else
+            {
+                var round30 = new TreeNodeGroup0() { Key = member3, Group0 = member4, Group1 = member5Builder.ToImmutable() };
+                _group0_b.Add(round30);
+            }
+            advanced2 = true;
+        }
+        ok = advanced2;
+        if (ok && Match(Peek(0) == (int)TokenKind.RP) is Token matched31)
+        {
+            _RP = matched31;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new TreeNode() { LP = _LP, Group0 = _group0_b.ToImmutable(), RP = _RP };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static MaybeNode? ParseMaybe(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadMaybe();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private MaybeNode? ReadMaybe()
+    {
+        var start = _pos;
+        MaybeNodeGroup0? _group0 = void;
+        LeafNode? _C = void;
+        LeafNode? _Leaf = void;
+        LeafNode? _Tail = void;
+        var _MarksBuilder = ImmutableArray.CreateBuilder<Token>();
+        var ok = true;
+        if (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0;
+            var _ok1 = true;
+            LeafNode? member2 = void;
+            LeafNode? member3 = void;
+            if (_ok1 && ReadLeaf() is LeafNode matched4)
+            {
+                member2 = matched4;
+            }
+            else { _ok1 = false; }
+            if (_ok1 && ReadLeaf() is LeafNode matched5)
+            {
+                member3 = matched5;
+            }
+            else { _ok1 = false; }
+            if (!_ok1)
+            {
+                Restore(_s1, _d1);
+                _group0 = _v1_0;
+            }
+            else
+            {
+                if (member2 is LeafNode required7 && member3 is LeafNode required8)
+                {
+                    var round6 = new MaybeNodeGroup0(required7, required8);
+                    _group0 = round6;
+                }
+            }
+        }
+        if (ok)
+        {
+            var _s9 = _pos;
+            var _d9 = diagnostics.Count;
+            var _v9_0 = _C;
+            var _v9_1 = _Leaf;
+            var _ok9 = true;
+            if (_ok9 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok9 = false; }
+            if (_ok9 && ReadLeaf() is LeafNode matched10)
+            {
+                _C = matched10;
+                _Leaf = matched10;
+            }
+            else { _ok9 = false; }
+            if (!_ok9)
+            {
+                Restore(_s9, _d9);
+                _C = _v9_0;
+                _Leaf = _v9_1;
+            }
+        }
+        if (ok)
+        {
+            var _s11 = _pos;
+            var _d11 = diagnostics.Count;
+            var _v11_0 = _Tail;
+            var _ok11 = true;
+            if (_ok11 && ReadLeaf() is LeafNode matched12)
+            {
+                _Tail = matched12;
+            }
+            else { _ok11 = false; }
+            if (!_ok11)
+            {
+                Restore(_s11, _d11);
+                _Tail = _v11_0;
+            }
+        }
+        while (ok)
+        {
+            var _s13 = _pos;
+            var _d13 = diagnostics.Count;
+            var _v13_0 = _MarksBuilder.Count;
+            var _ok13 = true;
+            if (_ok13 && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched14)
+            {
+                _MarksBuilder.Add(matched14);
+            }
+            else { _ok13 = false; }
+            if (!_ok13 || _pos == _s13)
+            {
+                Restore(_s13, _d13);
+                _MarksBuilder.Count = _v13_0;
+                break;
+            }
+        }
+        if (ok)
+        {
+            var node = new MaybeNode() { Group0 = _group0, C = _C, Leaf = _Leaf, Tail = _Tail, Marks = _MarksBuilder.ToImmutable() };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static MixedNode? ParseMixed(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadMixed();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private MixedNode? ReadMixed()
+    {
+        var start = _pos;
+        var _group0_b = ImmutableArray.CreateBuilder<MixedNodeGroup0>();
+        var _HeldBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        var _MoreBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        LeafNode? _Opt = void;
+        Token? _Opts = void;
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _group0_b.Count;
+            var _v1_1 = _HeldBuilder.Count;
+            var _ok1 = true;
+            LeafNode? member2 = void;
+            LeafNode? member3 = void;
+            if (_ok1 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok1 = false; }
+            if (_ok1 && ReadLeaf() is LeafNode matched4)
+            {
+                member2 = matched4;
+                _HeldBuilder.Add(matched4);
+            }
+            else { _ok1 = false; }
+            if (_ok1 && ReadLeaf() is LeafNode matched5)
+            {
+                member3 = matched5;
+            }
+            else { _ok1 = false; }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _group0_b.Count = _v1_0;
+                _HeldBuilder.Count = _v1_1;
+                break;
+            }
+            else
+            {
+                if (member2 is LeafNode required7 && member3 is LeafNode required8)
+                {
+                    var round6 = new MixedNodeGroup0(required7, required8);
+                    _group0_b.Add(round6);
+                }
+            }
+        }
+        var advanced9 = false;
+        while (ok)
+        {
+            var _s9 = _pos;
+            var _d9 = diagnostics.Count;
+            var _v9_0 = _MoreBuilder.Count;
+            var _ok9 = true;
+            if (_ok9 && Match(Peek(0) == (int)TokenKind.COMMA) is void) { _ok9 = false; }
+            if (_ok9 && ReadLeaf() is LeafNode matched10)
+            {
+                _MoreBuilder.Add(matched10);
+            }
+            else { _ok9 = false; }
+            if (!_ok9 || _pos == _s9)
+            {
+                Restore(_s9, _d9);
+                _MoreBuilder.Count = _v9_0;
+                break;
+            }
+            advanced9 = true;
+        }
+        ok = advanced9;
+        if (ok)
+        {
+            var _s11 = _pos;
+            var _d11 = diagnostics.Count;
+            var _v11_0 = _Opt;
+            var _ok11 = true;
+            if (_ok11 && ReadLeaf() is LeafNode matched12)
+            {
+                _Opt = matched12;
+            }
+            else { _ok11 = false; }
+            if (!_ok11)
+            {
+                Restore(_s11, _d11);
+                _Opt = _v11_0;
+            }
+        }
+        if (ok)
+        {
+            var _s13 = _pos;
+            var _d13 = diagnostics.Count;
+            var _v13_0 = _Opts;
+            var _ok13 = true;
+            if (_ok13 && Match((Peek(0) == (int)TokenKind.PLUS || Peek(0) == (int)TokenKind.MINUS)) is Token matched14)
+            {
+                _Opts = matched14;
+            }
+            else { _ok13 = false; }
+            if (!_ok13)
+            {
+                Restore(_s13, _d13);
+                _Opts = _v13_0;
+            }
+        }
+        if (ok)
+        {
+            var node = new MixedNode() { Group0 = _group0_b.ToImmutable(), Held = _HeldBuilder.ToImmutable(), More = _MoreBuilder.ToImmutable(), Opt = _Opt, Opts = _Opts };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static RepeatNode? ParseRepeat(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadRepeat();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private RepeatNode? ReadRepeat()
+    {
+        var start = _pos;
+        var _LeafsBuilder = ImmutableArray.CreateBuilder<LeafNode>();
+        LeafNode? _Leaf = void;
+        LeafNode? _Leaf2 = void;
+        var _AdditivesBuilder = ImmutableArray.CreateBuilder<AdditiveNode>();
+        var ok = true;
+        while (ok)
+        {
+            var _s1 = _pos;
+            var _d1 = diagnostics.Count;
+            var _v1_0 = _LeafsBuilder.Count;
+            var _ok1 = true;
+            if (_ok1 && ReadLeaf() is LeafNode matched2)
+            {
+                _LeafsBuilder.Add(matched2);
+            }
+            else { _ok1 = false; }
+            if (!_ok1 || _pos == _s1)
+            {
+                Restore(_s1, _d1);
+                _LeafsBuilder.Count = _v1_0;
+                break;
+            }
+        }
+        if (ok && ReadLeaf() is LeafNode matched3)
+        {
+            _Leaf = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var _s4 = _pos;
+            var _d4 = diagnostics.Count;
+            var _v4_0 = _Leaf2;
+            var _ok4 = true;
+            if (_ok4 && ReadLeaf() is LeafNode matched5)
+            {
+                _Leaf2 = matched5;
+            }
+            else { _ok4 = false; }
+            if (!_ok4)
+            {
+                Restore(_s4, _d4);
+                _Leaf2 = _v4_0;
+            }
+        }
+        var advanced6 = false;
+        while (ok)
+        {
+            var _s6 = _pos;
+            var _d6 = diagnostics.Count;
+            var _v6_0 = _AdditivesBuilder.Count;
+            var _ok6 = true;
+            if (_ok6 && ReadAdditive() is AdditiveNode matched7)
+            {
+                _AdditivesBuilder.Add(matched7);
+            }
+            else { _ok6 = false; }
+            if (!_ok6 || _pos == _s6)
+            {
+                Restore(_s6, _d6);
+                _AdditivesBuilder.Count = _v6_0;
+                break;
+            }
+            advanced6 = true;
+        }
+        ok = advanced6;
+        if (ok)
+        {
+            if (_Leaf is LeafNode required8)
+            {
+                var node = new RepeatNode(required8) { Leafs = _LeafsBuilder.ToImmutable(), Leaf2 = _Leaf2, Additives = _AdditivesBuilder.ToImmutable() };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static StartNode? ParseStart(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new ListsParser(tokens, diagnostics);
+        var result = state.ReadStart();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private sealed class CachedStart
+    {
+        public StartNode? Result;
+        public int End;
+    }
+    private readonly Dictionary<int, CachedStart> memo2 = new Dictionary<int, CachedStart>();
+    private StartNode? ReadStart()
+    {
+        var start = _pos;
+        if (memo2.ContainsKey(start))
+        {
+            var hit = memo2[start];
+            _pos = hit.End;
+            return hit.Result;
+        }
+        var item = new CachedStart();
+        item.Result = BodyStart();
+        item.End = start;
+        if (item.Result is StartNode) { item.End = _pos; }
+        memo2[start] = item;
+        return item.Result;
+    }
+    private StartNode? BodyStart()
+    {
+        var start = _pos;
+        var count = diagnostics.Count;
+        if (Try0_Start() is StartNode result0) { return result0; }
+        Restore(start, count);
+        if (Try1_Start() is StartNode result1) { return result1; }
+        Restore(start, count);
+        if (Try2_Start() is StartNode result2) { return result2; }
+        Restore(start, count);
+        return void;
+    }
+    private StartNode? Try0_Start()
+    {
+        var start = _pos;
+        Token _LP = default;
+        StartNode? _Start = void;
+        Token _RP = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.LP) is Token matched1)
+        {
+            _LP = matched1;
+        }
+        else { ok = false; }
+        if (ok && ReadStart() is StartNode matched2)
+        {
+            _Start = matched2;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.RP) is Token matched3)
+        {
+            _RP = matched3;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Start is StartNode required4)
+            {
+                var node = new NestedStartNode(required4) { LP = _LP, RP = _RP };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+    private StartNode? Try1_Start()
+    {
+        var start = _pos;
+        RepeatNode? _List = void;
+        var ok = true;
+        if (ok && ReadRepeat() is RepeatNode matched1)
+        {
+            _List = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_List is RepeatNode required2)
+            {
+                var node = new FlatStartNode(required2);
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+    private StartNode? Try2_Start()
+    {
+        var start = _pos;
+        MixedNode? _Mixed = void;
+        var ok = true;
+        if (ok && ReadMixed() is MixedNode matched1)
+        {
+            _Mixed = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Mixed is MixedNode required2)
+            {
+                var node = new OtherStartNode(required2);
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+}

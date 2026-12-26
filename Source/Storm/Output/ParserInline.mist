@@ -1,0 +1,257 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+
+namespace Storm.Output;
+
+// Parses a shared prefix once, picks the arm by its first token where arms have one, and builds the arm's node from
+// the prefix's values and the tail's.
+internal sealed class ParserInline
+{
+    private readonly CodeWriter writer;
+    private readonly TokenMatching tokens;
+    private readonly EmissionErrors errors;
+    private readonly ParserElements elements;
+    private readonly string ruleName;
+
+    public ParserInline(CodeWriter writer, TokenMatching tokens, EmissionErrors errors, string ruleName, ParserElements elements)
+    {
+        this.writer = writer;
+        this.tokens = tokens;
+        this.errors = errors;
+        this.elements = elements;
+        this.ruleName = ruleName;
+    }
+
+    public void Write(InlineBlockIR block)
+    {
+        Level(new InlineLevel(block, void, errors));
+    }
+
+    private void Level(InlineLevel level)
+    {
+        level.Plan();
+        elements.Declare(level.Frame);
+        var ok = level.Name("_inlineOk");
+        writer.WriteLine($"var {ok} = true;");
+        elements.Elements(level.Own, ok, level.Frame);
+        FinishLists(level.Frame);
+        writer.WriteLine($"var {level.Name("_inlinePrefixEnd")} = _pos;");
+        writer.WriteBlock($"if ({ok})", () => Dispatch(level));
+    }
+
+    private void Dispatch(InlineLevel level)
+    {
+        var byFirstToken = new Dictionary<string, List<InlineArmPlan>>();
+        var others = new List<InlineArmPlan>();
+        foreach (var arm in level.Arms)
+        {
+            var opening = Opening(arm);
+            if (opening.Count == 0)
+            {
+                others.Add(arm);
+            }
+
+            foreach (var token in opening)
+            {
+                if (!byFirstToken.ContainsKey(token))
+                {
+                    byFirstToken[token] = new List<InlineArmPlan>();
+                }
+
+                byFirstToken[token].Add(arm);
+            }
+        }
+
+        if (level.Arms.Count > 0)
+        {
+            var peek = level.Name("_peek");
+            var keyword = "if";
+            writer.WriteLine($"var {peek} = Peek(0);");
+            foreach (var entry in byFirstToken)
+            {
+                writer.WriteBlock($"{keyword} ({peek} == (int){TokenMatching.Kind(entry.Key)})", () => ArmsInOrder(level, entry.Value));
+                keyword = "else if";
+            }
+
+            if (byFirstToken.Count == 0)
+            {
+                ArmsInOrder(level, others);
+            }
+            else if (others.Count > 0)
+            {
+                writer.WriteBlock("else", () => ArmsInOrder(level, others));
+            }
+        }
+    }
+
+    private List<string> Opening(InlineArmPlan arm)
+    {
+        if (arm.Nested is InlineLevel nested)
+        {
+            if (nested.Own.Count > 0)
+            {
+                return tokens.Opening(nested.Own[0]);
+            }
+
+            var opening = new List<string>();
+            foreach (var inner in nested.Arms)
+            {
+                var names = Opening(inner);
+                if (names.Count == 0)
+                {
+                    return names;
+                }
+
+                opening.AddRange(names);
+            }
+
+            return opening.Distinct().ToList();
+        }
+
+        return tokens.Opening(arm.Arm.TailExpression);
+    }
+
+    private void ArmsInOrder(InlineLevel level, List<InlineArmPlan> arms)
+    {
+        var saved = level.Name("_armSaved");
+        var count = level.Name("_armCount");
+        if (arms.Count > 1)
+        {
+            writer.WriteLine($"var {saved} = _pos;");
+            writer.WriteLine($"var {count} = diagnostics.Count;");
+        }
+        for (var i = 0; i < arms.Count; i += 1)
+        {
+            if (i > 0)
+            {
+                writer.WriteLine($"Restore({saved}, {count});");
+            }
+            var arm = arms[i];
+            if (arms.Count == 1)
+            {
+                Arm(level, arm);
+            }
+            else
+            {
+                writer.WriteBlock($"if ({level.Name("_inlineOk")})", () => Arm(level, arm));
+            }
+        }
+    }
+
+    private void FinishLists(ParserFrame frame)
+    {
+        foreach (var slot in frame.Slots.Where(slot => slot.IsBuilt))
+        {
+            writer.WriteLine($"var {slot.Local} = {slot.Value()};");
+        }
+    }
+
+    private void Arm(InlineLevel level, InlineArmPlan arm)
+    {
+        if (arm.Nested is InlineLevel nested)
+        {
+            Level(nested);
+        }
+        else if (arm.Projection is InlineProjection projection)
+        {
+            Tail(level, arm.Arm, projection);
+        }
+    }
+
+    private void Tail(InlineLevel level, InlineArmIR arm, InlineProjection projection)
+    {
+        var tailSlots = projection.Slots.Where(slot => IsParsedByTail(level, slot, projection)).ToList();
+        var ok = level.Name("_tailOk");
+        writer.WriteLine($"var {ok} = true;");
+        var tail = ElementWriter.PlanNode(tailSlots, projection.Alternative, projection.NodeName, level.Locals());
+        elements.Declare(tail);
+        elements.Element(arm.TailExpression, ok, tail);
+        FinishLists(tail);
+        writer.WriteBlock($"if ({ok})", () =>
+        {
+            var built = new Dictionary<InlineLevel, string>();
+            var prefixNode = "";
+            if (projection.PrefixReference is RuleRefIR)
+            {
+                prefixNode = PrefixNode(level, built);
+            }
+
+            var values = new List<string>();
+            foreach (var slot in projection.Slots)
+            {
+                if (ExpressionTree.Same(slot.Source, projection.PrefixReference))
+                {
+                    values.Add(prefixNode);
+                }
+                else
+                {
+                    values.Add(InheritedValue(level, slot, built) ?? tail.Slots[tailSlots.IndexOf(slot)].Local);
+                }
+            }
+
+            var inner = level.Name("_inner");
+            Construct(inner, projection, values);
+            writer.WriteLine($"{inner}.Span = Span(start, _pos);");
+
+            var node = level.Name("node");
+            writer.WriteLine($"var {node} = new {arm.AlternativeName}{ruleName}Node({inner});");
+            writer.WriteLine($"Attach({node}, start, _pos);");
+            writer.WriteLine($"return {node};");
+            elements.EndConstruction();
+        });
+    }
+
+    private static bool IsParsedByTail(InlineLevel level, NodeSlot slot, InlineProjection projection)
+    {
+        return level.LocalOf(slot) is void && level.Supplier(slot.Source) is void && !ExpressionTree.Same(slot.Source, projection.PrefixReference);
+    }
+
+    private void Construct(string variable, InlineProjection projection, List<string> values)
+    {
+        elements.Construct(variable, projection.NodeName, projection.Slots.Select(slot => slot.Name).ToList(), values);
+    }
+
+    private string? InheritedValue(InlineLevel level, NodeSlot slot, Dictionary<InlineLevel, string> built)
+    {
+        if (level.LocalOf(slot) is string variable)
+        {
+            return variable;
+        }
+
+        if (level.Supplier(slot.Source) is InlineLevel supplier)
+        {
+            return PrefixNode(supplier, built);
+        }
+
+        return void;
+    }
+
+    private string PrefixNode(InlineLevel level, Dictionary<InlineLevel, string> built)
+    {
+        if (!built.ContainsKey(level))
+        {
+            var values = new List<string>();
+            foreach (var slot in level.Prefix.Slots)
+            {
+                if (InheritedValue(level, slot, built) is string value)
+                {
+                    values.Add(value);
+                }
+                else
+                {
+                    values.Add("default");
+                    errors.Report(EmissionErrorKind.InvalidStructure, $"No parsed value feeds '{slot.Name}' of the prefix rule '{level.Block.PrefixRule.Name}'.");
+                }
+            }
+
+            var name = level.Name("_prefixNode");
+            Construct(name, level.Prefix, values);
+            writer.WriteLine($"Attach({name}, start, {level.Name("_inlinePrefixEnd")});");
+            built[level] = name;
+        }
+
+        return built[level];
+    }
+}

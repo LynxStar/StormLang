@@ -1,0 +1,74 @@
+Outer|a<b>;
+5/5|prior:2:3 seed(OpenOuterNode@0+5||(GroupedItemNode@0+5||(TypeArgsNode@1+3||)))
+Outer|a<b>,
+5/5|prior:2:3 seed(OpenOuterNode@0+5||(GroupedItemNode@0+5||(TypeArgsNode@1+3||)))
+Outer|a<b>;)
+6/6|prior:2:3 seed(ClosedOuterNode@0+6||(GroupedItemNode@0+5||(TypeArgsNode@1+3||)))
+Outer|a<b>(
+1/4|prior:2:3 seed(OpenOuterNode@0+1||(PlainItemNode@0+1||))
+Outer|a<b>
+1/4|prior:2:3 seed(OpenOuterNode@0+1||(PlainItemNode@0+1||))
+Outer|a<b(
+1/3|prior:2:3 seed(OpenOuterNode@0+1||(PlainItemNode@0+1||))
+Outer|a)
+2/2|prior:2:3 seed(ClosedOuterNode@0+2||(PlainItemNode@0+1||))
+Outer|  a < b > ;\s\s
+5/5|prior:2:3 seed(OpenOuterNode@2+9|7@0+2,|7@11+2,(GroupedItemNode@2+9|7@0+2,|7@11+2,(TypeArgsNode@4+5|7@3+1,|7@9+1,)))
+Outer|<
+0/0|prior:2:3 seed
+List|a
+1/1|prior:2:3 seed(ListNode@0+1||(ElemNode@0+1||))
+List|a,b
+3/3|prior:2:3 seed(ListNode@0+3||(ElemNode@0+1||)(ElemNode@2+1||))
+List|a,b,c
+5/5|prior:2:3 seed(ListNode@0+5||(ElemNode@0+1||)(ElemNode@2+1||)(ElemNode@4+1||))
+List| a , b ,\s
+3/4|prior:2:3 seed(ListNode@1+5|7@0+1,|7@6+1,(ElemNode@1+1|7@0+1,|7@2+1,)(ElemNode@5+1|7@4+1,|7@6+1,))
+Run|a b c
+3/3|prior:2:3 seed(RunNode@0+5||(ElemNode@0+1||7@1+1,)(ElemNode@2+1|7@1+1,|7@3+1,)(ElemNode@4+1|7@3+1,|))
+Tuple|(a,b)
+5/5|prior:2:3 seed(TupleNode@0+5||(ElemNode@1+1||)(ElemNode@3+1||))
+Tuple|(a,b,c,d)
+9/9|prior:2:3 seed(TupleNode@0+9||(ElemNode@1+1||)(ElemNode@3+1||)(ElemNode@5+1||)(ElemNode@7+1||))
+Tuple|(a,b,
+4/5|prior:2:3 seed
+Call|a<b>
+4/4|prior:2:3 seed(CallNode@0+4||(TypeArgsNode@1+3||))
+Call|a<
+1/2|prior:2:3 seed(CallNode@0+1||)
+Held|a,;b)
+5/5|prior:2:3 seed(HeldNode@0+5||(ElemNode@3+1||))
+Held|a,;b
+1/4|prior:2:3 seed(HeldNode@0+1||)
+Nested|a<,b,c>
+7/7|prior:2:3 seed(NestedNode@0+7||(ElemNode@0+1||)(ElemNode@3+1||)(ElemNode@5+1||))
+Nested|a<,b,c
+1/6|prior:2:3 seed(NestedNode@0+1||(ElemNode@0+1||))
+Pairs|a b,c d e
+6/6|prior:2:3 seed(PairsNode@0+9||)
+Nest|a b<c m>;d;
+9/9|prior:2:3 seed(NestNode@0+11||(ElemNode@4+1||7@5+1,))
+Parens|a,(b),(c)
+9/9|prior:2:3 seed(ParensNode@0+9||(ElemNode@0+1||)(ElemNode@3+1||)(ElemNode@7+1||))
+Stated|a,b;,c
+4/6|prior:2:3 seed(StatedNode@0+4||(ElemNode@0+1||)(ElemNode@2+1||))
+Pick|a<b>
+4/4|prior:2:3 seed(WideArmPickNode@0+4||(WideNode@0+4||))
+Pick|a<;
+3/3|prior:2:3 seed(BareArmPickNode@0+3||(BareNode@0+3||))
+Pick|a<b
+3/3|prior:2:3 seed
+Layered|<,;
+3/3|prior:2:3 seed(DeepArmLayeredNode@0+3||(DeepNode@0+3||(MidNode@0+2||(LeadNode@0+1||))))
+Layered|<>
+2/2|prior:2:3 seed(SideArmLayeredNode@0+2||(SideNode@0+2||(LeadNode@0+1||)))
+Unfolded|<,;
+3/3|prior:2:3 seed(FlatArmUnfoldedNode@0+3||(FlatNode@0+3||))
+Unfolded|<>
+2/2|prior:2:3 seed(SideArmUnfoldedNode@0+2||(SideNode@0+2||(LeadNode@0+1||)))
+Nominal| a ; b\s
+3/3|prior:2:3 seed(DirectArmNominalNode@1+5|7@0+1,|7@6+1,(DirectNode@1+5||(PrefixNode@1+3|7@0+1,|7@4+1,(ElemNode@1+1|7@0+1,|7@2+1,))(ElemNode@5+1|7@4+1,|7@6+1,)))
+Projection| a ; (
+3/3|prior:2:3 seed(OtherArmProjectionNode@1+5|7@0+1,|(OtherNode@1+5||(ElemNode@1+1|7@0+1,|7@2+1,)))
+CaptureReplay|a b;c,d e;f><g>(h>;,i>(,j>(>k l;(m n o p>q;r>s;t>u;(>>
+48/48|prior:2:3 seed(OpenCaptureReplayNode@0+54||(CapturesNode@0+54||(OrderedNode@0+3||(ElemNode@0+1||7@1+1,)(ElemNode@2+1|7@1+1,|))(InterleavedNode@4+7||(ElemNode@4+1||)(ElemNode@6+1||7@7+1,)(ElemNode@8+1|7@7+1,|)(ElemNode@10+1||))(UnionNode@12+2||(ElemNode@13+1||))(UnionNode@15+2||(ElemNode@16+1||))(AliasNode@18+3||(ElemNode@20+1||))(AliasNode@22+3||(ElemNode@24+1||))(AliasNode@26+1||)(SharedNode@28+4||(ElemNode@28+1||7@29+1,)(ElemNode@30+1|7@29+1,|))(SharedNode@32+9||(ElemNode@33+1||7@34+1,)(ElemNode@35+1|7@34+1,|7@36+1,)(ElemNode@37+1|7@36+1,|7@38+1,)(ElemNode@39+1|7@38+1,|))(RelabelArmProjectionNode@41+3||(RelabelNode@41+3||(ElemNode@41+1||)(ElemNode@43+1||)))(DirectArmNominalNode@45+3||(DirectNode@45+3||(PrefixNode@45+2||(ElemNode@45+1||))(ElemNode@47+1||)))(OtherArmProjectionNode@49+3||(OtherNode@49+3||(ElemNode@49+1||)))))

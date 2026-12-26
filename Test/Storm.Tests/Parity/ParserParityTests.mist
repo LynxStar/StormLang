@@ -1,0 +1,102 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using Storm.Runtime;
+using Storm.Tests.Emit;
+using Xunit;
+
+public class ParserParityTests
+{
+    [Theory]
+    [Trait("Tier", "4")]
+    [InlineData("Mist", "Mist")]
+    [InlineData("Shapes", "Shapes")]
+    [InlineData("Shapes", "ShapesPlain")]
+    [InlineData("Literals", "Literals")]
+    [InlineData("Predicates", "Predicates")]
+    public void CompiledParserMatchesSharedTraces(string grammar, string parser)
+    {
+        var rows = OutputTests.Rows(grammar + ".parser.txt");
+        while (rows.Count > 0)
+        {
+            var parts = Fixtures.Split(rows.Dequeue(), '|');
+            var text = new StringBuilder(parts[1]).Replace("\\s", " ").Replace("\\r", "\r").Replace("\\n", "\n").ToString() ?? "";
+            Assert.Equal(rows.Dequeue(), Trace(grammar, parser, parts[0], text));
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void SelectiveMemoizationPreservesValidAndMalformedInputs()
+    {
+        var prefixes = new List<string> { "", "a", " a ", "a<b>", "a<b>;", "(", "a,", "a<" };
+        var tails = new List<string> { "", ")", " b ", "b>;", ",", "(", "§", " ; " };
+        foreach (var rule in new List<string> { "Outer", "List", "Tuple", "Interleaved" })
+        {
+            foreach (var prefix in prefixes)
+            {
+                foreach (var tail in tails)
+                {
+                    var input = prefix + tail;
+                    Assert.Equal(Trace("Shapes", "ShapesPlain", rule, input), Trace("Shapes", "Shapes", rule, input));
+                }
+            }
+        }
+    }
+
+    private static string Trace(string grammar, string parser, string rule, string text)
+    {
+        var source = new SourceText("input", text);
+        var bag = new DiagnosticBag();
+        bag.Add("seed", "prior", 2, 3);
+        var stream = grammar switch
+        {
+            "Mist" => Mist.Generated.MistLexer.Lex(source, bag),
+            "Shapes" => Shapes.Generated.ShapesLexer.Lex(source, bag),
+            "Predicates" => Predicates.Generated.PredicatesLexer.Lex(source, bag),
+            _ => Literals.Generated.LiteralsLexer.Lex(source, bag),
+        };
+        var declared = Assembly.GetExecutingAssembly().GetTypes().Single(candidate => (candidate.FullName ?? "") == $"{grammar}.Generated.{parser}Parser");
+        var method = declared.GetMethods().Single(candidate => candidate.Name == "Parse" + rule);
+        var arguments = new List<System.Object> { stream, bag };
+        var result = method.Invoke(void, arguments.ToArray());
+        var last = declared.GetProperties().Single(property => property.Name == "LastPosition").GetValue(void);
+        var farthest = declared.GetProperties().Single(property => property.Name == "FarthestPosition").GetValue(void);
+        var trace = new StringBuilder($"{last}/{farthest}");
+        foreach (DiagnosticEntry entry in bag.Entries)
+        {
+            trace.Append($"|{entry.FilePath}:{entry.Line}:{entry.Column} {entry.Message}");
+        }
+        if (result is SyntaxNode node)
+        {
+            Tree(trace, node);
+        }
+
+        return trace.Replace("\n", "\\n").Replace("\r", "\\r").ToString() ?? "";
+    }
+
+    private static void Tree(StringBuilder trace, SyntaxNode node)
+    {
+        Assert.True(node.Origin is void);
+        System.Object value = node;
+        trace.Append($"({value.GetType().Name}@{node.Span.Start}+{node.Span.Length}");
+        Hidden(trace, node.LeadingHiddenTokens);
+        Hidden(trace, node.TrailingHiddenTokens);
+        foreach (SyntaxNode child in node.Children())
+        {
+            Tree(trace, child);
+        }
+        trace.Append(")");
+    }
+
+    private static void Hidden(StringBuilder trace, ImmutableArray<Token> tokens)
+    {
+        trace.Append("|");
+        foreach (Token token in tokens)
+        {
+            trace.Append($"{token.Kind}@{token.Span.Start}+{token.Span.Length},");
+        }
+    }
+}

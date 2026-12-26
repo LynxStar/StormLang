@@ -1,0 +1,28 @@
+Item|a<b>;
+4/4|prior:2:3 seed(StatedItemNode@0+4||(ArgsNode@1+3||))
+Item|a<b>(
+1/4|prior:2:3 seed(PlainItemNode@0+1||)
+Item|a(
+1/1|prior:2:3 seed(CalledItemNode@0+1||)
+Ahead|a<b>
+4/4|prior:2:3 seed(AheadNode@0+4||(ArgsNode@1+3||))
+Ahead|a<
+1/2|prior:2:3 seed
+Without|a<b>
+1/4|prior:2:3 seed
+Without|a<
+1/2|prior:2:3 seed(WithoutNode@0+1||)
+Pair|a>
+2/2|prior:2:3 seed(PairNode@0+2||)
+Pair|a,
+0/0|prior:2:3 seed
+Word|if
+1/1|prior:2:3 seed(WordNode@0+2||)
+Word|iffy
+0/0|prior:2:3 seed
+Start|end
+0/0|prior:2:3 seed
+Start|  x (\s
+1/1|prior:2:3 seed(StartNode@2+1|6@0+2,|6@3+1,(CalledItemNode@2+1|6@0+2,|6@3+1,))
+Start|@
+0/0|prior:2:3 seed|input:1:1 Unexpected character '@'

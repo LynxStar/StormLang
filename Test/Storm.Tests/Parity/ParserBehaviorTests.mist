@@ -1,0 +1,196 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Rounds.Generated;
+using Storm.Runtime;
+using Xunit;
+
+[Trait("Tier", "4")]
+public class ParserBehaviorTests
+{
+    private static TokenStream Lex(string text)
+    {
+        return RoundsLexer.Lex(new SourceText("rounds", text), new DiagnosticBag());
+    }
+
+    [Fact]
+    public void EachCompletedInnerRoundBelongsToItsOuterRound()
+    {
+        var item = Assert.IsType<ItemNode>(RoundsParser.ParseItem(Lex("a,b c,d e f,g h,i"), new DiagnosticBag()));
+        Assert.Equal(2, item.Group0.Length);
+        Assert.Equal(2, item.Group0[0].Group0.Length);
+        Assert.Single<ItemNodeGroup0.ItemNodeGroup0Group0>(item.Group0[1].Group0);
+        var first = item.Group0[0];
+        var second = item.Group0[1];
+        var expected = new List<ElemNode> { first.A, first.Group0[0].B, first.Group0[0].C, first.Group0[1].B, first.Group0[1].C, second.A, second.Group0[0].B, second.Group0[0].C };
+        var names = "";
+        var index = 0;
+        foreach (var child in item.Children())
+        {
+            Assert.Same(expected[index], child);
+            names += expected[index].IDENT.Lexeme;
+            index += 1;
+        }
+        Assert.Equal("abcdefgh", names);
+        Assert.Equal(11, RoundsParser.LastPosition);
+        Assert.Equal(13, RoundsParser.FarthestPosition);
+    }
+
+    [Fact]
+    public void SameOpeningInlineArmsRetryAfterThePrefix()
+    {
+        var pick = Assert.IsType<ShortPickNode>(RoundsParser.ParsePick(Lex(" a,; "), new DiagnosticBag()));
+        Assert.Equal("a", pick.Ending.First.Lexeme);
+        Assert.Equal(";", pick.Ending.SEMI.Lexeme);
+        Assert.Equal(3, RoundsParser.LastPosition);
+        Assert.Single<Token>(pick.LeadingHiddenTokens);
+        Assert.Empty(pick.Ending.LeadingHiddenTokens);
+    }
+
+    [Fact]
+    public void AFailedOptionalClearsForwardedAndInnerCaptures()
+    {
+        var bag = new DiagnosticBag();
+        var stream = Shapes.Generated.ShapesLexer.Lex(new SourceText("p", "a,;b"), bag);
+        var held = Assert.IsType<Shapes.Generated.HeldNode>(Shapes.Generated.ShapesParser.ParseHeld(stream, bag));
+        Assert.True(held.Inner is void && held.Held is void);
+        Assert.Equal(1, Shapes.Generated.ShapesParser.LastPosition);
+        Assert.Equal(4, Shapes.Generated.ShapesParser.FarthestPosition);
+    }
+
+    [Fact]
+    public void AnIncompleteRoundLeavesNoTokenFieldsBehind()
+    {
+        var bag = new DiagnosticBag();
+        var stream = Shapes.Generated.ShapesLexer.Lex(new SourceText("p", "a b,c d e f,"), bag);
+        var node = Assert.IsType<Shapes.Generated.PairsNode>(Shapes.Generated.ShapesParser.ParsePairs(stream, bag));
+        Assert.Equal(2, node.Group0.Length);
+        Assert.Equal("bcde", node.Group0[0].Key.Lexeme + node.Group0[0].Value.Lexeme + node.Group0[1].Key.Lexeme + node.Group0[1].Value.Lexeme);
+        Assert.Equal(6, Shapes.Generated.ShapesParser.LastPosition);
+        Assert.Equal(8, Shapes.Generated.ShapesParser.FarthestPosition);
+    }
+
+    [Fact]
+    public void ARecursiveAliasSharesTheChildAndItsConsumerOrigin()
+    {
+        var bag = new DiagnosticBag();
+        var source = new SourceText("p", "a.b.c");
+        var stream = Nodes.Generated.NodesLexer.Lex(source, bag);
+        var node = Assert.IsType<Nodes.Generated.ChainNode>(Nodes.Generated.NodesParser.ParseChain(stream, bag));
+        node.SetParentLinks();
+        var next = Assert.IsType<Nodes.Generated.ChainNode>(node.Next);
+        Assert.Same(next, node.Chain);
+        Assert.Same(node, next.Parent);
+        Assert.True(next.Origin is void);
+        next.Origin = source;
+        Assert.Same(source, node.Children().Single().Origin);
+    }
+
+    [Theory]
+    [InlineData("+-a;;", 5)]
+    [InlineData("+-a", 3)]
+    public void OneOrMoreNeedsACompletedRound(string input, int consumed)
+    {
+        var bag = new DiagnosticBag();
+        var stream = Lists.Generated.ListsLexer.Lex(new SourceText("p", input), bag);
+        var node = Lists.Generated.ListsParser.ParseSigns(stream, bag);
+        Assert.Equal(consumed, Lists.Generated.ListsParser.LastPosition);
+        if (node is Lists.Generated.SignsNode signs)
+        {
+            Assert.Equal(5, consumed);
+            Assert.Equal(2, signs.SEMIs.Length);
+            Assert.Equal("+-", signs.Op[0].Lexeme + signs.Op[1].Lexeme);
+        }
+        else { Assert.Equal(3, consumed); }
+    }
+
+    [Fact]
+    public void ConcurrentCallsPublishTheirOwnPositions()
+    {
+        var gate = new Barrier(2);
+        _ = Parallel.For(0, 2, (int index) =>
+        {
+            var input = "a,b";
+            if (index == 1) { input = "x,"; }
+            var stream = Lex(input);
+            Assert.True(gate.SignalAndWait(10000));
+            var result = RoundsParser.ParseProbe(stream, new DiagnosticBag());
+            Assert.True(gate.SignalAndWait(10000));
+            if (index == 0)
+            {
+                var node = Assert.IsType<ProbeNode>(result);
+                Assert.Equal("b", node.Pair.Last.Lexeme);
+                Assert.Equal(3, RoundsParser.LastPosition);
+                Assert.Equal(3, RoundsParser.FarthestPosition);
+            }
+            else
+            {
+                Assert.True(result is void);
+                Assert.Equal(0, RoundsParser.LastPosition);
+                Assert.Equal(2, RoundsParser.FarthestPosition);
+            }
+        });
+        gate.Dispose();
+    }
+
+    private static System.Object State(string input, DiagnosticBag bag)
+    {
+        var parser = Assembly.GetExecutingAssembly().GetTypes().Single(candidate => candidate.Name == "RoundsParser");
+        var constructor = parser.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single();
+        return constructor.Invoke(new List<System.Object> { Lex(input), bag }.ToArray());
+    }
+
+    private static System.Object? Invoke(System.Object state, string name, List<System.Object> arguments)
+    {
+        var method = state.GetType().GetMethods(BindingFlags.Instance | BindingFlags.NonPublic).Single(candidate => candidate.Name == name);
+        return method.Invoke(state, arguments.ToArray());
+    }
+
+    [Fact]
+    public void AReentrantEntryLeavesTheSuspendedCursorAndCacheIntact()
+    {
+        var state = State("a,b c,d", new DiagnosticBag());
+        var empty = new List<System.Object>();
+        var first = Assert.IsType<PairNode>(Invoke(state, "ReadPair", empty));
+        var other = Assert.IsType<PairNode>(RoundsParser.ParsePair(Lex("x,y"), new DiagnosticBag()));
+        Assert.Equal("y", other.Last.Lexeme);
+        var next = Assert.IsType<PairNode>(Invoke(state, "ReadPair", empty));
+        Assert.Equal("c", next.First.Lexeme);
+        _ = Invoke(state, "Restore", new List<System.Object> { 0, 0 });
+        Assert.Same(first, Invoke(state, "ReadPair", empty));
+    }
+
+    [Fact]
+    public void FailureReplayReturnsToTheEntryDespitePartialConsumption()
+    {
+        var state = State("a,", new DiagnosticBag());
+        var empty = new List<System.Object>();
+        Assert.True(Invoke(state, "ReadPair", empty) is void);
+        _ = Invoke(state, "Restore", new List<System.Object> { 0, 0 });
+        Assert.True(Invoke(state, "ReadPair", empty) is void);
+        var elem = Assert.IsType<ElemNode>(Invoke(state, "ReadElem", empty));
+        Assert.Equal("a", elem.IDENT.Lexeme);
+    }
+
+    [Fact]
+    public void RestoreRemovesOnlySpeculativeStructuredErrors()
+    {
+        var bag = new DiagnosticBag();
+        bag.Add("seed");
+        var state = State(" a", bag);
+        _ = Invoke(state, "Require", new List<System.Object> { 1 });
+        _ = Invoke(state, "Error", new List<System.Object> { "duplicate" });
+        Assert.Equal(2, bag.Count);
+        var entry = bag.Entries[1];
+        Assert.Equal("rounds", entry.FilePath ?? "");
+        Assert.Equal(1, entry.Line);
+        Assert.Equal(2, entry.Column);
+        Assert.Equal("Expected token kind 1 but found 'a'", entry.Message);
+        _ = Invoke(state, "Restore", new List<System.Object> { 0, 1 });
+        Assert.Equal(1, bag.Count);
+        Assert.Equal("seed", bag.Entries[0].Message);
+        Assert.IsType<ElemNode>(Invoke(state, "ReadElem", new List<System.Object>()));
+    }
+}
