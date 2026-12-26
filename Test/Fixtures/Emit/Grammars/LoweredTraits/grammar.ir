@@ -1,0 +1,57 @@
+storm-ir 1
+namespace =LoweredTraits.Generated
+name =LoweredTraits
+modes =default
+x cls =[a-z]
+x oom 0
+t =IDENT 1 0 0 0 =default none =IDENT
+x lit =;
+t =SEMI 2 0 1 0 =default none =SEMI
+x cls =[0-9]
+x oom 3
+t =L_VALUE 4 0 2 0 =default none =L.VALUE
+r =Prefix 0 =Prefix
+r =Short 0 =Short
+r =Long 0 =Long
+r =Choice 0 =Choice
+r =Alternative 0 =Alternative
+r =L_Item 0 =L_Item
+r =Imported 0 =Imported
+r =L_Item2 0 =L.Item
+x tok 0 -
+a 0 - 5 1 =name 5
+x tok 0 -
+a 1 - 6 1 =name 6
+x tok 0 -
+x tok 1 -
+x opt 8
+x seq 7 9
+a 2 - 10 2 =name 7 =mark 9
+x tok 0 -
+x seq
+x tok 1 -
+x opt 13
+x inline 0 1 11 1 =name 11 2 =Shorter - 1 12 0 =Longer - 2 14 1 =mark 14
+a 3 - 15 0
+x tok 0 -
+a 4 =Selected 16 1 =name 16
+x tok 1 -
+a 4 =Delimiter 17 0
+x tok 0 -
+a 5 - 18 0
+x ref 7
+a 6 - 19 0
+x tok 2 -
+a 7 - 20 1 =value 20
+tokens 0 1 2
+rules 0 1 2 3 4 5 6 7
+memo
+i =Named 0 =name =IDENT 1 0
+i =Tagged 1 0 =mark =SEMI 1 1
+i =L_Valued 0 =value =L_VALUE 1 0
+traits 0 1 2
+bind =Short 0
+bind =Long 1 0
+bind =Choice 0
+bind =L_Item2 2
+bind =Alternative.Selected 0

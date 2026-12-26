@@ -1,0 +1,13 @@
+grammar LoweredTraits;
+import "library.storm" as L;
+token IDENT = [a-z]+;
+token SEMI = ";";
+trait Named = name:IDENT;
+trait Tagged : Named = mark:SEMI?;
+rule Prefix = name:IDENT;
+rule Short : Named = name:IDENT;
+rule Long : Tagged = name:IDENT mark:SEMI?;
+rule Choice : Named = inline Prefix: { Short as Shorter, Long as Longer };
+rule Alternative = name:IDENT as Selected : Named | SEMI as Delimiter;
+rule L_Item = IDENT;
+rule Imported = L.Item;

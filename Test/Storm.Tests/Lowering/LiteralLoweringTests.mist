@@ -1,0 +1,80 @@
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Lowering;
+
+[Trait("Tier", "2")]
+public class LiteralLoweringTests
+{
+    [Theory]
+    [InlineData("literal", "SEMI", "", false)]
+    [InlineData("fragment", "SEMI", "", false)]
+    [InlineData("class", "SEMI", ";", false)]
+    [InlineData("regex", "SEMI", ";", false)]
+    [InlineData("overlap", "PATTERN", ";", false)]
+    [InlineData("longer", "__SYNTH_SEMI", "", true)]
+    [InlineData("other-mode", "__SYNTH_SEMI", "", true)]
+    [InlineData("different", "__SYNTH_SEMI", "", true)]
+    public void LiteralSelectionUsesWholeTextAcceptanceAndDeclarationPrecedence(string shape, string name, string required, bool synthetic)
+    {
+        var declarations = new List<StormDeclaration>();
+        if(shape == "overlap") { declarations.Add(LoweringInput.Token("PATTERN", new StormRegexLiteralExpr("[;,:]"))); }
+        StormExpression pattern = LoweringInput.Text(";");
+        if(shape == "class") { pattern = new StormCharClassExpr("[;,:]"); }
+        if(shape == "regex") { pattern = new StormRegexLiteralExpr("(;|,|:)"); }
+        if(shape == "longer") { pattern = LoweringInput.Text(";;"); }
+        if(shape == "different") { pattern = LoweringInput.Text(":"); }
+        if(shape == "fragment")
+        {
+            declarations.Add(new StormFragmentDecl("Fragment", pattern, 0, 1, 1));
+            pattern = LoweringInput.Ref("Fragment");
+        }
+        var semi = LoweringInput.Token("SEMI", pattern);
+        if(shape == "other-mode") { declarations.Add(new StormModeDecl("Inner", new List<StormDeclaration> { semi }, 0, 1, 1)); }
+        declarations.Add(semi);
+        declarations.Add(LoweringInput.Rule("R", LoweringInput.Seq(new List<StormExpression> { LoweringInput.Text(";"), LoweringInput.Text(";") })));
+        var grammar = LoweringInput.Lower(declarations);
+        var sequence = Assert.IsType<SequenceIR>(grammar.Rules[0].Alternatives[0].Expression);
+        var first = Assert.IsType<TokenRefIR>(sequence.Elements[0]);
+        var second = Assert.IsType<TokenRefIR>(sequence.Elements[1]);
+        Assert.Equal(name, first.Token.Name);
+        Assert.Equal(required, first.Text ?? "");
+        Assert.Equal(synthetic, first.Token.IsSynthetic);
+        Assert.Same(first.Token, second.Token);
+        Assert.NotSame(first, second);
+        var index = grammar.Tokens.Count - 1;
+        if(shape == "overlap") { index = 0; }
+        Assert.Same(grammar.Tokens[index], first.Token);
+    }
+
+    [Fact]
+    public void ARegexKeywordReuseKeepsItsLexemeConstraintBesideAnUnconstrainedReference()
+    {
+        var grammar = LoweringInput.Lower(new List<StormDeclaration>
+        {
+            LoweringInput.Token("IDENT", new StormOneOrMoreExpr(new StormCharClassExpr("[a-z]"))),
+            LoweringInput.Rule("R", LoweringInput.Seq(new List<StormExpression> { LoweringInput.Text("if"), LoweringInput.Ref("IDENT"), LoweringInput.Text("+") })),
+        });
+        var sequence = Assert.IsType<SequenceIR>(grammar.Rules[0].Alternatives[0].Expression);
+        var keyword = Assert.IsType<TokenRefIR>(sequence.Elements[0]);
+        var identifier = Assert.IsType<TokenRefIR>(sequence.Elements[1]);
+        Assert.Same(identifier.Token, keyword.Token);
+        Assert.Equal("if", keyword.Text ?? "");
+        Assert.True(identifier.Text is void);
+        Assert.Equal(2, grammar.Tokens.Count);
+    }
+
+    [Theory]
+    [InlineData("", "__SYNTH_")]
+    [InlineData("+-*/=<>!&|", "__SYNTH_PLUSMINUSSTARSLASHEQLTGTBANGAMPPIPE")]
+    [InlineData("(){}[].,:;?@#%^~", "__SYNTH_LPARENRPARENLBRACERBRACELBRACKETRBRACKETDOTCOMMACOLONSEMIQUESTIONATHASHPERCENTCARETTILDE")]
+    [InlineData("a_9é", "__SYNTH_a_9é")]
+    [InlineData(" $", "__SYNTH_U0020U0024")]
+    public void SyntheticNamesUseTheReferenceIdentifierSpelling(string literal, string name)
+    {
+        var grammar = LoweringInput.Lower(new List<StormDeclaration> { LoweringInput.Rule("R", LoweringInput.Text(literal)) });
+        Assert.Equal(name, grammar.Tokens[0].Name);
+    }
+}

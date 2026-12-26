@@ -1,0 +1,3 @@
+token VALUE = [0-9]+;
+trait Valued = value:VALUE;
+rule Item : Valued = value:VALUE;

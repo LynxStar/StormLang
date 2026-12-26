@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+
+namespace Storm.IR;
+
+internal static class InlineBlockLowering
+{
+    internal static ExpressionIR Lower(
+        StormInlineBlockExpr inlineBlock,
+        Dictionary<string, TokenIR> tokensByName,
+        Dictionary<string, RuleIR> rulesByName,
+        LiteralTokens literals,
+        Dictionary<string, StormDeclaration> ruleDeclarations,
+        List<StormDiagnostic> diagnostics)
+    {
+        var prefixRuleName = "";
+        if(inlineBlock.Prefix is StormReferenceExpr prefixReference) { prefixRuleName = prefixReference.Name; }
+        if(!ruleDeclarations.ContainsKey(prefixRuleName))
+        {
+            diagnostics.Add(UnresolvedInlineRule(inlineBlock, "prefix", prefixRuleName));
+            return new StringLiteralIR("");
+        }
+
+        var prefixDecl = ruleDeclarations[prefixRuleName];
+        var prefixLabels = new List<FieldLabelIR>();
+        var prefixElements = LowerPrefixBody(prefixDecl.Body, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics);
+        var arms = new List<InlineArmIR>();
+        foreach(var arm in inlineBlock.Arms)
+        {
+            if(arm.Expression is StormInlineBlockExpr nestedBlock)
+            {
+                if(Lower(nestedBlock, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics) is InlineBlockIR nestedIR)
+                {
+                    arms.Add(new InlineArmIR(arm.AlternativeName, arm.Label, nestedIR.PrefixRule, nestedIR, new List<FieldLabelIR>()));
+                }
+            }
+            else
+            {
+                var armRuleName = "";
+                if(arm.Expression is StormReferenceExpr armReference) { armRuleName = armReference.Name; }
+                if(!ruleDeclarations.ContainsKey(armRuleName))
+                {
+                    diagnostics.Add(UnresolvedInlineRule(inlineBlock, "arm", armRuleName));
+                }
+                else
+                {
+                    var armDecl = ruleDeclarations[armRuleName];
+                    var tailLabels = new List<FieldLabelIR>();
+                    var tailExpression = LowerArmTail(armDecl.Body, prefixRuleName, prefixElements.Count, tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics);
+                    arms.Add(new InlineArmIR(arm.AlternativeName, arm.Label, rulesByName[armRuleName], tailExpression, tailLabels));
+                }
+            }
+        }
+
+        return new InlineBlockIR(rulesByName[prefixRuleName], prefixElements, prefixLabels, arms);
+    }
+
+    private static StormDiagnostic UnresolvedInlineRule(StormInlineBlockExpr inlineBlock, string role, string ruleName)
+    {
+        return new StormDiagnostic(
+            StormDiagnosticIds.STORM_UNDEFINED_REFERENCE,
+            StormDiagnosticSeverity.Error,
+            $"Cannot resolve inline block {role} '{ruleName}' to a rule in IR lowering",
+            void,
+            inlineBlock.Line,
+            inlineBlock.Column);
+    }
+
+    private static List<ExpressionIR> LowerPrefixBody(
+        StormExpression body,
+        Dictionary<string, TokenIR> tokensByName,
+        Dictionary<string, RuleIR> rulesByName,
+        LiteralTokens literals,
+        Dictionary<string, StormDeclaration> ruleDeclarations,
+        List<FieldLabelIR> prefixLabels,
+        List<StormDiagnostic> diagnostics)
+    {
+        var elements = new List<ExpressionIR>();
+
+        if(body is StormSequenceExpr seq)
+        {
+            foreach(var element in seq.Elements)
+            {
+                elements.Add(GrammarIRLowering.LowerRuleExpression(element, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics));
+            }
+        }
+        else
+        {
+            elements.Add(GrammarIRLowering.LowerRuleExpression(body, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics));
+        }
+
+        return elements;
+    }
+
+    private static ExpressionIR LowerArmTail(
+        StormExpression body,
+        string prefixRuleName,
+        int prefixElementCount,
+        Dictionary<string, TokenIR> tokensByName,
+        Dictionary<string, RuleIR> rulesByName,
+        LiteralTokens literals,
+        Dictionary<string, StormDeclaration> ruleDeclarations,
+        List<FieldLabelIR> tailLabels,
+        List<StormDiagnostic> diagnostics)
+    {
+        var stripCount = ComputeStripCount(body, prefixRuleName, prefixElementCount);
+
+        if(body is StormSequenceExpr seq)
+        {
+            if(seq.Elements.Count <= stripCount)
+            {
+                return new SequenceIR(new List<ExpressionIR>());
+            }
+
+            var tailElements = new List<ExpressionIR>();
+            for(var i = stripCount; i < seq.Elements.Count; i++)
+            {
+                tailElements.Add(GrammarIRLowering.LowerRuleExpression(seq.Elements[i], tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics));
+            }
+
+            if(tailElements.Count == 1)
+            {
+                return tailElements[0];
+            }
+
+            return new SequenceIR(tailElements);
+        }
+        else
+        {
+            if(stripCount >= 1)
+            {
+                return new SequenceIR(new List<ExpressionIR>());
+            }
+
+            return GrammarIRLowering.LowerRuleExpression(body, tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics);
+        }
+    }
+
+    private static int ComputeStripCount(StormExpression body, string prefixRuleName, int prefixElementCount)
+    {
+        StormExpression? firstElement = void;
+
+        if(body is StormSequenceExpr seq)
+        {
+            if(seq.Elements.Count > 0)
+            {
+                firstElement = seq.Elements[0];
+            }
+        }
+        else
+        {
+            firstElement = body;
+        }
+
+        if(firstElement is void)
+        {
+            return prefixElementCount;
+        }
+        if(firstElement is StormLabeledExpr labeled)
+        {
+            firstElement = labeled.Element;
+        }
+        if(firstElement is StormReferenceExpr refExpr && refExpr.Name == prefixRuleName)
+        {
+            return 1;
+        }
+        return prefixElementCount;
+    }
+}

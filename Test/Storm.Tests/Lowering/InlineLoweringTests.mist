@@ -1,0 +1,127 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Diagnostics;
+using Storm.Emit;
+using Storm.Frontend;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Lowering;
+
+[Trait("Tier", "2")]
+public class InlineLoweringTests
+{
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ArmTailsStripAReferenceOrTheInlinePrefixAndKeepOnlyTailLabels(bool inlinePrefix, bool labeled)
+    {
+        for(var prefixSize = 1; prefixSize <= 3; prefixSize++)
+        {
+            for(var tailSize = 0; tailSize <= 3; tailSize++)
+            {
+                var declarations = new List<StormDeclaration>();
+                var prefix = new List<StormExpression>();
+                var arm = new List<StormExpression>();
+                for(var i = 0; i < prefixSize; i++)
+                {
+                    declarations.Add(LoweringInput.Token($"P{i}", LoweringInput.Text($"p{i}")));
+                    prefix.Add(new StormLabeledExpr($"p{i}", LoweringInput.Ref($"P{i}")));
+                    if(inlinePrefix) { arm.Add(new StormLabeledExpr($"a{i}", LoweringInput.Ref($"P{i}"))); }
+                }
+                if(!inlinePrefix)
+                {
+                    StormExpression reference = LoweringInput.Ref("Prefix");
+                    if(labeled) { reference = new StormLabeledExpr("head", reference); }
+                    arm.Add(reference);
+                }
+                for(var i = 0; i < tailSize; i++)
+                {
+                    declarations.Add(LoweringInput.Token($"T{i}", LoweringInput.Text($"t{i}")));
+                    arm.Add(new StormLabeledExpr($"tail{i}", LoweringInput.Ref($"T{i}")));
+                }
+                declarations.Add(LoweringInput.Rule("Prefix", Body(prefix)));
+                declarations.Add(LoweringInput.Rule("Arm", Body(arm)));
+                declarations.Add(LoweringInput.Rule("R", LoweringInput.Block("Prefix", new List<StormInlineArm>
+                {
+                    new StormInlineArm(LoweringInput.Ref("Arm"), "Chosen", "held"),
+                })));
+                var grammar = LoweringInput.Lower(declarations);
+                var alternative = grammar.Rules[2].Alternatives[0];
+                Assert.True(alternative.AlternativeName is void);
+                var block = Assert.IsType<InlineBlockIR>(alternative.Expression);
+                Assert.Same(grammar.Rules[0], block.PrefixRule);
+                Assert.Equal(prefixSize, block.PrefixElements.Count);
+                Assert.Equal(prefixSize, block.PrefixLabels.Count);
+                for(var i = 0; i < prefixSize; i++) { Assert.Same(block.PrefixElements[i], block.PrefixLabels[i].Expression); }
+                var loweredArm = block.Arms[0];
+                Assert.Same(grammar.Rules[1], loweredArm.TargetRule);
+                Assert.Equal("Chosen", loweredArm.AlternativeName);
+                Assert.Equal("held", loweredArm.Label ?? "");
+                Assert.Equal(tailSize, loweredArm.TailLabels.Count);
+                var elements = new List<ExpressionIR>();
+                if(loweredArm.TailExpression is SequenceIR sequence) { elements.AddRange(sequence.Elements); }
+                else { elements.Add(loweredArm.TailExpression); }
+                Assert.Equal(tailSize, elements.Count);
+                for(var i = 0; i < tailSize; i++)
+                {
+                    Assert.Equal($"tail{i}", loweredArm.TailLabels[i].Label);
+                    Assert.Same(elements[i], loweredArm.TailLabels[i].Expression);
+                    Assert.Equal($"T{i}", Assert.IsType<TokenRefIR>(elements[i]).Token.Name);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void NestedInlineBlocksKeepTheirOwnPrefixesAndFlattenLeavesInSourceOrder()
+    {
+        var nested = LoweringInput.Block("LongPrefix", new List<StormInlineArm> { new StormInlineArm(LoweringInput.Ref("LongArm"), "Long", "child") });
+        var grammar = LoweringInput.Lower(new List<StormDeclaration>
+        {
+            LoweringInput.Token("A", LoweringInput.Text("a")), LoweringInput.Token("B", LoweringInput.Text("b")), LoweringInput.Token("C", LoweringInput.Text("c")),
+            LoweringInput.Rule("Prefix", LoweringInput.Ref("A")),
+            LoweringInput.Rule("ShortArm", LoweringInput.Seq(new List<StormExpression> { LoweringInput.Ref("Prefix"), LoweringInput.Ref("C") })),
+            LoweringInput.Rule("LongPrefix", LoweringInput.Seq(new List<StormExpression> { LoweringInput.Ref("Prefix"), LoweringInput.Ref("B") })),
+            LoweringInput.Rule("LongArm", LoweringInput.Seq(new List<StormExpression> { LoweringInput.Ref("LongPrefix"), LoweringInput.Ref("C") })),
+            LoweringInput.Rule("R", LoweringInput.Block("Prefix", new List<StormInlineArm>
+            {
+                new StormInlineArm(LoweringInput.Ref("ShortArm"), "Short", void), new StormInlineArm(nested, "Nested", void),
+            })),
+        });
+        var block = Assert.IsType<InlineBlockIR>(grammar.Rules[4].Alternatives[0].Expression);
+        var inner = Assert.IsType<InlineBlockIR>(block.Arms[1].TailExpression);
+        Assert.Same(grammar.Rules[2], inner.PrefixRule);
+        Assert.Same(inner.PrefixRule, block.Arms[1].TargetRule);
+        Assert.Equal("Short Long", TextOps.Join(" ", block.LeafArms().Select(a => a.AlternativeName)));
+        Assert.Equal("child", block.LeafArms()[1].Label ?? "");
+    }
+
+    [Theory]
+    [InlineData(true, "prefix")]
+    [InlineData(false, "arm")]
+    public void UnresolvedInlineReferencesKeepTheBlocksSourceLocation(bool prefix, string role)
+    {
+        var declarations = new List<StormDeclaration> { LoweringInput.Rule("Prefix", new StormSequenceExpr(new List<StormExpression>())) };
+        var prefixName = "Prefix";
+        var armName = "Missing";
+        if(prefix) { prefixName = "Missing"; armName = "Prefix"; }
+        declarations.Add(LoweringInput.Rule("R", LoweringInput.Block(prefixName, new List<StormInlineArm> { new StormInlineArm(LoweringInput.Ref(armName), "Alt", void) })));
+        var result = GrammarIRLowering.Lower(LoweringInput.Effective(declarations));
+        Assert.False(result.Succeeded);
+        var diagnostic = result.Diagnostics[0];
+        Assert.Equal(StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, diagnostic.Id);
+        Assert.Equal($"Cannot resolve inline block {role} 'Missing' to a rule in IR lowering", diagnostic.Message);
+        Assert.Equal(20, diagnostic.Line);
+        Assert.Equal(4, diagnostic.Column);
+    }
+
+    private static StormExpression Body(List<StormExpression> elements)
+    {
+        if(elements.Count == 1) { return elements[0]; }
+        return new StormSequenceExpr(elements);
+    }
+
+}
