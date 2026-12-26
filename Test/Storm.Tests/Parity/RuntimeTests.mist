@@ -1,0 +1,163 @@
+using Pair.Generated;
+using Storm.Emit;
+using Storm.Runtime;
+using System.Collections.Immutable;
+using System.Linq;
+using Xunit;
+
+[Trait("Tier", "1")]
+public class RuntimeTests
+{
+    private static Token At(int start, TokenChannel channel)
+    {
+        return new Token(1, new SourceSpan(start, 1), new LinePosition(1, start + 1), new LinePosition(1, start + 2), channel, "a");
+    }
+
+    private static DiagnosticBag Three()
+    {
+        var bag = new DiagnosticBag();
+        bag.Add("first", "a.mist", 2, 3);
+        bag.Add("second");
+        bag.Add("third", void, 4, 5);
+        return bag;
+    }
+
+    [Fact]
+    public void AMessageAloneHasNoLocation()
+    {
+        var bag = new DiagnosticBag();
+        bag.Add("alone");
+        var entry = bag.Entries.Single();
+        Assert.Equal("alone", entry.Message);
+        Assert.True(entry.FilePath is void);
+        Assert.Equal(0, entry.Line);
+        Assert.Equal(0, entry.Column);
+    }
+
+    [Fact]
+    public void ALocatedMessageKeepsEveryPart()
+    {
+        var entry = Three().Entries.First();
+        Assert.Equal("first|a.mist|2|3", $"{entry.Message}|{entry.FilePath}|{entry.Line}|{entry.Column}");
+    }
+
+    [Theory]
+    [InlineData(-1, "first,second,third")]
+    [InlineData(0, "")]
+    [InlineData(1, "first")]
+    [InlineData(3, "first,second,third")]
+    [InlineData(4, "first,second,third")]
+    public void TruncationKeepsTheOldestEntries(int count, string kept)
+    {
+        var bag = Three();
+        bag.TruncateTo(count);
+        Assert.Equal(kept, TextOps.Join(",", bag.Messages));
+        Assert.Equal(bag.Messages.Count, bag.Count);
+        Assert.Equal(kept != "", bag.HasErrors);
+    }
+
+    [Fact]
+    public void EntriesFollowTheBagWhileMessagesAreACopy()
+    {
+        var bag = Three();
+        var entries = bag.Entries;
+        var messages = bag.Messages;
+        bag.TruncateTo(1);
+        Assert.Single(entries);
+        Assert.Equal(3, messages.Count);
+    }
+
+    [Fact]
+    public void TheDefaultViewIsTheVisibleSubsequenceForEveryChannelPattern()
+    {
+        var mask = 0;
+        while (mask < 64)
+        {
+            var tokens = ImmutableArray.CreateBuilder<Token>();
+            var expected = new System.Collections.Generic.List<int>();
+            var bits = mask;
+            var start = 0;
+            while (start < 6)
+            {
+                var channel = TokenChannel.Hidden;
+                if (bits % 2 == 0)
+                {
+                    channel = TokenChannel.Default;
+                    expected.Add(start);
+                }
+                tokens.Add(At(start, channel));
+                bits = bits / 2;
+                start += 1;
+            }
+            var stream = new TokenStream(new SourceText("p", "aaaaaa"), tokens.ToImmutable());
+            Assert.Equal(6, stream.AllTokens.Length);
+            Assert.Equal(expected, stream.DefaultChannelTokens.Select(t => t.Span.Start).ToList());
+            mask += 1;
+        }
+    }
+
+    [Fact]
+    public void AnOptionalTokenIsAbsentOrWhole()
+    {
+        Token? token = void;
+        Assert.True(token is void);
+        token = At(7, TokenChannel.Hidden);
+        if (token is Token present)
+        {
+            Assert.Equal(8, present.Span.End);
+            return;
+        }
+        Assert.Fail("The token was assigned");
+    }
+
+    [Fact]
+    public void ANewNodeHasNoParentOriginOrTriviaAndKeepsWhatIsAssigned()
+    {
+        var node = new ElemNode(At(2, TokenChannel.Default));
+        Assert.True(node.Parent is void);
+        Assert.True(node.Origin is void);
+        Assert.Empty(node.LeadingHiddenTokens);
+        Assert.Empty(node.TrailingHiddenTokens);
+        var origin = new SourceText("p", "");
+        node.Origin = origin;
+        node.LeadingHiddenTokens = ImmutableArray.Create(At(0, TokenChannel.Hidden), At(1, TokenChannel.Hidden));
+        node.TrailingHiddenTokens = ImmutableArray.Create(At(3, TokenChannel.Hidden));
+        Assert.Same(origin, node.Origin);
+        Assert.Equal(2, node.LeadingHiddenTokens.Length);
+        Assert.Equal(3, node.TrailingHiddenTokens.Single().Span.Start);
+    }
+
+    [Fact]
+    public void ChildrenThroughTheBaseAreTheOwnedSlotsAndLinkingReachesThem()
+    {
+        var first = new ElemNode(At(0, TokenChannel.Default));
+        var second = new ElemNode(At(2, TokenChannel.Default));
+        var third = new ElemNode(At(4, TokenChannel.Default));
+        SyntaxNode root = new ListNode(first, ImmutableArray.Create(second, third), new SourceSpan(0, 5));
+        var held = new System.Collections.Generic.List<SyntaxNode>();
+        held.Add(first);
+        held.Add(second);
+        held.Add(third);
+        Assert.Equal(held, root.Children());
+        Assert.True(first.Parent is void);
+        root.SetParentLinks();
+        Assert.True(root.Parent is void);
+        foreach (SyntaxNode child in held)
+        {
+            Assert.Same(root, child.Parent);
+            Assert.False(child.Children().Any());
+        }
+    }
+
+    [Fact]
+    public void LinkingSkipsNullChildrenAndStillReachesTheirSiblings()
+    {
+        var unset = ImmutableArray.CreateBuilder<ElemNode>();
+        unset.Count = 1;
+        var last = new ElemNode(At(0, TokenChannel.Default));
+        var root = new ListNode(unset.First(), ImmutableArray.Create(unset.First(), last), new SourceSpan(0, 1));
+        Assert.Equal(3, root.Children().Count());
+        root.SetParentLinks();
+        Assert.Same(root, last.Parent);
+    }
+}

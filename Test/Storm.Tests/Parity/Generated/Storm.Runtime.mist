@@ -1,56 +1,200 @@
+using System.Collections.Immutable;
+
 namespace Storm.Runtime;
 
-public class Token
+public enum TokenChannel : int
 {
-    public int Kind;
-    public string Channel;
-    public string Lexeme;
-    public int Start;
+    default Default = 0,
+    Hidden = 1,
+}
 
-    public Token(int kind, string channel, string lexeme, int start)
+public readonly struct SourceSpan
+{
+    public int Start { get; }
+    public int Length { get; }
+    public int End => Start + Length;
+
+    public SourceSpan(int start, int length)
+    {
+        Start = start;
+        Length = length;
+    }
+
+    default { }
+}
+
+public readonly struct LinePosition
+{
+    public int Line { get; }
+    public int Column { get; }
+
+    public LinePosition(int line, int column)
+    {
+        Line = line;
+        Column = column;
+    }
+
+    default { }
+}
+
+public readonly struct Token
+{
+    public int Kind { get; }
+    public SourceSpan Span { get; }
+    public LinePosition Start { get; }
+    public LinePosition End { get; }
+    public TokenChannel Channel { get; }
+    public string Lexeme { get; }
+
+    public Token(int kind, SourceSpan span, LinePosition start, LinePosition end, TokenChannel channel, string lexeme)
     {
         Kind = kind;
+        Span = span;
+        Start = start;
+        End = end;
         Channel = channel;
         Lexeme = lexeme;
-        Start = start;
+    }
+
+    default { }
+}
+
+public class SourceText
+{
+    public string Path { get; }
+    public string Contents { get; }
+
+    public SourceText(string path, string contents)
+    {
+        Path = path;
+        Contents = contents;
     }
 }
 
-public class DiagnosticEntry
+public readonly struct DiagnosticEntry
 {
-    public string Message;
-    public string FilePath;
-    public int Line;
-    public int Column;
+    public string Message { get; }
+    public string? FilePath { get; }
+    public int Line { get; }
+    public int Column { get; }
 
-    public DiagnosticEntry(string message, string path, int line, int column)
+    public DiagnosticEntry(string message, string? filePath, int line, int column)
     {
         Message = message;
-        FilePath = path;
+        FilePath = filePath;
         Line = line;
         Column = column;
     }
 }
 
-public class TokenStream
+public class DiagnosticBag
 {
-    public System.Collections.Generic.List<Token> AllTokens;
-    public System.Collections.Generic.List<Token> DefaultChannelTokens;
-    public System.Collections.Generic.List<DiagnosticEntry> Diagnostics;
+    private readonly System.Collections.Generic.List<DiagnosticEntry> _entries;
 
-    public TokenStream()
+    public DiagnosticBag()
     {
-        Diagnostics = new System.Collections.Generic.List<DiagnosticEntry>();
-        AllTokens = new System.Collections.Generic.List<Token>();
-        DefaultChannelTokens = new System.Collections.Generic.List<Token>();
+        _entries = new System.Collections.Generic.List<DiagnosticEntry>();
     }
 
-    public void Add(Token token)
+    public void Add(string message, string? filePath, int line, int column)
     {
-        AllTokens.Add(token);
-        if (token.Channel == "Default")
+        _entries.Add(new DiagnosticEntry(message, filePath, line, column));
+    }
+
+    public void Add(string message)
+    {
+        _entries.Add(new DiagnosticEntry(message, void, 0, 0));
+    }
+
+    public bool HasErrors => _entries.Count > 0;
+    public int Count => _entries.Count;
+    public System.Collections.Generic.IReadOnlyList<DiagnosticEntry> Entries => _entries;
+
+    public System.Collections.Generic.IReadOnlyList<string> Messages
+    {
+        get
         {
-            DefaultChannelTokens.Add(token);
+            var messages = new System.Collections.Generic.List<string>();
+            foreach (DiagnosticEntry entry in _entries)
+            {
+                messages.Add(entry.Message);
+            }
+            return messages;
+        }
+    }
+
+    public void TruncateTo(int count)
+    {
+        if (count >= 0 && count < _entries.Count)
+        {
+            _entries.RemoveRange(count, _entries.Count - count);
+        }
+    }
+}
+
+public class StormRuntimeDiagnostic
+{
+    public string Message { get; }
+
+    public StormRuntimeDiagnostic(string message)
+    {
+        Message = message;
+    }
+}
+
+public class TokenStream
+{
+    public SourceText Source { get; }
+    public ImmutableArray<Token> AllTokens { get; }
+    public ImmutableArray<Token> DefaultChannelTokens { get; }
+
+    public TokenStream(SourceText source, ImmutableArray<Token> tokens)
+    {
+        Source = source;
+        AllTokens = tokens;
+        var visible = ImmutableArray.CreateBuilder<Token>();
+        foreach (Token token in tokens)
+        {
+            if (token.Channel == TokenChannel.Default)
+            {
+                visible.Add(token);
+            }
+        }
+        DefaultChannelTokens = visible.ToImmutable();
+    }
+}
+
+public class SyntaxNode
+{
+    public SourceSpan Span { get; set; }
+    public SyntaxNode? Parent { get; set; }
+    public System.Object? Origin { get; set; }
+    public ImmutableArray<Token> LeadingHiddenTokens { get; set; } = ImmutableArray<Token>.Empty;
+    public ImmutableArray<Token> TrailingHiddenTokens { get; set; } = ImmutableArray<Token>.Empty;
+
+    public Standard.IEnumerable<SyntaxNode> Children()
+    {
+        var children = new System.Collections.Generic.List<SyntaxNode>();
+        if (this is Pair.Generated.ListNode node)
+        {
+            children.Add(node.First);
+            foreach (Pair.Generated.ElemNode child in node.Elems)
+            {
+                children.Add(child);
+            }
+        }
+        return children;
+    }
+
+    public void SetParentLinks()
+    {
+        foreach (SyntaxNode? child in Children())
+        {
+            if (child is SyntaxNode present)
+            {
+                present.Parent = this;
+                present.SetParentLinks();
+            }
         }
     }
 }

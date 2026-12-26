@@ -1,0 +1,119 @@
+using Pair.Generated;
+using Storm.Emit;
+using Storm.Runtime;
+using System.Linq;
+using System.Reflection;
+using Xunit;
+
+public class RuntimeParityTests
+{
+    private static string Observe(string input)
+    {
+        var text = new System.Text.StringBuilder(input).Replace("\\r", "\r").Replace("\\n", "\n").Replace("\\t", "\t").ToString() ?? "";
+        var bag = new DiagnosticBag();
+        var stream = SmallLexer.Lex(new SourceText("input", text), bag);
+        var node = new SmallParser().ParseList(stream);
+        var trace = "all";
+        foreach (Token token in stream.AllTokens)
+        {
+            trace += $" {token.Span.Start}+{token.Span.Length}={token.Span.End}@{token.Start.Line}:{token.Start.Column}-{token.End.Line}:{token.End.Column}";
+        }
+        trace += " | default";
+        foreach (Token token in stream.DefaultChannelTokens)
+        {
+            trace += $" {token.Span.Start}";
+        }
+        trace += " | errors";
+        foreach (DiagnosticEntry entry in bag.Entries)
+        {
+            trace += $" {entry.FilePath}:{entry.Line}:{entry.Column}";
+        }
+        trace += " | cuts";
+        foreach (int cut in [-1, bag.Count + 1, bag.Count, 1, 0])
+        {
+            bag.TruncateTo(cut);
+            trace += $" {bag.Count}/{bag.Messages.Count}/{bag.HasErrors}";
+        }
+        trace += " | tree";
+        if (node is ListNode root)
+        {
+            root.SetParentLinks();
+            trace += $" ListNode@{root.Span.Start}+{root.Span.Length} root={root.Parent is void}";
+            Assert.All(root.Children(), child => Assert.IsType<ElemNode>(child));
+            foreach (SyntaxNode child in root.Children())
+            {
+                trace += $" ElemNode@{child.Span.Start}+{child.Span.Length} linked={System.Object.ReferenceEquals(child.Parent, root)}";
+            }
+        }
+        return trace;
+    }
+
+    private static System.Collections.Generic.List<string> Members(System.Type declared)
+    {
+        var members = new System.Collections.Generic.List<string>();
+        foreach (PropertyInfo property in declared.GetProperties())
+        {
+            members.Add($"{property.Name}: {property.PropertyType} write={property.CanWrite}");
+        }
+        foreach (ConstructorInfo constructor in declared.GetConstructors())
+        {
+            var parameters = constructor.GetParameters().Select(p => $"{p}").ToArray();
+            if (parameters.Length > 0)
+            {
+                members.Add($"new({TextOps.Join(", ", parameters)})");
+            }
+        }
+        foreach (MethodInfo method in declared.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        {
+            if (!method.IsSpecialName)
+            {
+                members.Add($"{method}");
+            }
+        }
+        if (declared.IsEnum)
+        {
+            foreach (string name in System.Enum.GetNames(declared))
+            {
+                members.Add($"{name}={System.Enum.Format(declared, System.Enum.Parse(declared, name), "d")}");
+            }
+        }
+        members.Sort(System.StringComparer.Ordinal);
+        return members;
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void CompiledRuntimeHasTheReferenceMembers()
+    {
+        var types = new System.Collections.Generic.SortedDictionary<string, System.Type>(System.StringComparer.Ordinal);
+        foreach (System.Type declared in Assembly.GetExecutingAssembly().GetTypes())
+        {
+            if (declared.IsPublic && (declared.Namespace ?? "") == "Storm.Runtime")
+            {
+                types.Add(declared.Name, declared);
+            }
+        }
+        var rows = new System.Collections.Generic.List<string>();
+        foreach (System.Type declared in types.Values)
+        {
+            rows.Add($"{declared.Name} value={declared.IsValueType}");
+            foreach (string member in Members(declared))
+            {
+                rows.Add("  " + member);
+            }
+        }
+        Assert.Equal(OutputTests.Rows("runtime-api.txt"), rows);
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void CompiledRuntimeAgreesWithSharedObservations()
+    {
+        var rows = OutputTests.Rows("runtime.txt");
+        while (rows.Count > 0)
+        {
+            var input = rows.Dequeue();
+            Assert.Equal(rows.Dequeue(), Observe(input));
+        }
+    }
+}
