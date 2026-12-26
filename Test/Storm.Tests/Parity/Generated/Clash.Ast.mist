@@ -1,0 +1,47 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Clash.Generated;
+
+public sealed class ItemNode : SyntaxNode
+{
+    public Token MarksBuilder { get; set; }
+    public ImmutableArray<Token> Marks { get; set; } = ImmutableArray<Token>.Empty;
+}
+
+public sealed class TurnedNode : SyntaxNode
+{
+    public ImmutableArray<Token> Marks { get; set; } = ImmutableArray<Token>.Empty;
+    public Token MarksBuilder { get; set; }
+}
+
+public sealed class ListsNode : SyntaxNode
+{
+    public ImmutableArray<Token> MarksBuilder { get; set; } = ImmutableArray<Token>.Empty;
+    public ImmutableArray<Token> Marks { get; set; } = ImmutableArray<Token>.Empty;
+}
+
+public sealed class HeadNode : SyntaxNode
+{
+    public Token MarksBuilder { get; set; }
+}
+
+public sealed class TailNode : SyntaxNode
+{
+    public Token MarksBuilder { get; set; }
+    public ImmutableArray<Token> Marks { get; set; } = ImmutableArray<Token>.Empty;
+}
+
+public class PickNode : SyntaxNode
+{
+}
+
+public sealed class FullPickNode : PickNode
+{
+    public TailNode Tail { get; set; }
+
+    public FullPickNode(TailNode tailValue)
+    {
+        Tail = tailValue;
+    }
+}

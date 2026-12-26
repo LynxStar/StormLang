@@ -140,12 +140,14 @@ public static partial class ParserEmitter
             {
                 var isGroup = nodeSlot.Source is SequenceIR sequence && groupLocals.ContainsKey(sequence);
                 var local = isGroup ? groupLocals[(SequenceIR)nodeSlot.Source] : "_" + nodeSlot.Name;
-                while(used.Contains(local))
+                var suffix = isGroup ? "_b" : "Builder";
+                var slot = new Slot(nodeSlot.Name, local, nodeSlot.TypeName, suffix);
+                while(used.Contains(slot.Local) || (slot.Builder != null && used.Contains(slot.Builder)))
                 {
                     local += "_";
+                    slot = new Slot(nodeSlot.Name, local, nodeSlot.TypeName, suffix);
                 }
 
-                var slot = new Slot(nodeSlot.Name, local, nodeSlot.TypeName, isGroup ? "_b" : "Builder");
                 _ = used.Add(slot.Local);
                 if(slot.Builder != null)
                 {

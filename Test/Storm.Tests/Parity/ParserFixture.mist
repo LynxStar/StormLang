@@ -36,6 +36,11 @@ public static class ParserFixture
         return new EmissionContext("Siblings.Generated", "Siblings", Lower(Resolve("../../../../../Fixtures/Parity/Siblings.storm")));
     }
 
+    public static EmissionContext Clash()
+    {
+        return new EmissionContext("Clash.Generated", "Clash", Lower(Resolve("../../../../../Fixtures/Parity/Clash.storm")));
+    }
+
     public static EmissionContext Rounds(string folder)
     {
         var grammar = Lower(Resolve(folder + "Rounds.storm"));

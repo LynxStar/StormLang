@@ -1,0 +1,10 @@
+grammar Clash;
+token IDENT = [a-z]+;
+token COMMA = ",";
+token SEMI = ";";
+rule Item = marksBuilder:IDENT marks:SEMI*;
+rule Turned = marks:SEMI* marksBuilder:IDENT;
+rule Lists = marksBuilder:COMMA* marks:SEMI*;
+rule Head = marksBuilder:IDENT;
+rule Tail = marksBuilder:IDENT marks:SEMI*;
+rule Pick = inline Head: { Tail as Full };

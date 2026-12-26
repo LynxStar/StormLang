@@ -1,0 +1,74 @@
+using System.Collections.Immutable;
+using Clash.Generated;
+using Storm.Runtime;
+using Xunit;
+
+// Captures named MarksBuilder and Marks sit side by side, and a parser's natural name for the second's builder is the first's.
+[Trait("Tier", "4")]
+public class ParserBuilderNameTests
+{
+    private static TokenStream Lex(string input)
+    {
+        return ClashLexer.Lex(new SourceText("clash", input), new DiagnosticBag());
+    }
+
+    private static void Consumed(int count, DiagnosticBag bag)
+    {
+        Assert.Equal(count, ClashParser.LastPosition);
+        Assert.Equal(count, ClashParser.FarthestPosition);
+        Assert.Equal(0, bag.Count);
+    }
+
+    private static string Text(ImmutableArray<Token> tokens)
+    {
+        var text = "";
+        foreach (Token token in tokens)
+        {
+            text += $"{token.Lexeme}{token.Span.Start}";
+        }
+        return text;
+    }
+
+    [Theory]
+    [InlineData("a;;", ";1;2", 3)]
+    [InlineData("a", "", 1)]
+    public void AScalarBeforeTheListKeepsItsToken(string input, string marks, int consumed)
+    {
+        var bag = new DiagnosticBag();
+        var node = Assert.IsType<ItemNode>(ClashParser.ParseItem(Lex(input), bag));
+        Assert.Equal("a", node.MarksBuilder.Lexeme);
+        Assert.Equal(marks, Text(node.Marks));
+        Assert.Equal(consumed, node.Span.Length);
+        Consumed(consumed, bag);
+    }
+
+    [Fact]
+    public void AScalarAfterTheListKeepsItsToken()
+    {
+        var bag = new DiagnosticBag();
+        var node = Assert.IsType<TurnedNode>(ClashParser.ParseTurned(Lex(";;a"), bag));
+        Assert.Equal("a", node.MarksBuilder.Lexeme);
+        Assert.Equal(";0;1", Text(node.Marks));
+        Consumed(3, bag);
+    }
+
+    [Fact]
+    public void TwoListsKeepTheirOwnTokens()
+    {
+        var bag = new DiagnosticBag();
+        var node = Assert.IsType<ListsNode>(ClashParser.ParseLists(Lex(",,;"), bag));
+        Assert.Equal(",0,1", Text(node.MarksBuilder));
+        Assert.Equal(";2", Text(node.Marks));
+        Consumed(3, bag);
+    }
+
+    [Fact]
+    public void AnInlineTailsListAvoidsThePrefixCapture()
+    {
+        var bag = new DiagnosticBag();
+        var node = Assert.IsType<FullPickNode>(ClashParser.ParsePick(Lex("a;;"), bag));
+        Assert.Equal("a", node.Tail.MarksBuilder.Lexeme);
+        Assert.Equal(";1;2", Text(node.Tail.Marks));
+        Consumed(3, bag);
+    }
+}

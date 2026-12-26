@@ -42,6 +42,7 @@ public class OutputTests
         plan.Companions.AddRange(AstOutputTests.Grammars());
         plan.Companions.Add(ParserFixture.Rounds("../../../../../Fixtures/Parity/"));
         plan.Companions.Add(ParserFixture.Siblings());
+        plan.Companions.Add(ParserFixture.Clash());
         var output = MistRenderer.Render(plan);
         Assert.Equal(4, output.Files.Count);
         foreach (Artifact artifact in plan.Manifest())

@@ -1,4 +1,6 @@
 using System.Text;
+using Storm.SourceGenerator.Emit;
+using Storm.SourceGenerator.IR;
 
 namespace Storm.SourceGenerator.Tests;
 
@@ -50,6 +52,43 @@ public sealed class PairedParserTests
         }
 
         Assert.Equal(File.ReadAllLines(file), rows);
+    }
+
+    [Theory]
+    [Trait("Tier", "4")]
+    [InlineData("Item", "a;;", "a", ";;", 3)]
+    [InlineData("Item", "a", "a", "", 1)]
+    [InlineData("Turned", ";;a", "a", ";;", 3)]
+    [InlineData("Lists", ",,;", ",,", ";", 3)]
+    [InlineData("Pick", "a;;", "a", ";;", 3)]
+    public void CapturesNamedLikeAListBuilderKeepTheirTokens(string rule, string input, string first, string repeated, int consumed)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "../../../../Fixtures/Parity/Clash.storm");
+        var lowering = GrammarIRLowering.Lower(ValidationTestHelpers.BuildGrammar(File.ReadAllText(file)));
+        Assert.True(lowering.Succeeded, string.Join("\n", lowering.Diagnostics));
+        var assembly = GeneratedParserFidelityTests.CompileContext(new EmissionContext("Clash.Generated", "Clash", lowering.Grammar!), "PairedParserClash");
+        var source = Activator.CreateInstance(assembly.GetType("Storm.Runtime.SourceText")!, "clash", input)!;
+        dynamic bag = Activator.CreateInstance(assembly.GetType("Storm.Runtime.DiagnosticBag")!)!;
+        var stream = assembly.GetType("Clash.Generated.ClashLexer")!.GetMethod("Lex")!.Invoke(null, [source, bag])!;
+        var parser = assembly.GetType("Clash.Generated.ClashParser")!;
+        dynamic node = parser.GetMethod("Parse" + rule)!.Invoke(null, [stream, bag])!;
+        if(rule == "Pick")
+        {
+            node = node.Tail;
+        }
+
+        Assert.Equal(first, Text(node.MarksBuilder));
+        Assert.Equal(repeated, Text(node.Marks));
+        Assert.Equal(0, bag.Count);
+        Assert.Equal(consumed, parser.GetProperty("LastPosition")!.GetValue(null));
+        Assert.Equal(consumed, parser.GetProperty("FarthestPosition")!.GetValue(null));
+    }
+
+    private static string Text(dynamic captured)
+    {
+        return captured is System.Collections.IEnumerable tokens
+            ? string.Concat(tokens.Cast<dynamic>().Select(token => (string)token.Lexeme))
+            : captured.Lexeme;
     }
 
     private static void Tree(StringBuilder trace, dynamic node)

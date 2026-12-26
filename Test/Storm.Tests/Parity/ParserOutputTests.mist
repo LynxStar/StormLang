@@ -64,6 +64,18 @@ public class ParserOutputTests
 
     [Fact]
     [Trait("Tier", "4")]
+    public void BuilderNameFixtureCompilesFromFreshlyLoweredSlots()
+    {
+        var context = ParserFixture.Clash();
+        var root = "../../../../Parity/Generated/";
+        var ast = AstRenderer.Render(new List<EmissionContext> { context }, "object");
+        Assert.Equal(File.ReadAllText(root + "Clash.Ast.mist"), ast.Files["Clash.Ast.mist"]);
+        Check(root + "Clash.Lexer.mist", LexerRenderer.Render(context));
+        Check(root + "Clash.Parser.mist", ParserRenderer.Render(context));
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
     public void FreshMistAnalysisReproducesTheCompiledParser()
     {
         var context = ParserFixture.Mist();

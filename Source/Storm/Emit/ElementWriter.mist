@@ -63,12 +63,13 @@ public sealed class ElementWriter
                 suffix = "_b";
             }
 
-            while (used.Contains(variable))
+            var slot = new ParserSlot(declared.Name, variable, declared.Type, suffix);
+            while (slot.Locals().Any(name => used.Contains(name)))
             {
                 variable = variable + "_";
+                slot = new ParserSlot(declared.Name, variable, declared.Type, suffix);
             }
 
-            var slot = new ParserSlot(declared.Name, variable, declared.Type, suffix);
             foreach (var name in slot.Locals())
             {
                 used.Add(name);

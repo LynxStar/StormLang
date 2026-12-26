@@ -3369,6 +3369,11 @@ public class SyntaxNode
             children.Add(node.Arm2);
             return children;
         }
+        if (this is Clash.Generated.FullPickNode node)
+        {
+            children.Add(node.Tail);
+            return children;
+        }
         return children;
     }
 
