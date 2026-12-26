@@ -1,0 +1,29 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases106
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormReferenceExpr("Tok.Ident");
+        var v1 = new StormRuleDecl("Start", v0, 44, 3, 1, false, void);
+        var v2 = new StormCharClassExpr("[a-z]");
+        var v3 = new StormOneOrMoreExpr(v2);
+        var v4 = new StormTokenDecl("Tok.Ident", v3, 0, 1, 1, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Start"] = v1;
+        names["Tok.Ident"] = v4;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v4 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("NameResolutionPass", "NameResolutionPassTests.ValidQualifiedReference_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+}

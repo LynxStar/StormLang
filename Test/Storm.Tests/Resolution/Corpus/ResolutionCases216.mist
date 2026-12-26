@@ -1,0 +1,38 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases216
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormCharClassExpr("[a-z]");
+        var v1 = new StormOneOrMoreExpr(v0);
+        var v2 = new StormTokenDecl("Ident", v1, 14, 2, 1, void);
+        var v3 = new StormCharClassExpr("[0-9]");
+        var v4 = new StormOneOrMoreExpr(v3);
+        var v5 = new StormTokenDecl("Number", v4, 36, 3, 1, void);
+        var v6 = new StormTraitField("name", "Ident", StormFieldCardinality.One);
+        var v7 = new StormTraitDecl("A", new List<StormTraitField> { v6 }, new List<string> {  }, 59, 4, 1);
+        var v8 = new StormTraitField("name", "Number", StormFieldCardinality.One);
+        var v9 = new StormTraitDecl("B", new List<StormTraitField> { v8 }, new List<string> {  }, 81, 5, 1);
+        var v10 = new StormTraitDecl("C", new List<StormTraitField> {  }, new List<string> { "A", "B" }, 104, 6, 1);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Ident"] = v2;
+        names["Number"] = v5;
+        names["A"] = v7;
+        names["B"] = v9;
+        names["C"] = v10;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v2, v5, v7, v9, v10 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.ConflictingFieldTypes_EmitsSTORM0025[0]", grammar, void, void, void, "9:STORM0025Error75:Trait 'C' has conflicting definitions for field 'name' from composed traitsvoid@6,1");
+    }
+}

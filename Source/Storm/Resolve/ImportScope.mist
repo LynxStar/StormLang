@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+
+namespace Storm.Resolve;
+
+// IDs belong to source declaration slots, so aliases and immutable rewrites keep one identity.
+internal class DeclaredSymbol
+{
+    public int Id { get; }
+    public string FilePath { get; }
+    public StormDeclaration Declaration { get; }
+    public List<DeclaredSymbol> Children { get; }
+
+    public DeclaredSymbol(int id, string filePath, StormDeclaration declaration)
+    {
+        Id = id;
+        FilePath = filePath;
+        Declaration = declaration;
+        Children = new List<DeclaredSymbol>();
+    }
+}
+
+internal class ImportAlias
+{
+    public string Alias { get; }
+    public string Path { get; }
+
+    public ImportAlias(string alias, string path)
+    {
+        Alias = alias;
+        Path = path;
+    }
+}
+
+internal sealed class ImportScope
+{
+    public string EntryPath { get; }
+    public List<DeclaredSymbol> Declarations { get; }
+    public List<ImportAlias> Aliases { get; }
+    private readonly Dictionary<string, DeclaredSymbol> names;
+
+    public ImportScope(string path)
+    {
+        EntryPath = path;
+        Declarations = new List<DeclaredSymbol>();
+        Aliases = new List<ImportAlias>();
+        names = new Dictionary<string, DeclaredSymbol>();
+    }
+
+    public DeclaredSymbol? Find(string name)
+    {
+        if(names.ContainsKey(name)) { return names[name]; }
+        return void;
+    }
+
+    public void Merge(string path, ImportResolutionResult resolution, Dictionary<string, List<DeclaredSymbol>> symbols, HashSet<string> merged, List<StormDiagnostic> diagnostics)
+    {
+        if(!merged.Add(path) || !resolution.FilesByPath.ContainsKey(path)) { return; }
+        foreach(var import in resolution.FilesByPath[path].Imports)
+        {
+            var imported = StormImportResolver.ResolveImportPath(path, import.Path);
+            if(resolution.FilesByPath.ContainsKey(imported))
+            {
+                if(import.Alias is string alias) { Aliases.Add(new ImportAlias(alias, imported)); }
+                else { Merge(imported, resolution, symbols, merged, diagnostics); }
+            }
+        }
+        foreach(var symbol in symbols[path])
+        {
+            Declare(symbol, diagnostics);
+            foreach(var inner in symbol.Children) { Declare(inner, diagnostics); }
+        }
+    }
+
+    private void Declare(DeclaredSymbol symbol, List<StormDiagnostic> diagnostics)
+    {
+        var declaration = symbol.Declaration;
+        if(names.ContainsKey(declaration.Name))
+        {
+            var existing = names[declaration.Name];
+            diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_DUPLICATE_NAME, StormDiagnosticSeverity.Error,
+                $"Duplicate declaration name '{declaration.Name}': first declared in '{existing.FilePath}' at {existing.Declaration.Line}:{existing.Declaration.Column}, redeclared in '{symbol.FilePath}' at {declaration.Line}:{declaration.Column}",
+                symbol.FilePath, declaration.Line, declaration.Column));
+            return;
+        }
+        names[declaration.Name] = symbol;
+        Declarations.Add(symbol);
+    }
+}

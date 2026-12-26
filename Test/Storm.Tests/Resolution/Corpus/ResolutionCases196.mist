@@ -1,0 +1,24 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases196
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var contents = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        contents["project/grammar/main.storm"] = "import \"../shared/tokens.storm\";\nrule Start = Foo;";
+        contents["project/shared/tokens.storm"] = "token Foo = \"foo\";";
+        var root = "project/grammar/main.storm";
+
+        return new ResolutionCase("Imports", "StormImportResolverTests.Resolve_RelativePaths_ResolvedAgainstImportingFileDirectory[0]", void, void, contents, root, "True|project/grammar/main.storm\nproject/grammar/main.storm=File(voidImport(22:../shared/tokens.stormvoid@0,1,1)Rule(5:Start@33,2,1Reference(3:Foo)Falsevoid))\nproject/shared/tokens.storm=File(voidToken(3:Foo@0,1,1String(3:foo)void))\n");
+    }
+}

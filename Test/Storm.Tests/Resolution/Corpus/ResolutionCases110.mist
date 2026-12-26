@@ -1,0 +1,50 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases110
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("l.storm", "L", 0, 1, 1);
+        var v2 = new StormImport("m.storm", "M", 0, 1, 1);
+        var v3 = new StormQualifiedReferenceExpr("M", "Use");
+        var v4 = new StormQualifiedReferenceExpr("L", "Bar");
+        var v5 = new StormSequenceExpr(new List<StormExpression> { v3, v4 });
+        var v6 = new StormRuleDecl("Start", v5, 0, 1, 1, false, void);
+        var v7 = new StormFile(v0, new List<StormImport> { v1, v2 }, new List<StormDeclaration> { v6 });
+        files["root/main.storm"] = v7;
+        ordered.Add(new ResolvedFile("root/main.storm", v7));
+        var v8 = new StormImport("l.storm", void, 0, 1, 1);
+        var v9 = new StormImport("x.storm", void, 0, 1, 1);
+        var v10 = new StormReferenceExpr("Bar");
+        var v11 = new StormRuleDecl("Use", v10, 0, 1, 1, false, void);
+        var v12 = new StormFile(void, new List<StormImport> { v8, v9 }, new List<StormDeclaration> { v11 });
+        files["root/m.storm"] = v12;
+        ordered.Add(new ResolvedFile("root/m.storm", v12));
+        var v13 = new StormReferenceExpr("X");
+        var v14 = new StormRuleDecl("Bar", v13, 0, 5, 1, false, void);
+        var v15 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v14 });
+        files["root/l.storm"] = v15;
+        ordered.Add(new ResolvedFile("root/l.storm", v15));
+        var v16 = new StormStringLiteralExpr("x");
+        var v17 = new StormTokenDecl("X", v16, 0, 1, 1, void);
+        var v18 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v17 });
+        files["root/x.storm"] = v18;
+        ordered.Add(new ResolvedFile("root/x.storm", v18));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "NamespacedImportTests.AFileTwoNamespacesShareMeansWhatItMeansItself_WhicheverReachesItFirst[1]", void, resolution, void, void, "False|Test|default\nFile(voidRule(5:Start@0,1,1Sequence(Reference(5:M.Use)Reference(5:L.Bar))Falsevoid)Rule(5:L.Bar@0,5,1Reference(1:X)Falsevoid)Token(3:M.X@0,1,1String(1:x)void)Rule(5:M.Use@0,1,1Reference(5:L.Bar)Falsevoid))\n9:STORM0004Error46:Undefined reference 'X' in declaration 'L.Bar'12:root/l.storm@5,1\nL.Bar=1\nM.Bar=1\nM.Use=3\nM.X=2\n");
+    }
+}

@@ -1,0 +1,62 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.Validate;
+
+public static class NameResolutionPass
+{
+    public static List<StormDiagnostic> Run(StormGrammar grammar)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(!(declaration is StormTraitDecl)) { Walk(declaration.Body, grammar, declaration, diagnostics); }
+        }
+        return diagnostics;
+    }
+
+    private static void Walk(StormExpression expression, StormGrammar grammar, StormDeclaration owner, List<StormDiagnostic> diagnostics)
+    {
+        if(expression is StormReferenceExpr reference) { Reference(reference.Name, false, grammar, owner, diagnostics); }
+        else if(expression is StormQualifiedReferenceExpr qualified) { Reference(qualified.Qualifier + "." + qualified.Name, true, grammar, owner, diagnostics); }
+        else if(expression is StormSequenceExpr sequence)
+        {
+            foreach(var element in sequence.Elements) { Walk(element, grammar, owner, diagnostics); }
+        }
+        else if(expression is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives) { Walk(alternative, grammar, owner, diagnostics); }
+        }
+        else if(expression is StormOptionalExpr optional) { Walk(optional.Inner, grammar, owner, diagnostics); }
+        else if(expression is StormZeroOrMoreExpr zero) { Walk(zero.Inner, grammar, owner, diagnostics); }
+        else if(expression is StormOneOrMoreExpr one) { Walk(one.Inner, grammar, owner, diagnostics); }
+        else if(expression is StormGroupExpr group) { Walk(group.Inner, grammar, owner, diagnostics); }
+        else if(expression is StormPredicateExpr predicate) { Walk(predicate.Inner, grammar, owner, diagnostics); }
+        else if(expression is StormLabeledExpr labeled) { Walk(labeled.Element, grammar, owner, diagnostics); }
+        else if(expression is StormNamedAlternative named) { Walk(named.Expression, grammar, owner, diagnostics); }
+        else if(expression is StormInlineBlockExpr block)
+        {
+            Walk(block.Prefix, grammar, owner, diagnostics);
+            foreach(var arm in block.Arms) { Walk(arm.Expression, grammar, owner, diagnostics); }
+        }
+    }
+
+    private static void Reference(string name, bool qualified, StormGrammar grammar, StormDeclaration owner, List<StormDiagnostic> diagnostics)
+    {
+        var resolved = grammar.LookupByName(name);
+        if(resolved is void)
+        {
+            var description = "Undefined reference";
+            if(qualified) { description = "Undefined qualified reference"; }
+            diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, StormDiagnosticSeverity.Error,
+                $"{description} '{name}' in declaration '{owner.Name}'", void, owner.Line, owner.Column));
+        }
+        else if(owner is StormRuleDecl && resolved is StormFragmentDecl)
+        {
+            diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, StormDiagnosticSeverity.Error,
+                $"Fragment '{name}' cannot be referenced from rule '{owner.Name}'; fragments are lexer-only", void, owner.Line, owner.Column));
+        }
+    }
+}

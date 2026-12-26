@@ -1,0 +1,59 @@
+namespace Storm.Tests.Resolution;
+using System;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Resolve;
+using Xunit;
+
+public class ImportPathTests
+{
+    [Theory]
+    [Trait("Tier", "1")]
+    [InlineData("", "")]
+    [InlineData("root/./dir/../main.storm", "root/main.storm")]
+    [InlineData("root\\dir\\..\\main.storm", "root/main.storm")]
+    [InlineData("/root//dir/./main.storm", "/root/dir/main.storm")]
+    [InlineData("../../file.storm", "../../file.storm")]
+    [InlineData("/../file.storm", "/../file.storm")]
+    public void CanonicalPathsPreserveTheReferenceSegmentRules(string input, string expected)
+    {
+        Assert.Equal(expected, StormImportResolver.CanonicalizePath(input));
+    }
+
+    [Fact]
+    [Trait("Tier", "3")]
+    public void CyclesAliasesAndCaseVariantsReadEachFileOnce()
+    {
+        var reads = new List<string>();
+        var contents = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        contents["root/main.storm"] = "grammar Test; import \"lib.storm\" as A; import \"./LIB.storm\" as B; import \"missing.storm\"; import \"./MISSING.storm\";";
+        contents["root/lib.storm"] = "import \"main.storm\"; token X = \"x\";";
+        var resolution = new StormImportResolver(path => Read(contents, reads, path)).Resolve("root/./main.storm");
+        Assert.Equal(3, reads.Count);
+        Assert.Equal(2, resolution.OrderedFiles.Count);
+        Assert.Equal("root/main.storm", resolution.OrderedFiles[0].Path);
+        Assert.Equal("root/lib.storm", resolution.OrderedFiles[1].Path);
+        var diagnostic = Assert.Single<StormDiagnostic>(resolution.Diagnostics);
+        Assert.Equal(StormDiagnosticIds.STORM_IMPORT_NOT_FOUND, diagnostic.Id);
+        Assert.False(resolution.Succeeded);
+    }
+
+    [Fact]
+    [Trait("Tier", "3")]
+    public void AMissingRootUsesTheRootReadSite()
+    {
+        var diagnostic = Assert.Single<StormDiagnostic>(new StormImportResolver(path => void).Resolve("missing.storm").Diagnostics);
+        Assert.Equal(StormDiagnosticIds.STORM_IMPORT_NOT_FOUND, diagnostic.Id);
+        Assert.Equal("Cannot resolve import path 'missing.storm'", diagnostic.Message);
+        Assert.True(diagnostic.FilePath is void);
+        Assert.Equal(0, diagnostic.Line);
+        Assert.Equal(0, diagnostic.Column);
+    }
+
+    private static string? Read(Dictionary<string, string> contents, List<string> reads, string path)
+    {
+        reads.Add(path);
+        if(contents.ContainsKey(path)) { return contents[path]; }
+        return void;
+    }
+}

@@ -1,0 +1,92 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.Validate;
+
+public static class ModeValidationPass
+{
+    public static List<StormDiagnostic> Run(StormGrammar grammar)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        var modes = new List<StormModeDecl>();
+        var declared = new HashSet<string>();
+        _ = declared.Add("default");
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormModeDecl mode) { modes.Add(mode); _ = declared.Add(mode.Name); }
+        }
+        var seen = new Dictionary<string, StormModeDecl>();
+        foreach(var mode in modes)
+        {
+            if(seen.ContainsKey(mode.Name))
+            {
+                var first = seen[mode.Name];
+                Report(diagnostics, StormDiagnosticIds.STORM_DUPLICATE_MODE, $"Duplicate mode name '{mode.Name}': first declared at {first.Line}:{first.Column}", mode);
+            }
+            else { seen[mode.Name] = mode; }
+        }
+        foreach(var mode in modes)
+        {
+            if(mode.Name == "default" || StormText.EndsWith(mode.Name, ".default"))
+            {
+                Report(diagnostics, StormDiagnosticIds.STORM_RESERVED_MODE_NAME, $"'{mode.Name}' is a reserved mode name and cannot be used as a user-defined mode", mode);
+            }
+        }
+        foreach(var mode in modes)
+        {
+            foreach(var inner in mode.Declarations)
+            {
+                if(inner is StormRuleDecl) { Report(diagnostics, StormDiagnosticIds.STORM_RULE_IN_MODE, "Parser rules are not permitted inside mode blocks", inner); }
+            }
+        }
+        foreach(var declaration in grammar.Declarations) { CheckPush(declaration, declared, diagnostics); }
+        foreach(var mode in modes)
+        {
+            foreach(var inner in mode.Declarations) { CheckPush(inner, declared, diagnostics); }
+        }
+        var pushesDefault = false;
+        var inside = new HashSet<string>();
+        foreach(var mode in modes)
+        {
+            foreach(var inner in mode.Declarations)
+            {
+                _ = inside.Add(inner.Name);
+                if(Action(inner) is StormPushAction push && push.ModeName == "default") { pushesDefault = true; }
+            }
+        }
+        if(!pushesDefault)
+        {
+            foreach(var declaration in grammar.Declarations)
+            {
+                if(!(declaration is StormModeDecl) && !inside.Contains(declaration.Name) && Action(declaration) is StormPopAction)
+                {
+                    diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_POP_FROM_DEFAULT, StormDiagnosticSeverity.Warning,
+                        "Pop action on default-mode token has no effect", void, declaration.Line, declaration.Column));
+                }
+            }
+        }
+        return diagnostics;
+    }
+
+    private static StormModeAction? Action(StormDeclaration declaration)
+    {
+        if(declaration is StormTokenDecl token) { return token.Action; }
+        if(declaration is StormHiddenTokenDecl hidden) { return hidden.Action; }
+        return void;
+    }
+
+    private static void CheckPush(StormDeclaration declaration, HashSet<string> declared, List<StormDiagnostic> diagnostics)
+    {
+        if(Action(declaration) is StormPushAction push && !declared.Contains(push.ModeName))
+        {
+            Report(diagnostics, StormDiagnosticIds.STORM_UNDEFINED_MODE, $"Push action references undefined mode '{push.ModeName}'", declaration);
+        }
+    }
+
+    private static void Report(List<StormDiagnostic> diagnostics, string id, string message, StormDeclaration declaration)
+    {
+        diagnostics.Add(new StormDiagnostic(id, StormDiagnosticSeverity.Error, message, void, declaration.Line, declaration.Column));
+    }
+}

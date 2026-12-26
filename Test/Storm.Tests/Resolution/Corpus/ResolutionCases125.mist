@@ -1,0 +1,50 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases125
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormReferenceExpr("L.Thing");
+        var v1 = new StormRuleDecl("Start", v0, 0, 1, 1, false, void);
+        var v2 = new StormCharClassExpr("[0-9]");
+        var v3 = new StormFragmentDecl("L.DIGIT", v2, 0, 1, 1);
+        var v4 = new StormReferenceExpr("L.DIGIT");
+        var v5 = new StormOneOrMoreExpr(v4);
+        var v6 = new StormTokenDecl("L.NUM", v5, 0, 1, 1, void);
+        var v7 = new StormStringLiteralExpr("{");
+        var v8 = new StormTokenDecl("L.OPEN", v7, 0, 1, 1, new StormPushAction("L.Inner"));
+        var v9 = new StormStringLiteralExpr("}");
+        var v10 = new StormTokenDecl("L.CLOSE", v9, 0, 1, 1, new StormPopAction());
+        var v11 = new StormModeDecl("L.Inner", new List<StormDeclaration> { v10 }, 0, 1, 1);
+        var v12 = new StormTraitField("value", "L.NUM", StormFieldCardinality.One);
+        var v13 = new StormTraitDecl("L.Numbered", new List<StormTraitField> { v12 }, new List<string> {  }, 0, 1, 1);
+        var v14 = new StormReferenceExpr("L.OPEN");
+        var v15 = new StormReferenceExpr("L.NUM");
+        var v16 = new StormLabeledExpr("value", v15);
+        var v17 = new StormReferenceExpr("L.CLOSE");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v14, v16, v17 });
+        var v19 = new StormRuleDecl("L.Thing", v18, 0, 1, 1, false, new List<string> { "L.Numbered" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Start"] = v1;
+        names["L.DIGIT"] = v3;
+        names["L.NUM"] = v6;
+        names["L.OPEN"] = v8;
+        names["L.Inner"] = v11;
+        names["L.CLOSE"] = v10;
+        names["L.Numbered"] = v13;
+        names["L.Thing"] = v19;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v6, v8, v11, v10, v13, v19 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "NamespacedImportTests.ImportedFragmentsModesAndTraitsAreQualifiedWhereverTheImportedFileNamesThem[0]", grammar, void, void, void, "");
+    }
+}

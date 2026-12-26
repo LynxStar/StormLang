@@ -1,0 +1,15 @@
+# Effective Storm grammars
+
+`Storm.Resolve` consumes `Storm.Frontend` syntax. It does not use generated consumer nodes or the emitter's `Storm.IR` model. It builds with the compiler described in [the frontend README](../Frontend/README.md).
+
+Create a `StormImportResolver` for each traversal, passing a `func<string, string?>` that returns file contents or `void` when the path cannot be read. Call `Resolve(rootPath)`. All reads, including the root, go through that callback; the library performs no file I/O. Paths are normalized lexically using the C# reference's slash, `.` and `..` rules. Deduplication is case insensitive, and a path is visited before its read, so cycles, repeated aliases and repeated missing imports read it only once. `OrderedFiles` records DFS first-visit order. Check `Succeeded` and `Diagnostics` before building a grammar.
+
+`StormGrammar.Build(resolution)` builds the effective grammar. Plain imports merge depth first, with each file's imports before its declarations. Root declarations follow plain imports. Declarations reachable only through namespaces follow the root, with their first breadth-first alias as their effective name. Every alias reaches the same rewritten declaration. Nested aliases remain scoped to their importer, and a namespaced file's unqualified references resolve in its own scope even if another file reaches it first.
+
+`Declarations` preserves token priority order. `LookupByName` accepts plain names and recorded aliases. `NamespacedDeclarations` records aliases, including nested spellings. `GrammarName`, `ModeNames`, `Diagnostics` and `Succeeded` describe construction; construction diagnostics are separate from import diagnostics and validation diagnostics.
+
+`Symbols` pairs each effective declaration with its source file and integer ID. IDs identify source declaration slots, including mode members, in DFS file order. They survive immutable rewriting and aliasing, distinguish structurally equal declarations in different files, and are deterministic for the same ordered input. They need not be contiguous in the effective declaration list and are not cross-build edit identities. Mode members appear both inside their rewritten mode and in the effective list, sharing the rewritten object.
+
+Rewriting covers expression references, including inline prefixes and nested arms, trait field types, composition and bindings, and push targets. Unresolved names in namespace-only files are reported with that file's path and declaration coordinates, before a root homonym could hide the error. Root-scope unresolved references remain the validation passes' responsibility. Input syntax objects are unchanged.
+
+The public `StormGrammar` constructor accepts an already effective model and explicit name maps, diagnostics and symbols. This supports callers with prepared input and lets validation tests exercise a single module without running upstream stages. It performs no import resolution or rewriting. Use `Build` for frontend output. Qualified effective names remain grammar names; choosing generated identifiers belongs to IR lowering.

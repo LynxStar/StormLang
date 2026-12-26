@@ -1,0 +1,23 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases199
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var contents = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        contents["root/main.storm"] = "token Foo = \"foo\";";
+        var root = "root/main.storm";
+
+        return new ResolutionCase("Imports", "StormImportResolverTests.Resolve_SingleFileNoImports_Succeeds[0]", void, void, contents, root, "True|root/main.storm\nroot/main.storm=File(voidToken(3:Foo@0,1,1String(3:foo)void))\n");
+    }
+}

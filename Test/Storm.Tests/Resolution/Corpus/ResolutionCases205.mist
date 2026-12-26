@@ -1,0 +1,284 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases205
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        result.Add(C1());
+        result.Add(C2());
+        result.Add(C3());
+        result.Add(C4());
+        result.Add(C5());
+        result.Add(C6());
+        result.Add(C7());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a0");
+        var v1 = new StormTokenDecl("Ps7jo8", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("b1");
+        var v3 = new StormTokenDecl("Egfc", v2, 35, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("c2");
+        var v5 = new StormTokenDecl("Sj8x", v4, 54, 4, 1, void);
+        var v6 = new StormStringLiteralExpr("d3");
+        var v7 = new StormTokenDecl("H34pc10yp", v6, 73, 5, 1, void);
+        var v8 = new StormTraitField("f7v93w", "Ps7jo8", StormFieldCardinality.Optional);
+        var v9 = new StormTraitField("kpbh0dtw", "Egfc", StormFieldCardinality.OneOrMore);
+        var v10 = new StormTraitField("hluow7bwg", "Sj8x", StormFieldCardinality.Optional);
+        var v11 = new StormTraitField("q8yh", "H34pc10yp", StormFieldCardinality.ZeroOrMore);
+        var v12 = new StormTraitDecl("Ac454", new List<StormTraitField> { v8, v9, v10, v11 }, new List<string> {  }, 97, 6, 1);
+        var v13 = new StormReferenceExpr("Ps7jo8");
+        var v14 = new StormOptionalExpr(v13);
+        var v15 = new StormLabeledExpr("f7v93w", v14);
+        var v16 = new StormReferenceExpr("Egfc");
+        var v17 = new StormOneOrMoreExpr(v16);
+        var v18 = new StormLabeledExpr("kpbh0dtw", v17);
+        var v19 = new StormReferenceExpr("Sj8x");
+        var v20 = new StormOptionalExpr(v19);
+        var v21 = new StormLabeledExpr("hluow7bwg", v20);
+        var v22 = new StormReferenceExpr("H34pc10yp");
+        var v23 = new StormZeroOrMoreExpr(v22);
+        var v24 = new StormLabeledExpr("q8yh", v23);
+        var v25 = new StormSequenceExpr(new List<StormExpression> { v15, v18, v21, v24 });
+        var v26 = new StormRuleDecl("Tol6j", v25, 174, 7, 1, false, new List<string> { "Ac454" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Ps7jo8"] = v1;
+        names["Egfc"] = v3;
+        names["Sj8x"] = v5;
+        names["H34pc10yp"] = v7;
+        names["Ac454"] = v12;
+        names["Tol6j"] = v26;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v12, v26 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "StormTraitStructuralSatisfactionPropertyTests.P4a_ValidSatisfaction_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C1()
+    {
+        var v0 = new StormStringLiteralExpr("a0");
+        var v1 = new StormTokenDecl("Jwf8z0", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("b1");
+        var v3 = new StormTokenDecl("Ea06mndsh", v2, 35, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("c2");
+        var v5 = new StormTokenDecl("Fh3tez1s", v4, 59, 4, 1, void);
+        var v6 = new StormStringLiteralExpr("d3");
+        var v7 = new StormTokenDecl("Nv2a", v6, 82, 5, 1, void);
+        var v8 = new StormTraitField("gt9cvj", "Jwf8z0", StormFieldCardinality.One);
+        var v9 = new StormTraitField("rmoi7xl", "Ea06mndsh", StormFieldCardinality.OneOrMore);
+        var v10 = new StormTraitField("oikexr61", "Fh3tez1s", StormFieldCardinality.One);
+        var v11 = new StormTraitField("b4uf", "Nv2a", StormFieldCardinality.OneOrMore);
+        var v12 = new StormTraitDecl("Jg3", new List<StormTraitField> { v8, v9, v10, v11 }, new List<string> {  }, 101, 6, 1);
+        var v13 = new StormReferenceExpr("Jwf8z0");
+        var v14 = new StormLabeledExpr("gt9cvj", v13);
+        var v15 = new StormReferenceExpr("Ea06mndsh");
+        var v16 = new StormOneOrMoreExpr(v15);
+        var v17 = new StormLabeledExpr("rmoi7xl", v16);
+        var v18 = new StormReferenceExpr("Fh3tez1s");
+        var v19 = new StormLabeledExpr("oikexr61", v18);
+        var v20 = new StormReferenceExpr("Nv2a");
+        var v21 = new StormOneOrMoreExpr(v20);
+        var v22 = new StormLabeledExpr("b4uf", v21);
+        var v23 = new StormSequenceExpr(new List<StormExpression> { v14, v17, v19, v22 });
+        var v24 = new StormRuleDecl("Cl5568il2", v23, 176, 7, 1, false, new List<string> { "Jg3" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Jwf8z0"] = v1;
+        names["Ea06mndsh"] = v3;
+        names["Fh3tez1s"] = v5;
+        names["Nv2a"] = v7;
+        names["Jg3"] = v12;
+        names["Cl5568il2"] = v24;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v12, v24 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "StormTraitStructuralSatisfactionPropertyTests.P4a_ValidSatisfaction_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C2()
+    {
+        var v0 = new StormStringLiteralExpr("a0");
+        var v1 = new StormTokenDecl("Uuacqevs4", v0, 14, 2, 1, void);
+        var v2 = new StormTraitField("u60", "Uuacqevs4", StormFieldCardinality.Optional);
+        var v3 = new StormTraitDecl("Yjxvqm0hi", new List<StormTraitField> { v2 }, new List<string> {  }, 38, 3, 1);
+        var v4 = new StormReferenceExpr("Uuacqevs4");
+        var v5 = new StormOptionalExpr(v4);
+        var v6 = new StormLabeledExpr("u60", v5);
+        var v7 = new StormRuleDecl("Bhpu", v6, 72, 4, 1, false, new List<string> { "Yjxvqm0hi" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Uuacqevs4"] = v1;
+        names["Yjxvqm0hi"] = v3;
+        names["Bhpu"] = v7;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v7 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "StormTraitStructuralSatisfactionPropertyTests.P4a_ValidSatisfaction_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C3()
+    {
+        var v0 = new StormStringLiteralExpr("a0");
+        var v1 = new StormTokenDecl("U3k62", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("b1");
+        var v3 = new StormTokenDecl("Acbzn8v", v2, 34, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("c2");
+        var v5 = new StormTokenDecl("Flh1mr", v4, 56, 4, 1, void);
+        var v6 = new StormStringLiteralExpr("d3");
+        var v7 = new StormTokenDecl("Ejc", v6, 77, 5, 1, void);
+        var v8 = new StormTraitField("fvu3es", "U3k62", StormFieldCardinality.ZeroOrMore);
+        var v9 = new StormTraitField("lx5nbuuq", "Acbzn8v", StormFieldCardinality.Optional);
+        var v10 = new StormTraitField("nz8", "Flh1mr", StormFieldCardinality.ZeroOrMore);
+        var v11 = new StormTraitField("npq", "Ejc", StormFieldCardinality.Optional);
+        var v12 = new StormTraitDecl("Hur1g6", new List<StormTraitField> { v8, v9, v10, v11 }, new List<string> {  }, 95, 6, 1);
+        var v13 = new StormReferenceExpr("U3k62");
+        var v14 = new StormZeroOrMoreExpr(v13);
+        var v15 = new StormLabeledExpr("fvu3es", v14);
+        var v16 = new StormReferenceExpr("Acbzn8v");
+        var v17 = new StormOptionalExpr(v16);
+        var v18 = new StormLabeledExpr("lx5nbuuq", v17);
+        var v19 = new StormReferenceExpr("Flh1mr");
+        var v20 = new StormZeroOrMoreExpr(v19);
+        var v21 = new StormLabeledExpr("nz8", v20);
+        var v22 = new StormReferenceExpr("Ejc");
+        var v23 = new StormOptionalExpr(v22);
+        var v24 = new StormLabeledExpr("npq", v23);
+        var v25 = new StormSequenceExpr(new List<StormExpression> { v15, v18, v21, v24 });
+        var v26 = new StormRuleDecl("Izvie", v25, 164, 7, 1, false, new List<string> { "Hur1g6" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["U3k62"] = v1;
+        names["Acbzn8v"] = v3;
+        names["Flh1mr"] = v5;
+        names["Ejc"] = v7;
+        names["Hur1g6"] = v12;
+        names["Izvie"] = v26;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v12, v26 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "StormTraitStructuralSatisfactionPropertyTests.P4a_ValidSatisfaction_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C4()
+    {
+        var v0 = new StormStringLiteralExpr("a0");
+        var v1 = new StormTokenDecl("Hyrf", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("b1");
+        var v3 = new StormTokenDecl("Geea5n", v2, 33, 3, 1, void);
+        var v4 = new StormTraitField("xevz1j", "Hyrf", StormFieldCardinality.OneOrMore);
+        var v5 = new StormTraitField("h4ux29l", "Geea5n", StormFieldCardinality.ZeroOrMore);
+        var v6 = new StormTraitDecl("Wqgmr", new List<StormTraitField> { v4, v5 }, new List<string> {  }, 54, 4, 1);
+        var v7 = new StormReferenceExpr("Hyrf");
+        var v8 = new StormOneOrMoreExpr(v7);
+        var v9 = new StormLabeledExpr("xevz1j", v8);
+        var v10 = new StormReferenceExpr("Geea5n");
+        var v11 = new StormZeroOrMoreExpr(v10);
+        var v12 = new StormLabeledExpr("h4ux29l", v11);
+        var v13 = new StormSequenceExpr(new List<StormExpression> { v9, v12 });
+        var v14 = new StormRuleDecl("Fd6vwp", v13, 98, 5, 1, false, new List<string> { "Wqgmr" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Hyrf"] = v1;
+        names["Geea5n"] = v3;
+        names["Wqgmr"] = v6;
+        names["Fd6vwp"] = v14;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v6, v14 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "StormTraitStructuralSatisfactionPropertyTests.P4a_ValidSatisfaction_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C5()
+    {
+        var v0 = new StormStringLiteralExpr("a0");
+        var v1 = new StormTokenDecl("P1ws", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("b1");
+        var v3 = new StormTokenDecl("Ifliqqi", v2, 33, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("c2");
+        var v5 = new StormTokenDecl("Piyhh89k", v4, 55, 4, 1, void);
+        var v6 = new StormStringLiteralExpr("d3");
+        var v7 = new StormTokenDecl("Maf", v6, 78, 5, 1, void);
+        var v8 = new StormTraitField("zzs", "P1ws", StormFieldCardinality.One);
+        var v9 = new StormTraitField("oxusl5", "Ifliqqi", StormFieldCardinality.OneOrMore);
+        var v10 = new StormTraitField("z63563m6", "Piyhh89k", StormFieldCardinality.One);
+        var v11 = new StormTraitField("tuicbv", "Maf", StormFieldCardinality.One);
+        var v12 = new StormTraitDecl("Vaxg8wj", new List<StormTraitField> { v8, v9, v10, v11 }, new List<string> {  }, 96, 6, 1);
+        var v13 = new StormReferenceExpr("P1ws");
+        var v14 = new StormLabeledExpr("zzs", v13);
+        var v15 = new StormReferenceExpr("Ifliqqi");
+        var v16 = new StormOneOrMoreExpr(v15);
+        var v17 = new StormLabeledExpr("oxusl5", v16);
+        var v18 = new StormReferenceExpr("Piyhh89k");
+        var v19 = new StormLabeledExpr("z63563m6", v18);
+        var v20 = new StormReferenceExpr("Maf");
+        var v21 = new StormLabeledExpr("tuicbv", v20);
+        var v22 = new StormSequenceExpr(new List<StormExpression> { v14, v17, v19, v21 });
+        var v23 = new StormRuleDecl("Zpn8", v22, 167, 7, 1, false, new List<string> { "Vaxg8wj" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["P1ws"] = v1;
+        names["Ifliqqi"] = v3;
+        names["Piyhh89k"] = v5;
+        names["Maf"] = v7;
+        names["Vaxg8wj"] = v12;
+        names["Zpn8"] = v23;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v12, v23 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "StormTraitStructuralSatisfactionPropertyTests.P4a_ValidSatisfaction_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C6()
+    {
+        var v0 = new StormStringLiteralExpr("a0");
+        var v1 = new StormTokenDecl("C16am4", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("b1");
+        var v3 = new StormTokenDecl("As2pkxu", v2, 35, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("c2");
+        var v5 = new StormTokenDecl("Pd6bu", v4, 57, 4, 1, void);
+        var v6 = new StormTraitField("hici7qz9", "C16am4", StormFieldCardinality.One);
+        var v7 = new StormTraitField("txzcg2c", "As2pkxu", StormFieldCardinality.Optional);
+        var v8 = new StormTraitField("ncyv35", "Pd6bu", StormFieldCardinality.ZeroOrMore);
+        var v9 = new StormTraitDecl("Le5lokj", new List<StormTraitField> { v6, v7, v8 }, new List<string> {  }, 77, 5, 1);
+        var v10 = new StormReferenceExpr("C16am4");
+        var v11 = new StormLabeledExpr("hici7qz9", v10);
+        var v12 = new StormReferenceExpr("As2pkxu");
+        var v13 = new StormOptionalExpr(v12);
+        var v14 = new StormLabeledExpr("txzcg2c", v13);
+        var v15 = new StormReferenceExpr("Pd6bu");
+        var v16 = new StormZeroOrMoreExpr(v15);
+        var v17 = new StormLabeledExpr("ncyv35", v16);
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v11, v14, v17 });
+        var v19 = new StormRuleDecl("L0mm", v18, 141, 6, 1, false, new List<string> { "Le5lokj" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["C16am4"] = v1;
+        names["As2pkxu"] = v3;
+        names["Pd6bu"] = v5;
+        names["Le5lokj"] = v9;
+        names["L0mm"] = v19;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v19 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "StormTraitStructuralSatisfactionPropertyTests.P4a_ValidSatisfaction_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C7()
+    {
+        var v0 = new StormStringLiteralExpr("a0");
+        var v1 = new StormTokenDecl("Dmi2s", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("b1");
+        var v3 = new StormTokenDecl("Lczbc", v2, 34, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("c2");
+        var v5 = new StormTokenDecl("Arztp8y", v4, 54, 4, 1, void);
+        var v6 = new StormTraitField("br3uh", "Dmi2s", StormFieldCardinality.ZeroOrMore);
+        var v7 = new StormTraitField("talf68i", "Lczbc", StormFieldCardinality.One);
+        var v8 = new StormTraitField("kyolmrto", "Arztp8y", StormFieldCardinality.One);
+        var v9 = new StormTraitDecl("Qjel9sw0z", new List<StormTraitField> { v6, v7, v8 }, new List<string> {  }, 76, 5, 1);
+        var v10 = new StormReferenceExpr("Dmi2s");
+        var v11 = new StormZeroOrMoreExpr(v10);
+        var v12 = new StormLabeledExpr("br3uh", v11);
+        var v13 = new StormReferenceExpr("Lczbc");
+        var v14 = new StormLabeledExpr("talf68i", v13);
+        var v15 = new StormReferenceExpr("Arztp8y");
+        var v16 = new StormLabeledExpr("kyolmrto", v15);
+        var v17 = new StormSequenceExpr(new List<StormExpression> { v12, v14, v16 });
+        var v18 = new StormRuleDecl("Z1j", v17, 139, 6, 1, false, new List<string> { "Qjel9sw0z" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Dmi2s"] = v1;
+        names["Lczbc"] = v3;
+        names["Arztp8y"] = v5;
+        names["Qjel9sw0z"] = v9;
+        names["Z1j"] = v18;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v18 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "StormTraitStructuralSatisfactionPropertyTests.P4a_ValidSatisfaction_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+}

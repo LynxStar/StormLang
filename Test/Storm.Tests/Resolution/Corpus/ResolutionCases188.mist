@@ -1,0 +1,36 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases188
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("tokens.storm", "Tok", 14, 2, 1);
+        var v2 = new StormQualifiedReferenceExpr("Tok", "Ident");
+        var v3 = new StormRuleDecl("Start", v2, 44, 3, 1, false, void);
+        var v4 = new StormFile(v0, new List<StormImport> { v1 }, new List<StormDeclaration> { v3 });
+        files["root/main.storm"] = v4;
+        ordered.Add(new ResolvedFile("root/main.storm", v4));
+        var v5 = new StormCharClassExpr("[a-z]");
+        var v6 = new StormOneOrMoreExpr(v5);
+        var v7 = new StormTokenDecl("Ident", v6, 0, 1, 1, void);
+        var v8 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v7 });
+        files["root/tokens.storm"] = v8;
+        ordered.Add(new ResolvedFile("root/tokens.storm", v8));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "StormGrammarTests.Build_NamespacedImport_DeclarationsAccessibleViaQualifiedName[0]", void, resolution, void, void, "True|Test|default\nFile(voidRule(5:Start@44,3,1Reference(9:Tok.Ident)Falsevoid)Token(9:Tok.Ident@0,1,1One(Class(5:[a-z]))void))\n\nTok.Ident=1\n");
+    }
+}

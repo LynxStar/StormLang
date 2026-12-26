@@ -1,0 +1,41 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases186
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("common.storm", void, 14, 2, 1);
+        var v2 = new StormImport("extra.storm", "Ex", 37, 3, 1);
+        var v3 = new StormStringLiteralExpr("main");
+        var v4 = new StormTokenDecl("Main", v3, 65, 4, 1, void);
+        var v5 = new StormFile(v0, new List<StormImport> { v1, v2 }, new List<StormDeclaration> { v4 });
+        files["root/main.storm"] = v5;
+        ordered.Add(new ResolvedFile("root/main.storm", v5));
+        var v6 = new StormStringLiteralExpr("common");
+        var v7 = new StormTokenDecl("Common", v6, 0, 1, 1, void);
+        var v8 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v7 });
+        files["root/common.storm"] = v8;
+        ordered.Add(new ResolvedFile("root/common.storm", v8));
+        var v9 = new StormStringLiteralExpr("extra");
+        var v10 = new StormTokenDecl("Extra", v9, 0, 1, 1, void);
+        var v11 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v10 });
+        files["root/extra.storm"] = v11;
+        ordered.Add(new ResolvedFile("root/extra.storm", v11));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "StormGrammarTests.Build_MixedNamespacedAndUnnamespaced_BothAccessible[0]", void, resolution, void, void, "True|Test|default\nFile(voidToken(6:Common@0,1,1String(6:common)void)Token(4:Main@65,4,1String(4:main)void)Token(8:Ex.Extra@0,1,1String(5:extra)void))\n\nEx.Extra=2\n");
+    }
+}

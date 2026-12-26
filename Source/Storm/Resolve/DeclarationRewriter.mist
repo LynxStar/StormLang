@@ -1,0 +1,132 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+
+namespace Storm.Resolve;
+
+internal sealed class DeclarationRewriter
+{
+    private readonly ImportScope scope;
+    private readonly EffectiveNames naming;
+    private readonly List<StormDiagnostic>? unresolved;
+    private readonly DeclaredSymbol owner;
+    private readonly string ownerName;
+
+    public DeclarationRewriter(ImportScope scope, EffectiveNames naming, List<StormDiagnostic>? unresolved, DeclaredSymbol owner)
+    {
+        this.scope = scope;
+        this.naming = naming;
+        this.unresolved = unresolved;
+        this.owner = owner;
+        ownerName = naming.Names[owner.Id];
+    }
+
+    public StormDeclaration Rewrite()
+    {
+        var decl = owner.Declaration;
+        var name = ownerName;
+        if(decl is StormRuleDecl rule) { return new StormRuleDecl(name, Expression(rule.Body), rule.Offset, rule.Line, rule.Column, rule.IsMemo, Names(rule.TraitBindings)); }
+        if(decl is StormTokenDecl token) { return new StormTokenDecl(name, Expression(token.Body), token.Offset, token.Line, token.Column, Action(token.Action)); }
+        if(decl is StormHiddenTokenDecl hidden) { return new StormHiddenTokenDecl(name, Expression(hidden.Body), hidden.Offset, hidden.Line, hidden.Column, Action(hidden.Action)); }
+        if(decl is StormFragmentDecl fragment) { return new StormFragmentDecl(name, Expression(fragment.Body), fragment.Offset, fragment.Line, fragment.Column); }
+        if(decl is StormTraitDecl traitDecl)
+        {
+            var members = new List<StormTraitField>();
+            foreach(var member in traitDecl.Fields) { members.Add(new StormTraitField(member.FieldName, Name(member.TypeName), member.Cardinality)); }
+            return new StormTraitDecl(name, members, Names(traitDecl.ComposedTraits) ?? new List<string>(), decl.Offset, decl.Line, decl.Column);
+        }
+        return decl;
+    }
+
+    private StormModeAction? Action(StormModeAction? action)
+    {
+        if(action is StormPushAction push && push.ModeName != "default")
+        {
+            if(scope.Find(push.ModeName) is DeclaredSymbol mode) { return new StormPushAction(naming.Names[mode.Id]); }
+            Report(StormDiagnosticIds.STORM_UNDEFINED_MODE, $"Push action references undefined mode '{push.ModeName}'");
+        }
+        return action;
+    }
+
+    private IReadOnlyList<string>? Names(IReadOnlyList<string>? written)
+    {
+        if(written is IReadOnlyList<string> values)
+        {
+            var result = new List<string>();
+            foreach(var value in values) { result.Add(Name(value)); }
+            return result;
+        }
+        return void;
+    }
+
+    private string Name(string written)
+    {
+        if(Find(written) is DeclaredSymbol target) { return naming.Names[target.Id]; }
+        Report(StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, $"Undefined reference '{written}' in declaration '{ownerName}'");
+        return written;
+    }
+
+    private DeclaredSymbol? Find(string written)
+    {
+        var dot = StormText.IndexOf(written, '.');
+        if(dot < 0) { return scope.Find(written); }
+        return FindQualified(StormText.Slice(written, 0, dot), StormText.Slice(written, dot + 1, written.Length - dot - 1));
+    }
+
+    private DeclaredSymbol? FindQualified(string alias, string name)
+    {
+        foreach(var imported in scope.Aliases)
+        {
+            if(imported.Alias == alias && naming.ScopeOf(imported.Path).Find(name) is DeclaredSymbol found) { return found; }
+        }
+        return void;
+    }
+
+    private StormExpression Reference(StormExpression written, DeclaredSymbol? target, string undefined)
+    {
+        if(target is DeclaredSymbol symbol) { return new StormReferenceExpr(naming.Names[symbol.Id]); }
+        Report(StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, undefined + $" in declaration '{ownerName}'");
+        return written;
+    }
+
+    private StormExpression Expression(StormExpression expression)
+    {
+        if(expression is StormReferenceExpr reference) { return Reference(reference, scope.Find(reference.Name), $"Undefined reference '{reference.Name}'"); }
+        if(expression is StormQualifiedReferenceExpr qualified)
+        {
+            return Reference(qualified, FindQualified(qualified.Qualifier, qualified.Name), $"Undefined qualified reference '{qualified.Qualifier}.{qualified.Name}'");
+        }
+        if(expression is StormSequenceExpr sequence) { return new StormSequenceExpr(Expressions(sequence.Elements)); }
+        if(expression is StormAlternationExpr alternation) { return new StormAlternationExpr(Expressions(alternation.Alternatives)); }
+        if(expression is StormOptionalExpr optional) { return new StormOptionalExpr(Expression(optional.Inner)); }
+        if(expression is StormZeroOrMoreExpr zero) { return new StormZeroOrMoreExpr(Expression(zero.Inner)); }
+        if(expression is StormOneOrMoreExpr one) { return new StormOneOrMoreExpr(Expression(one.Inner)); }
+        if(expression is StormGroupExpr group) { return new StormGroupExpr(Expression(group.Inner)); }
+        if(expression is StormPredicateExpr predicate) { return new StormPredicateExpr(Expression(predicate.Inner), predicate.IsNegated); }
+        if(expression is StormLabeledExpr labeled) { return new StormLabeledExpr(labeled.Label, Expression(labeled.Element)); }
+        if(expression is StormNamedAlternative named) { return new StormNamedAlternative(Expression(named.Expression), named.AlternativeName, Names(named.TraitBindings)); }
+        if(expression is StormInlineBlockExpr block)
+        {
+            var prefix = Expression(block.Prefix);
+            var arms = new List<StormInlineArm>();
+            foreach(var arm in block.Arms) { arms.Add(new StormInlineArm(Expression(arm.Expression), arm.AlternativeName, arm.Label)); }
+            return new StormInlineBlockExpr(prefix, arms, block.Offset, block.Line, block.Column);
+        }
+        return expression;
+    }
+
+    private List<StormExpression> Expressions(IReadOnlyList<StormExpression> expressions)
+    {
+        var result = new List<StormExpression>();
+        foreach(var expression in expressions) { result.Add(Expression(expression)); }
+        return result;
+    }
+
+    private void Report(string id, string message)
+    {
+        if(unresolved is List<StormDiagnostic> diagnostics)
+        {
+            diagnostics.Add(new StormDiagnostic(id, StormDiagnosticSeverity.Error, message, owner.FilePath, owner.Declaration.Line, owner.Declaration.Column));
+        }
+    }
+}

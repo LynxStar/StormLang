@@ -1,0 +1,101 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases94
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        result.Add(C1());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("X", v0, 0, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("y");
+        var v3 = new StormTokenDecl("Y", v2, 0, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("x");
+        var v5 = new StormFragmentDecl("F", v4, 0, 4, 1);
+        var v6 = new StormReferenceExpr("X");
+        var v7 = new StormRuleDecl("P", v6, 0, 5, 1, false, void);
+        var v8 = new StormReferenceExpr("P");
+        var v9 = new StormReferenceExpr("Y");
+        var v10 = new StormSequenceExpr(new List<StormExpression> { v8, v9 });
+        var v11 = new StormRuleDecl("Arm", v10, 0, 6, 1, false, void);
+        var v12 = new StormStringLiteralExpr("x");
+        var v13 = new StormRuleDecl("LiteralPrefix", v12, 0, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("x");
+        var v15 = new StormReferenceExpr("Y");
+        var v16 = new StormSequenceExpr(new List<StormExpression> { v14, v15 });
+        var v17 = new StormRuleDecl("LiteralArm", v16, 0, 8, 1, false, void);
+        var v18 = new StormReferenceExpr("Y");
+        var v19 = new StormRuleDecl("Different", v18, 0, 9, 1, false, void);
+        var v20 = new StormReferenceExpr("Missing");
+        var v21 = new StormReferenceExpr("X");
+        var v22 = new StormAlternationExpr(new List<StormExpression> { v20, v21 });
+        var v23 = new StormRuleDecl("Start", v22, 0, 10, 3, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["X"] = v1;
+        names["Y"] = v3;
+        names["F"] = v5;
+        names["P"] = v7;
+        names["Arm"] = v11;
+        names["LiteralPrefix"] = v13;
+        names["LiteralArm"] = v17;
+        names["Different"] = v19;
+        names["Start"] = v23;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v11, v13, v17, v19, v23 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("NameResolutionPass", "NameResolutionPassTests.InlineBlockReferencesUseTheSameDiagnosticAsStandaloneReferences[1]", grammar, void, void, void, "9:STORM0004Error52:Undefined reference 'Missing' in declaration 'Start'void@10,3");
+    }
+    private static ResolutionCase C1()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("X", v0, 0, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("y");
+        var v3 = new StormTokenDecl("Y", v2, 0, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("x");
+        var v5 = new StormFragmentDecl("F", v4, 0, 4, 1);
+        var v6 = new StormReferenceExpr("X");
+        var v7 = new StormRuleDecl("P", v6, 0, 5, 1, false, void);
+        var v8 = new StormReferenceExpr("P");
+        var v9 = new StormReferenceExpr("Y");
+        var v10 = new StormSequenceExpr(new List<StormExpression> { v8, v9 });
+        var v11 = new StormRuleDecl("Arm", v10, 0, 6, 1, false, void);
+        var v12 = new StormStringLiteralExpr("x");
+        var v13 = new StormRuleDecl("LiteralPrefix", v12, 0, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("x");
+        var v15 = new StormReferenceExpr("Y");
+        var v16 = new StormSequenceExpr(new List<StormExpression> { v14, v15 });
+        var v17 = new StormRuleDecl("LiteralArm", v16, 0, 8, 1, false, void);
+        var v18 = new StormReferenceExpr("Y");
+        var v19 = new StormRuleDecl("Different", v18, 0, 9, 1, false, void);
+        var v20 = new StormReferenceExpr("P");
+        var v21 = new StormReferenceExpr("Arm");
+        var v22 = new StormInlineArm(v21, "First", void);
+        var v23 = new StormReferenceExpr("Missing");
+        var v24 = new StormInlineArm(v23, "Armed", void);
+        var v25 = new StormInlineBlockExpr(v20, new List<StormInlineArm> { v22, v24 }, 0, 10, 17);
+        var v26 = new StormReferenceExpr("X");
+        var v27 = new StormAlternationExpr(new List<StormExpression> { v25, v26 });
+        var v28 = new StormRuleDecl("Start", v27, 0, 10, 3, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["X"] = v1;
+        names["Y"] = v3;
+        names["F"] = v5;
+        names["P"] = v7;
+        names["Arm"] = v11;
+        names["LiteralPrefix"] = v13;
+        names["LiteralArm"] = v17;
+        names["Different"] = v19;
+        names["Start"] = v28;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v11, v13, v17, v19, v28 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("NameResolutionPass", "NameResolutionPassTests.InlineBlockReferencesUseTheSameDiagnosticAsStandaloneReferences[1]", grammar, void, void, void, "9:STORM0004Error52:Undefined reference 'Missing' in declaration 'Start'void@10,3");
+    }
+}

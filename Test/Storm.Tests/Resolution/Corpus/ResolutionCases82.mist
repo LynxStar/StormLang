@@ -1,0 +1,33 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases82
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("+");
+        var v1 = new StormTokenDecl("Plus", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("Expr");
+        var v3 = new StormReferenceExpr("Plus");
+        var v4 = new StormReferenceExpr("Expr");
+        var v5 = new StormSequenceExpr(new List<StormExpression> { v2, v3, v4 });
+        var v6 = new StormStringLiteralExpr("x");
+        var v7 = new StormAlternationExpr(new List<StormExpression> { v5, v6 });
+        var v8 = new StormRuleDecl("Expr", v7, 32, 3, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Plus"] = v1;
+        names["Expr"] = v8;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v8 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("LeftRecursionPass", "LeftRecursionPassTests.DirectLeftRecursion_EmitsDiagnostic[0]", grammar, void, void, void, "9:STORM0005Error37:Left-recursion detected: Expr -> Exprvoid@3,1");
+    }
+}

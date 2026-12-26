@@ -1,0 +1,28 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases229
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("foo");
+        var v1 = new StormTokenDecl("Foo", v0, 14, 2, 1, void);
+        var v2 = new StormTraitField("x", "Foo", StormFieldCardinality.One);
+        var v3 = new StormTraitDecl("B", new List<StormTraitField> { v2 }, new List<string> { "NonExistent" }, 33, 3, 1);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Foo"] = v1;
+        names["B"] = v3;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.UnresolvedComposedTrait_EmitsSTORM0023[0]", grammar, void, void, void, "9:STORM0023Error62:Trait 'B' composes 'NonExistent' which is not a declared traitvoid@3,1");
+    }
+}

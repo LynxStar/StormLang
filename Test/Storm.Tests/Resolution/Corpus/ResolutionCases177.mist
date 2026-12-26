@@ -1,0 +1,36 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases177
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("b.storm", void, 14, 2, 1);
+        var v2 = new StormStringLiteralExpr("a");
+        var v3 = new StormTokenDecl("A", v2, 32, 3, 1, void);
+        var v4 = new StormFile(v0, new List<StormImport> { v1 }, new List<StormDeclaration> { v3 });
+        files["root/a.storm"] = v4;
+        ordered.Add(new ResolvedFile("root/a.storm", v4));
+        var v5 = new StormImport("a.storm", void, 0, 1, 1);
+        var v6 = new StormStringLiteralExpr("b");
+        var v7 = new StormTokenDecl("B", v6, 18, 2, 1, void);
+        var v8 = new StormFile(void, new List<StormImport> { v5 }, new List<StormDeclaration> { v7 });
+        files["root/b.storm"] = v8;
+        ordered.Add(new ResolvedFile("root/b.storm", v8));
+        var resolution = new ImportResolutionResult("root/a.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "StormGrammarTests.Build_CyclicImports_ProducesCorrectGrammar[0]", void, resolution, void, void, "True|Test|default\nFile(voidToken(1:B@18,2,1String(1:b)void)Token(1:A@32,3,1String(1:a)void))\n\n");
+    }
+}

@@ -1,0 +1,35 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases181
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("a.storm", void, 14, 2, 1);
+        var v2 = new StormStringLiteralExpr("main");
+        var v3 = new StormTokenDecl("Dup", v2, 32, 3, 1, void);
+        var v4 = new StormFile(v0, new List<StormImport> { v1 }, new List<StormDeclaration> { v3 });
+        files["root/main.storm"] = v4;
+        ordered.Add(new ResolvedFile("root/main.storm", v4));
+        var v5 = new StormStringLiteralExpr("a");
+        var v6 = new StormTokenDecl("Dup", v5, 0, 1, 1, void);
+        var v7 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v6 });
+        files["root/a.storm"] = v7;
+        ordered.Add(new ResolvedFile("root/a.storm", v7));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "StormGrammarTests.Build_DuplicateNameBetweenRootAndImport_EmitsDuplicateNameDiagnostic[0]", void, resolution, void, void, "False|Test|default\nFile(voidToken(3:Dup@0,1,1String(1:a)void))\n9:STORM0003Error113:Duplicate declaration name 'Dup': first declared in 'root/a.storm' at 1:1, redeclared in 'root/main.storm' at 3:115:root/main.storm@3,1\n");
+    }
+}

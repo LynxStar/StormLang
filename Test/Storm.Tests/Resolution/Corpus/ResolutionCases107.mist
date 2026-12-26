@@ -1,0 +1,44 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases107
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("tokens.storm", void, 0, 1, 1);
+        var v2 = new StormImport("lib.storm", "L", 0, 1, 1);
+        var v3 = new StormQualifiedReferenceExpr("L", "Bar");
+        var v4 = new StormQualifiedReferenceExpr("L", "C");
+        var v5 = new StormSequenceExpr(new List<StormExpression> { v3, v4 });
+        var v6 = new StormRuleDecl("Start", v5, 0, 1, 1, false, void);
+        var v7 = new StormFile(v0, new List<StormImport> { v1, v2 }, new List<StormDeclaration> { v6 });
+        files["root/main.storm"] = v7;
+        ordered.Add(new ResolvedFile("root/main.storm", v7));
+        var v8 = new StormStringLiteralExpr("c");
+        var v9 = new StormTokenDecl("C", v8, 0, 1, 1, void);
+        var v10 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v9 });
+        files["root/tokens.storm"] = v10;
+        ordered.Add(new ResolvedFile("root/tokens.storm", v10));
+        var v11 = new StormImport("tokens.storm", void, 0, 1, 1);
+        var v12 = new StormReferenceExpr("C");
+        var v13 = new StormRuleDecl("Bar", v12, 0, 1, 1, false, void);
+        var v14 = new StormFile(void, new List<StormImport> { v11 }, new List<StormDeclaration> { v13 });
+        files["root/lib.storm"] = v14;
+        ordered.Add(new ResolvedFile("root/lib.storm", v14));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "NamespacedImportTests.ADeclarationTheRootAlsoImportsPlainlyKeepsItsPlainName[0]", void, resolution, void, void, "True|Test|default\nFile(voidToken(1:C@0,1,1String(1:c)void)Rule(5:Start@0,1,1Sequence(Reference(5:L.Bar)Reference(1:C))Falsevoid)Rule(5:L.Bar@0,1,1Reference(1:C)Falsevoid))\n\nL.Bar=2\nL.C=0\n");
+    }
+}

@@ -1,0 +1,259 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.Validate;
+
+public static class TraitValidationPass
+{
+    public static List<StormDiagnostic> Run(StormGrammar grammar)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        var traits = new Dictionary<string, StormTraitDecl>();
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormTraitDecl traitDecl) { traits[traitDecl.Name] = traitDecl; }
+        }
+        foreach(var traitDecl in traits.Values)
+        {
+            foreach(var member in traitDecl.Fields)
+            {
+                var resolved = grammar.LookupByName(member.TypeName);
+                if(resolved is void || resolved is StormFragmentDecl)
+                {
+                    Report(diagnostics, StormDiagnosticIds.STORM_TRAIT_FIELD_UNRESOLVED,
+                        $"Trait field type '{member.TypeName}' in trait '{traitDecl.Name}' cannot be resolved to a token or rule", traitDecl);
+                }
+            }
+            foreach(var composed in traitDecl.ComposedTraits)
+            {
+                if(!traits.ContainsKey(composed))
+                {
+                    Report(diagnostics, StormDiagnosticIds.STORM_TRAIT_COMPOSED_UNRESOLVED,
+                        $"Trait '{traitDecl.Name}' composes '{composed}' which is not a declared trait", traitDecl);
+                }
+            }
+            Conflicts(traitDecl, traits, diagnostics);
+        }
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormRuleDecl rule && rule.TraitBindings is IReadOnlyList<string> bindings && bindings.Count > 0)
+            {
+                RuleBindings(rule, bindings, traits, grammar, diagnostics);
+            }
+        }
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormRuleDecl rule && rule.Body is StormAlternationExpr alternation)
+            {
+                foreach(var alternative in alternation.Alternatives)
+                {
+                    if(alternative is StormNamedAlternative named && named.TraitBindings is IReadOnlyList<string> bindings && bindings.Count > 0)
+                    {
+                        var resolved = Bindings(bindings, traits, rule, $"alternative '{named.AlternativeName}' of rule '{rule.Name}'", diagnostics);
+                        var fields = Fields(named.Expression);
+                        foreach(var traitDecl in resolved) { Satisfaction(rule, traitDecl, traits, fields, $"Alternative '{named.AlternativeName}' of rule '{rule.Name}'", diagnostics); }
+                    }
+                }
+            }
+        }
+        return diagnostics;
+    }
+
+    private static void Conflicts(StormTraitDecl traitDecl, Dictionary<string, StormTraitDecl> traits, List<StormDiagnostic> diagnostics)
+    {
+        var seen = new Dictionary<string, StormTraitField>();
+        foreach(var composed in traitDecl.ComposedTraits)
+        {
+            if(traits.ContainsKey(composed))
+            {
+                foreach(var member in AllFields(traits[composed], traits))
+                {
+                    if(seen.ContainsKey(member.FieldName)) { Conflict(traitDecl, seen[member.FieldName], member, diagnostics); }
+                    else { seen[member.FieldName] = member; }
+                }
+            }
+        }
+        foreach(var member in traitDecl.Fields)
+        {
+            if(seen.ContainsKey(member.FieldName)) { Conflict(traitDecl, seen[member.FieldName], member, diagnostics); }
+        }
+    }
+
+    private static void Conflict(StormTraitDecl traitDecl, StormTraitField first, StormTraitField member, List<StormDiagnostic> diagnostics)
+    {
+        if(first.TypeName != member.TypeName || first.Cardinality != member.Cardinality)
+        {
+            Report(diagnostics, StormDiagnosticIds.STORM_TRAIT_FIELD_CONFLICT,
+                $"Trait '{traitDecl.Name}' has conflicting definitions for field '{member.FieldName}' from composed traits", traitDecl);
+        }
+    }
+
+    private static List<StormTraitDecl> Bindings(IReadOnlyList<string> bindings, Dictionary<string, StormTraitDecl> traits, StormRuleDecl rule, string subject, List<StormDiagnostic> diagnostics)
+    {
+        var resolved = new List<StormTraitDecl>();
+        foreach(var binding in bindings)
+        {
+            if(traits.ContainsKey(binding)) { resolved.Add(traits[binding]); }
+            else
+            {
+                Report(diagnostics, StormDiagnosticIds.STORM_TRAIT_BINDING_UNRESOLVED,
+                    $"Trait binding '{binding}' on {subject} cannot be resolved to a declared trait", rule);
+            }
+        }
+        return resolved;
+    }
+
+    private static void RuleBindings(StormRuleDecl rule, IReadOnlyList<string> bindings, Dictionary<string, StormTraitDecl> traits, StormGrammar grammar, List<StormDiagnostic> diagnostics)
+    {
+        var resolved = Bindings(bindings, traits, rule, $"rule '{rule.Name}'", diagnostics);
+        if(resolved.Count == 0) { return; }
+        if(rule.Body is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives)
+            {
+                if(alternative is StormNamedAlternative)
+                {
+                    Report(diagnostics, StormDiagnosticIds.STORM_TRAIT_MULTI_ALT, $"Rule '{rule.Name}' has named alternatives and cannot bind traits", rule);
+                    return;
+                }
+            }
+        }
+        if(InlineBody(rule.Body) is StormInlineBlockExpr block)
+        {
+            foreach(var arm in block.LeafArms())
+            {
+                var expression = PrefixShape.Unlabelled(arm.Expression);
+                if(expression is StormReferenceExpr reference && grammar.LookupByName(reference.Name) is StormRuleDecl target)
+                {
+                    var fields = Fields(target.Body);
+                    foreach(var traitDecl in resolved)
+                    {
+                        if(!Satisfies(traitDecl, traits, fields))
+                        {
+                            Report(diagnostics, StormDiagnosticIds.STORM_TRAIT_INLINE_ARM_UNSATISFIED,
+                                $"Inline arm target rule '{reference.Name}' does not satisfy trait '{traitDecl.Name}' bound on rule '{rule.Name}'", rule);
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            var fields = Fields(rule.Body);
+            foreach(var traitDecl in resolved) { Satisfaction(rule, traitDecl, traits, fields, $"Rule '{rule.Name}'", diagnostics); }
+        }
+    }
+
+    private static StormInlineBlockExpr? InlineBody(StormExpression body)
+    {
+        if(body is StormInlineBlockExpr block) { return block; }
+        if(body is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives)
+            {
+                var expression = alternative;
+                if(alternative is StormNamedAlternative named) { expression = named.Expression; }
+                if(expression is StormInlineBlockExpr block) { return block; }
+            }
+        }
+        return void;
+    }
+
+    private static void Satisfaction(StormRuleDecl rule, StormTraitDecl traitDecl, Dictionary<string, StormTraitDecl> traits, Dictionary<string, StormTraitField> fields, string subject, List<StormDiagnostic> diagnostics)
+    {
+        foreach(var member in AllFields(traitDecl, traits))
+        {
+            if(!fields.ContainsKey(member.FieldName))
+            {
+                Report(diagnostics, StormDiagnosticIds.STORM_TRAIT_FIELD_MISSING,
+                    $"{subject} binds trait '{traitDecl.Name}' but is missing field '{member.FieldName}'", rule);
+            }
+            else
+            {
+                var actual = fields[member.FieldName];
+                if(actual.TypeName != member.TypeName || actual.Cardinality != member.Cardinality)
+                {
+                    Report(diagnostics, StormDiagnosticIds.STORM_TRAIT_FIELD_MISMATCH,
+                        $"{subject} field '{member.FieldName}' has type '{Signature(actual)}' but trait '{traitDecl.Name}' requires '{Signature(member)}'", rule);
+                }
+            }
+        }
+    }
+
+    private static bool Satisfies(StormTraitDecl traitDecl, Dictionary<string, StormTraitDecl> traits, Dictionary<string, StormTraitField> fields)
+    {
+        foreach(var member in AllFields(traitDecl, traits))
+        {
+            if(!fields.ContainsKey(member.FieldName)) { return false; }
+            var actual = fields[member.FieldName];
+            if(actual.TypeName != member.TypeName || actual.Cardinality != member.Cardinality) { return false; }
+        }
+        return true;
+    }
+
+    private static List<StormTraitField> AllFields(StormTraitDecl traitDecl, Dictionary<string, StormTraitDecl> traits)
+    {
+        var seen = new Dictionary<string, StormTraitField>();
+        foreach(var composed in traitDecl.ComposedTraits)
+        {
+            if(traits.ContainsKey(composed))
+            {
+                foreach(var member in AllFields(traits[composed], traits))
+                {
+                    if(!seen.ContainsKey(member.FieldName)) { seen[member.FieldName] = member; }
+                }
+            }
+        }
+        foreach(var member in traitDecl.Fields) { seen[member.FieldName] = member; }
+        return new List<StormTraitField>(seen.Values);
+    }
+
+    private static Dictionary<string, StormTraitField> Fields(StormExpression body)
+    {
+        var result = new Dictionary<string, StormTraitField>();
+        Labels(body, result);
+        return result;
+    }
+
+    private static void Labels(StormExpression expression, Dictionary<string, StormTraitField> fields)
+    {
+        if(expression is StormLabeledExpr labeled)
+        {
+            var inner = labeled.Element;
+            var cardinality = StormFieldCardinality.One;
+            if(inner is StormOptionalExpr optional) { inner = optional.Inner; cardinality = StormFieldCardinality.Optional; }
+            else if(inner is StormZeroOrMoreExpr zero) { inner = zero.Inner; cardinality = StormFieldCardinality.ZeroOrMore; }
+            else if(inner is StormOneOrMoreExpr one) { inner = one.Inner; cardinality = StormFieldCardinality.OneOrMore; }
+            if(inner is StormReferenceExpr reference) { fields[labeled.Label] = new StormTraitField(labeled.Label, reference.Name, cardinality); }
+        }
+        else if(expression is StormSequenceExpr sequence)
+        {
+            foreach(var element in sequence.Elements) { Labels(element, fields); }
+        }
+        else if(expression is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives) { Labels(alternative, fields); }
+        }
+        else if(expression is StormOptionalExpr optional) { Labels(optional.Inner, fields); }
+        else if(expression is StormGroupExpr group) { Labels(group.Inner, fields); }
+        else if(expression is StormNamedAlternative named) { Labels(named.Expression, fields); }
+    }
+
+    private static string Signature(StormTraitField member)
+    {
+        return member.TypeName + (member.Cardinality switch
+        {
+            StormFieldCardinality.Optional => "?",
+            StormFieldCardinality.ZeroOrMore => "*",
+            StormFieldCardinality.OneOrMore => "+",
+            _ => "",
+        });
+    }
+
+    private static void Report(List<StormDiagnostic> diagnostics, string id, string message, StormDeclaration declaration)
+    {
+        diagnostics.Add(new StormDiagnostic(id, StormDiagnosticSeverity.Error, message, void, declaration.Line, declaration.Column));
+    }
+}

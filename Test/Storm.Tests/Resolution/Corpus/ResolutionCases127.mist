@@ -1,0 +1,39 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases127
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 0, 1, 1, void);
+        var v2 = new StormReferenceExpr("A");
+        var v3 = new StormRuleDecl("Foo", v2, 0, 1, 1, false, void);
+        var v4 = new StormReferenceExpr("L.Foo");
+        var v5 = new StormRuleDecl("Start", v4, 0, 1, 1, false, void);
+        var v6 = new StormStringLiteralExpr("b");
+        var v7 = new StormTokenDecl("L.B", v6, 0, 1, 1, void);
+        var v8 = new StormReferenceExpr("L.Foo");
+        var v9 = new StormReferenceExpr("L.B");
+        var v10 = new StormSequenceExpr(new List<StormExpression> { v8, v9 });
+        var v11 = new StormRuleDecl("L.Foo", v10, 0, 1, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["Foo"] = v3;
+        names["Start"] = v5;
+        names["L.Foo"] = v11;
+        names["L.B"] = v7;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v11 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("LeftRecursionPass", "NamespacedImportTests.LeftRecursionIsSoughtThroughTheRulesAnImportedFileNames[0]", grammar, void, void, void, "9:STORM0005Error39:Left-recursion detected: L.Foo -> L.Foovoid@1,1");
+    }
+}

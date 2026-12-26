@@ -1,0 +1,30 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases173
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("X", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("X");
+        var v3 = new StormReferenceExpr("X");
+        var v4 = new StormAlternationExpr(new List<StormExpression> { v2, v3 });
+        var v5 = new StormRuleDecl("Start", v4, 29, 3, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["X"] = v1;
+        names["Start"] = v5;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v5 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "ReachabilityPassTests.UnreachableAlternative_EmitsError[0]", grammar, void, void, void, "9:STORM0006Error105:Alternative 2 in rule 'Start' is unreachable; an earlier alternative succeeds on every input it can matchvoid@3,1");
+    }
+}

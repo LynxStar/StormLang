@@ -1,0 +1,86 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Validate;
+using Xunit;
+
+[Trait("Tier", "2")]
+public class TraitSatisfactionProperties
+{
+    [Theory]
+    [InlineData(StormFieldCardinality.One)]
+    [InlineData(StormFieldCardinality.Optional)]
+    [InlineData(StormFieldCardinality.ZeroOrMore)]
+    [InlineData(StormFieldCardinality.OneOrMore)]
+    public void EveryMatchingFieldSatisfiesTheTrait(StormFieldCardinality cardinality)
+    {
+        for(var count = 1; count <= 5; count = count + 1)
+        {
+            Assert.Empty((System.Collections.IEnumerable)TraitValidationPass.Run(GrammarInput.Effective(Declarations(count, cardinality, -1, false))));
+        }
+    }
+
+    [Theory]
+    [InlineData(StormFieldCardinality.One)]
+    [InlineData(StormFieldCardinality.Optional)]
+    [InlineData(StormFieldCardinality.ZeroOrMore)]
+    [InlineData(StormFieldCardinality.OneOrMore)]
+    public void EveryMissingFieldIsReportedAtTheBinding(StormFieldCardinality cardinality)
+    {
+        for(var count = 1; count <= 5; count = count + 1)
+        {
+            for(var missing = 0; missing < count; missing = missing + 1)
+            {
+                var diagnostic = Assert.Single<StormDiagnostic>(TraitValidationPass.Run(GrammarInput.Effective(Declarations(count, cardinality, missing, false))));
+                Assert.Equal(StormDiagnosticIds.STORM_TRAIT_FIELD_MISSING, diagnostic.Id);
+                Assert.Equal($"Rule 'Use' binds trait 'Contract' but is missing field 'f{missing}'", diagnostic.Message);
+                Assert.Equal(100, diagnostic.Line);
+                Assert.Equal(3, diagnostic.Column);
+                Assert.True(diagnostic.FilePath is void);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(StormFieldCardinality.One)]
+    [InlineData(StormFieldCardinality.Optional)]
+    [InlineData(StormFieldCardinality.ZeroOrMore)]
+    [InlineData(StormFieldCardinality.OneOrMore)]
+    public void AFieldOfTheWrongTypeNeverSatisfiesTheTrait(StormFieldCardinality cardinality)
+    {
+        for(var count = 1; count <= 5; count = count + 1)
+        {
+            var diagnostics = TraitValidationPass.Run(GrammarInput.Effective(Declarations(count, cardinality, -1, true)));
+            Assert.Equal(count, diagnostics.Count);
+            foreach(var diagnostic in diagnostics)
+            {
+                Assert.Equal(StormDiagnosticIds.STORM_TRAIT_FIELD_MISMATCH, diagnostic.Id);
+                Assert.Equal(StormDiagnosticSeverity.Error, diagnostic.Severity);
+            }
+        }
+    }
+
+    private static List<StormDeclaration> Declarations(int count, StormFieldCardinality cardinality, int missing, bool wrongType)
+    {
+        var declarations = new List<StormDeclaration>();
+        var fields = new List<StormTraitField>();
+        var body = new List<StormExpression>();
+        declarations.Add(new StormTokenDecl("Other", new StormStringLiteralExpr("other"), 0, 1, 1, void));
+        for(var i = 0; i < count; i = i + 1)
+        {
+            var typeName = $"T{i}";
+            declarations.Add(new StormTokenDecl(typeName, new StormStringLiteralExpr($"{i}"), 0, i + 2, 1, void));
+            fields.Add(new StormTraitField($"f{i}", typeName, cardinality));
+            if(i != missing)
+            {
+                var actualType = typeName;
+                if(wrongType) { actualType = "Other"; }
+                body.Add(new StormLabeledExpr($"f{i}", GrammarInput.Cardinality(new StormReferenceExpr(actualType), cardinality)));
+            }
+        }
+        declarations.Add(new StormTraitDecl("Contract", fields, new List<string>(), 0, 90, 2));
+        declarations.Add(new StormRuleDecl("Use", new StormSequenceExpr(body), 0, 100, 3, false, new List<string> { "Contract" }));
+        return declarations;
+    }
+}

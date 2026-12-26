@@ -1,0 +1,192 @@
+using System.Collections.Generic;
+using Storm.Frontend;
+
+namespace Storm.Validate;
+
+internal class ShadowProof
+{
+    public ShadowOutcome Outcome { get; }
+    public int End { get; }
+    public bool ReadPastEnd { get; }
+    public bool ThroughInlineBlock { get; }
+
+    public ShadowProof(ShadowOutcome outcome, int end, bool readPastEnd, bool throughInlineBlock)
+    {
+        Outcome = outcome;
+        End = end;
+        ReadPastEnd = readPastEnd;
+        ThroughInlineBlock = throughInlineBlock;
+    }
+}
+
+internal sealed class ShadowProver
+{
+    private readonly AlternativeShadowing owner;
+    private readonly List<string> tokens;
+    private readonly Dictionary<string, ShadowProof> rules;
+
+    public ShadowProver(AlternativeShadowing owner, List<string> tokens)
+    {
+        this.owner = owner;
+        this.tokens = tokens;
+        rules = new Dictionary<string, ShadowProof>();
+    }
+
+    public ShadowProof Earliest(IReadOnlyList<StormExpression> alternatives, int index)
+    {
+        var readPastEnd = false;
+        ShadowProof? throughInline = void;
+        for(var i = 0; i < index; i = i + 1)
+        {
+            var proof = Prove(alternatives[i], 0);
+            if(proof.Outcome == ShadowOutcome.Succeeds && !proof.ThroughInlineBlock) { return proof; }
+            if(proof.Outcome == ShadowOutcome.Succeeds && throughInline is void) { throughInline = proof; }
+            readPastEnd = readPastEnd || proof.ReadPastEnd;
+        }
+        return throughInline ?? new ShadowProof(ShadowOutcome.Unknown, -1, readPastEnd, false);
+    }
+
+    private ShadowProof Prove(StormExpression expression, int position)
+    {
+        if(owner.Terminal(expression) is string token) { return Terminal(token, position); }
+        if(expression is StormSequenceExpr sequence) { return Sequence(sequence.Elements, position); }
+        if(expression is StormAlternationExpr alternation) { return Choice(alternation.Alternatives, position); }
+        if(expression is StormOptionalExpr optional)
+        {
+            var inner = Prove(optional.Inner, position);
+            if(inner.Outcome == ShadowOutcome.Succeeds) { return inner; }
+            if(inner.Outcome == ShadowOutcome.Fails) { return new ShadowProof(ShadowOutcome.Succeeds, position, inner.ReadPastEnd, inner.ThroughInlineBlock); }
+            return new ShadowProof(ShadowOutcome.Succeeds, -1, inner.ReadPastEnd, false);
+        }
+        if(expression is StormZeroOrMoreExpr zero) { return Rounds(zero.Inner, position, false); }
+        if(expression is StormOneOrMoreExpr one) { return Rounds(one.Inner, position, true); }
+        if(expression is StormPredicateExpr predicate)
+        {
+            var guarded = Prove(predicate.Inner, position);
+            if(guarded.Outcome == ShadowOutcome.Unknown) { return new ShadowProof(guarded.Outcome, -1, guarded.ReadPastEnd, guarded.ThroughInlineBlock); }
+            var holds = guarded.Outcome == ShadowOutcome.Succeeds;
+            if(predicate.IsNegated) { holds = guarded.Outcome == ShadowOutcome.Fails; }
+            if(holds) { return new ShadowProof(ShadowOutcome.Succeeds, position, guarded.ReadPastEnd, guarded.ThroughInlineBlock); }
+            return new ShadowProof(ShadowOutcome.Fails, -1, guarded.ReadPastEnd, guarded.ThroughInlineBlock);
+        }
+        if(expression is StormGroupExpr group) { return Prove(group.Inner, position); }
+        if(expression is StormLabeledExpr labeled) { return Prove(labeled.Element, position); }
+        if(expression is StormNamedAlternative named) { return Prove(named.Expression, position); }
+        if(expression is StormInlineBlockExpr block)
+        {
+            var prefix = Prove(block.Prefix, position);
+            if(prefix.Outcome == ShadowOutcome.Succeeds) { return new ShadowProof(prefix.Outcome, -1, prefix.ReadPastEnd, true); }
+            return prefix;
+        }
+        if(owner.Rule(expression) is StormRuleDecl rule)
+        {
+            var key = $"{rule.Name.Length}:{rule.Name}@{position}";
+            if(rules.ContainsKey(key)) { return rules[key]; }
+            rules[key] = new ShadowProof(ShadowOutcome.Unknown, -1, false, false);
+            var proof = Prove(rule.Body, position);
+            rules[key] = proof;
+            return proof;
+        }
+        return new ShadowProof(ShadowOutcome.Unknown, -1, false, false);
+    }
+
+    private ShadowProof Terminal(string token, int position)
+    {
+        if(position >= tokens.Count) { return new ShadowProof(ShadowOutcome.Unknown, -1, true, false); }
+        if(tokens[position] == token) { return new ShadowProof(ShadowOutcome.Succeeds, position + 1, false, false); }
+        if(tokens[position] != token && tokens[position][0] != '"' && token[0] != '"') { return new ShadowProof(ShadowOutcome.Fails, -1, false, false); }
+        return new ShadowProof(ShadowOutcome.Unknown, -1, false, false);
+    }
+
+    private ShadowProof Sequence(IReadOnlyList<StormExpression> elements, int position)
+    {
+        var end = position;
+        var readPastEnd = false;
+        var throughInline = false;
+        foreach(var element in elements)
+        {
+            if(end < 0)
+            {
+                if(!AlwaysSucceeds(element)) { return new ShadowProof(ShadowOutcome.Unknown, -1, readPastEnd, throughInline); }
+            }
+            else
+            {
+                var proof = Prove(element, end);
+                readPastEnd = readPastEnd || proof.ReadPastEnd;
+                throughInline = throughInline || ReliesOnInline(proof);
+                if(proof.Outcome != ShadowOutcome.Succeeds) { return new ShadowProof(proof.Outcome, proof.End, readPastEnd, throughInline); }
+                end = proof.End;
+            }
+        }
+        return new ShadowProof(ShadowOutcome.Succeeds, end, readPastEnd, throughInline);
+    }
+
+    private ShadowProof Choice(IReadOnlyList<StormExpression> alternatives, int position)
+    {
+        var undecided = false;
+        var readPastEnd = false;
+        var throughInline = false;
+        foreach(var alternative in alternatives)
+        {
+            var proof = Prove(alternative, position);
+            readPastEnd = readPastEnd || proof.ReadPastEnd;
+            throughInline = throughInline || ReliesOnInline(proof);
+            if(proof.Outcome == ShadowOutcome.Succeeds)
+            {
+                var end = proof.End;
+                if(undecided) { end = -1; }
+                return new ShadowProof(ShadowOutcome.Succeeds, end, readPastEnd, throughInline);
+            }
+            undecided = undecided || proof.Outcome == ShadowOutcome.Unknown;
+        }
+        var outcome = ShadowOutcome.Fails;
+        if(undecided) { outcome = ShadowOutcome.Unknown; }
+        return new ShadowProof(outcome, -1, readPastEnd, throughInline);
+    }
+
+    private ShadowProof Rounds(StormExpression inner, int position, bool atLeastOnce)
+    {
+        var end = position;
+        var readPastEnd = false;
+        var throughInline = false;
+        while(true)
+        {
+            var round = Prove(inner, end);
+            readPastEnd = readPastEnd || round.ReadPastEnd;
+            throughInline = throughInline || ReliesOnInline(round);
+            if(round.Outcome == ShadowOutcome.Succeeds && round.End > end) { end = round.End; atLeastOnce = false; }
+            else
+            {
+                var stops = round.Outcome == ShadowOutcome.Fails || (round.Outcome == ShadowOutcome.Succeeds && round.End == end);
+                if(atLeastOnce)
+                {
+                    var outcome = ShadowOutcome.Unknown;
+                    if(stops) { outcome = ShadowOutcome.Fails; }
+                    return new ShadowProof(outcome, -1, readPastEnd, throughInline);
+                }
+                if(!stops) { end = -1; }
+                return new ShadowProof(ShadowOutcome.Succeeds, end, readPastEnd, throughInline);
+            }
+        }
+    }
+
+    private static bool ReliesOnInline(ShadowProof proof) { return proof.Outcome != ShadowOutcome.Unknown && proof.ThroughInlineBlock; }
+
+    private static bool AlwaysSucceeds(StormExpression expression)
+    {
+        if(expression is StormOptionalExpr || expression is StormZeroOrMoreExpr) { return true; }
+        if(expression is StormGroupExpr group) { return AlwaysSucceeds(group.Inner); }
+        if(expression is StormLabeledExpr labeled) { return AlwaysSucceeds(labeled.Element); }
+        if(expression is StormSequenceExpr sequence)
+        {
+            foreach(var element in sequence.Elements) { if(!AlwaysSucceeds(element)) { return false; } }
+            return true;
+        }
+        if(expression is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives) { if(AlwaysSucceeds(alternative)) { return true; } }
+        }
+        if(expression is StormPredicateExpr predicate && !predicate.IsNegated) { return AlwaysSucceeds(predicate.Inner); }
+        return false;
+    }
+}

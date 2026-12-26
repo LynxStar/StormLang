@@ -1,0 +1,73 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases131
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 0, 1, 1, void);
+        var v2 = new StormStringLiteralExpr("b");
+        var v3 = new StormTokenDecl("B", v2, 0, 1, 1, void);
+        var v4 = new StormStringLiteralExpr("c");
+        var v5 = new StormTokenDecl("C", v4, 0, 1, 1, void);
+        var v6 = new StormStringLiteralExpr("d");
+        var v7 = new StormTokenDecl("D", v6, 0, 1, 1, void);
+        var v8 = new StormReferenceExpr("A");
+        var v9 = new StormLabeledExpr("a", v8);
+        var v10 = new StormRuleDecl("Outer", v9, 0, 1, 1, false, void);
+        var v11 = new StormReferenceExpr("Outer");
+        var v12 = new StormLabeledExpr("a", v11);
+        var v13 = new StormReferenceExpr("B");
+        var v14 = new StormLabeledExpr("b", v13);
+        var v15 = new StormSequenceExpr(new List<StormExpression> { v12, v14 });
+        var v16 = new StormRuleDecl("Inner", v15, 0, 2, 1, false, void);
+        var v17 = new StormReferenceExpr("Inner");
+        var v18 = new StormLabeledExpr("b", v17);
+        var v19 = new StormReferenceExpr("C");
+        var v20 = new StormLabeledExpr("c", v19);
+        var v21 = new StormSequenceExpr(new List<StormExpression> { v18, v20 });
+        var v22 = new StormRuleDecl("Leaf", v21, 0, 3, 1, false, void);
+        var v23 = new StormReferenceExpr("Outer");
+        var v24 = new StormLabeledExpr("a", v23);
+        var v25 = new StormReferenceExpr("D");
+        var v26 = new StormLabeledExpr("d", v25);
+        var v27 = new StormSequenceExpr(new List<StormExpression> { v24, v26 });
+        var v28 = new StormRuleDecl("Other", v27, 0, 4, 1, false, void);
+        var v29 = new StormTraitField("d", "D", StormFieldCardinality.One);
+        var v30 = new StormTraitDecl("Dotted", new List<StormTraitField> { v29 }, new List<string> {  }, 0, 5, 1);
+        var v31 = new StormReferenceExpr("Outer");
+        var v32 = new StormReferenceExpr("Inner");
+        var v33 = new StormReferenceExpr("Leaf");
+        var v34 = new StormInlineArm(v33, "LeafArm", "leaf");
+        var v35 = new StormInlineBlockExpr(v32, new List<StormInlineArm> { v34 }, 0, 9, 21);
+        var v36 = new StormInlineArm(v35, "NestedArm", "inner");
+        var v37 = new StormReferenceExpr("Other");
+        var v38 = new StormInlineArm(v37, "OtherArm", "other");
+        var v39 = new StormInlineBlockExpr(v31, new List<StormInlineArm> { v36, v38 }, 0, 9, 8);
+        var v40 = new StormRuleDecl("Parent", v39, 0, 9, 1, false, new List<string> { "Dotted" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["B"] = v3;
+        names["C"] = v5;
+        names["D"] = v7;
+        names["Outer"] = v10;
+        names["Inner"] = v16;
+        names["Leaf"] = v22;
+        names["Other"] = v28;
+        names["Dotted"] = v30;
+        names["Parent"] = v40;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v10, v16, v22, v28, v30, v40 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "NestedInlineTraitPropagationTests.ALeafArmOfANestedBlockIsCheckedAgainstTheRulesTrait[0]", grammar, void, void, void, "9:STORM0024Error84:Inline arm target rule 'Leaf' does not satisfy trait 'Dotted' bound on rule 'Parent'void@9,1");
+    }
+}

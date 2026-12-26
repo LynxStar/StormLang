@@ -1,0 +1,64 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases60
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("A5lo", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("uu7lc");
+        var v5 = new StormTokenDecl("Uu7lc", v4, 60, 4, 1, void);
+        var v6 = new StormReferenceExpr("A5lo");
+        var v7 = new StormReferenceExpr("Uu7lc");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Mja0m", v8, 83, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("mv35ns");
+        var v11 = new StormTokenDecl("Mv35ns", v10, 108, 6, 1, void);
+        var v12 = new StormReferenceExpr("A5lo");
+        var v13 = new StormReferenceExpr("Mv35ns");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Kpmi", v14, 133, 7, 1, false, void);
+        var v16 = new StormReferenceExpr("A5lo");
+        var v17 = new StormReferenceExpr("Uu7lc");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("DupArm", v18, 158, 8, 1, false, void);
+        var v20 = new StormStringLiteralExpr("pbusav");
+        var v21 = new StormTokenDecl("Pbusav", v20, 184, 9, 1, void);
+        var v22 = new StormReferenceExpr("A5lo");
+        var v23 = new StormReferenceExpr("Mja0m");
+        var v24 = new StormInlineArm(v23, "Tam4q", void);
+        var v25 = new StormReferenceExpr("Kpmi");
+        var v26 = new StormInlineArm(v25, "Txzc", void);
+        var v27 = new StormReferenceExpr("DupArm");
+        var v28 = new StormInlineArm(v27, "DupAlt", void);
+        var v29 = new StormInlineBlockExpr(v22, new List<StormInlineArm> { v24, v26, v28 }, 226, 10, 18);
+        var v30 = new StormReferenceExpr("Pbusav");
+        var v31 = new StormAlternationExpr(new List<StormExpression> { v29, v30 });
+        var v32 = new StormRuleDecl("Container", v31, 209, 10, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["A5lo"] = v3;
+        names["Uu7lc"] = v5;
+        names["Mja0m"] = v9;
+        names["Mv35ns"] = v11;
+        names["Kpmi"] = v15;
+        names["DupArm"] = v19;
+        names["Pbusav"] = v21;
+        names["Container"] = v32;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v19, v21, v32 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P8_LaterArmTailSubset_EmitsSTORM0006[0]", grammar, void, void, void, "9:STORM0006Warning121:Arm 'DupAlt' in inline block of rule 'Container' is unreachable; its tail lookahead sequences are covered by earlier armsvoid@10,18");
+    }
+}

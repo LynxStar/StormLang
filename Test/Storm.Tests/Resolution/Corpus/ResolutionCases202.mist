@@ -1,0 +1,23 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases202
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var contents = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        contents["root/a.storm"] = "import \"missing.storm\";\ntoken Foo = \"foo\";";
+        var root = "root/a.storm";
+
+        return new ResolutionCase("Imports", "StormImportResolverTests.Resolve_UnresolvedImport_EmitsImportNotFoundDiagnostic[0]", void, void, contents, root, "False|root/a.storm\nroot/a.storm=File(voidImport(13:missing.stormvoid@0,1,1)Token(3:Foo@24,2,1String(3:foo)void))\n9:STORM0002Error47:Cannot resolve import path 'root/missing.storm'12:root/a.storm@1,1");
+    }
+}

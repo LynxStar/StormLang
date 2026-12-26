@@ -1,0 +1,67 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases51
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("b");
+        var v3 = new StormTokenDecl("B", v2, 29, 3, 1, void);
+        var v4 = new StormStringLiteralExpr("c");
+        var v5 = new StormTokenDecl("C", v4, 44, 4, 1, void);
+        var v6 = new StormStringLiteralExpr("d");
+        var v7 = new StormTokenDecl("D", v6, 59, 5, 1, void);
+        var v8 = new StormStringLiteralExpr("e");
+        var v9 = new StormTokenDecl("E", v8, 74, 6, 1, void);
+        var v10 = new StormReferenceExpr("A");
+        var v11 = new StormRuleDecl("Prefix", v10, 89, 7, 1, false, void);
+        var v12 = new StormReferenceExpr("Prefix");
+        var v13 = new StormReferenceExpr("B");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Arm1", v14, 106, 8, 1, false, void);
+        var v16 = new StormReferenceExpr("Prefix");
+        var v17 = new StormReferenceExpr("C");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("Arm2", v18, 128, 9, 1, false, void);
+        var v20 = new StormReferenceExpr("Prefix");
+        var v21 = new StormReferenceExpr("D");
+        var v22 = new StormSequenceExpr(new List<StormExpression> { v20, v21 });
+        var v23 = new StormRuleDecl("Arm3", v22, 150, 10, 1, false, void);
+        var v24 = new StormReferenceExpr("Prefix");
+        var v25 = new StormReferenceExpr("Arm1");
+        var v26 = new StormInlineArm(v25, "Alt1", void);
+        var v27 = new StormReferenceExpr("Arm2");
+        var v28 = new StormInlineArm(v27, "Alt2", void);
+        var v29 = new StormReferenceExpr("Arm3");
+        var v30 = new StormInlineArm(v29, "Alt3", void);
+        var v31 = new StormInlineBlockExpr(v24, new List<StormInlineArm> { v26, v28, v30 }, 181, 11, 10);
+        var v32 = new StormReferenceExpr("E");
+        var v33 = new StormAlternationExpr(new List<StormExpression> { v31, v32 });
+        var v34 = new StormRuleDecl("R", v33, 172, 11, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["B"] = v3;
+        names["C"] = v5;
+        names["D"] = v7;
+        names["E"] = v9;
+        names["Prefix"] = v11;
+        names["Arm1"] = v15;
+        names["Arm2"] = v19;
+        names["Arm3"] = v23;
+        names["R"] = v34;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v11, v15, v19, v23, v34 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.InlineBlock_ThreeArms_AllDistinctTails_NoWarning[0]", grammar, void, void, void, "");
+    }
+}

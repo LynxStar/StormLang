@@ -1,0 +1,374 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases54
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        result.Add(C1());
+        result.Add(C2());
+        result.Add(C3());
+        result.Add(C4());
+        result.Add(C5());
+        result.Add(C6());
+        result.Add(C7());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("G5", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("ghgfc1");
+        var v5 = new StormTokenDecl("Ghgfc1", v4, 58, 4, 1, void);
+        var v6 = new StormReferenceExpr("G5");
+        var v7 = new StormReferenceExpr("Ghgfc1");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("O9ol6j", v8, 83, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("hlu");
+        var v11 = new StormTokenDecl("Hlu", v10, 108, 6, 1, void);
+        var v12 = new StormReferenceExpr("G5");
+        var v13 = new StormReferenceExpr("Hlu");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Qq7v93", v14, 127, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("i7bw");
+        var v17 = new StormTokenDecl("I7bw", v16, 149, 8, 1, void);
+        var v18 = new StormReferenceExpr("G5");
+        var v19 = new StormReferenceExpr("I7bw");
+        var v20 = new StormSequenceExpr(new List<StormExpression> { v18, v19 });
+        var v21 = new StormRuleDecl("Yx", v20, 170, 9, 1, false, void);
+        var v22 = new StormStringLiteralExpr("o4j8x");
+        var v23 = new StormTokenDecl("O4j8x", v22, 189, 10, 1, void);
+        var v24 = new StormReferenceExpr("G5");
+        var v25 = new StormReferenceExpr("O9ol6j");
+        var v26 = new StormInlineArm(v25, "Ojo8jo", void);
+        var v27 = new StormReferenceExpr("Qq7v93");
+        var v28 = new StormInlineArm(v27, "Jb", void);
+        var v29 = new StormReferenceExpr("Yx");
+        var v30 = new StormInlineArm(v29, "Vdt", void);
+        var v31 = new StormInlineBlockExpr(v24, new List<StormInlineArm> { v26, v28, v30 }, 229, 11, 18);
+        var v32 = new StormReferenceExpr("O4j8x");
+        var v33 = new StormAlternationExpr(new List<StormExpression> { v31, v32 });
+        var v34 = new StormRuleDecl("Container", v33, 212, 11, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["G5"] = v3;
+        names["Ghgfc1"] = v5;
+        names["O9ol6j"] = v9;
+        names["Hlu"] = v11;
+        names["Qq7v93"] = v15;
+        names["I7bw"] = v17;
+        names["Yx"] = v21;
+        names["O4j8x"] = v23;
+        names["Container"] = v34;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v21, v23, v34 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P7_InlineBlockOpaque_NoOverlapWithSiblings_ZeroSTORM0006[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C1()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("O8cl5", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("lvjv");
+        var v5 = new StormTokenDecl("Lvjv", v4, 61, 4, 1, void);
+        var v6 = new StormReferenceExpr("O8cl5");
+        var v7 = new StormReferenceExpr("Lvjv");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("V8", v8, 82, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("pf");
+        var v11 = new StormTokenDecl("Pf", v10, 104, 6, 1, void);
+        var v12 = new StormReferenceExpr("O8cl5");
+        var v13 = new StormReferenceExpr("V8");
+        var v14 = new StormInlineArm(v13, "K2yojt", void);
+        var v15 = new StormInlineBlockExpr(v12, new List<StormInlineArm> { v14 }, 138, 7, 18);
+        var v16 = new StormReferenceExpr("Pf");
+        var v17 = new StormAlternationExpr(new List<StormExpression> { v15, v16 });
+        var v18 = new StormRuleDecl("Container", v17, 121, 7, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["O8cl5"] = v3;
+        names["Lvjv"] = v5;
+        names["V8"] = v9;
+        names["Pf"] = v11;
+        names["Container"] = v18;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v18 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P7_InlineBlockOpaque_NoOverlapWithSiblings_ZeroSTORM0006[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C2()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Fvqm", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("yr");
+        var v5 = new StormTokenDecl("Yr", v4, 60, 4, 1, void);
+        var v6 = new StormReferenceExpr("Fvqm");
+        var v7 = new StormReferenceExpr("Yr");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Kiv0", v8, 77, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("pb");
+        var v11 = new StormTokenDecl("Pb", v10, 98, 6, 1, void);
+        var v12 = new StormReferenceExpr("Fvqm");
+        var v13 = new StormReferenceExpr("Pb");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Pu", v14, 115, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("rfnk");
+        var v17 = new StormTokenDecl("Rfnk", v16, 134, 8, 1, void);
+        var v18 = new StormReferenceExpr("Fvqm");
+        var v19 = new StormReferenceExpr("Rfnk");
+        var v20 = new StormSequenceExpr(new List<StormExpression> { v18, v19 });
+        var v21 = new StormRuleDecl("Hz608l", v20, 155, 9, 1, false, void);
+        var v22 = new StormStringLiteralExpr("sb");
+        var v23 = new StormTokenDecl("Sb", v22, 180, 10, 1, void);
+        var v24 = new StormStringLiteralExpr("lwnc");
+        var v25 = new StormTokenDecl("Lwnc", v24, 197, 11, 1, void);
+        var v26 = new StormReferenceExpr("Fvqm");
+        var v27 = new StormReferenceExpr("Kiv0");
+        var v28 = new StormInlineArm(v27, "Ocqe", void);
+        var v29 = new StormReferenceExpr("Pu");
+        var v30 = new StormInlineArm(v29, "V4zs", void);
+        var v31 = new StormReferenceExpr("Hz608l");
+        var v32 = new StormInlineArm(v31, "T4exc", void);
+        var v33 = new StormInlineBlockExpr(v26, new List<StormInlineArm> { v28, v30, v32 }, 235, 12, 18);
+        var v34 = new StormReferenceExpr("Sb");
+        var v35 = new StormReferenceExpr("Lwnc");
+        var v36 = new StormAlternationExpr(new List<StormExpression> { v33, v34, v35 });
+        var v37 = new StormRuleDecl("Container", v36, 218, 12, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Fvqm"] = v3;
+        names["Yr"] = v5;
+        names["Kiv0"] = v9;
+        names["Pb"] = v11;
+        names["Pu"] = v15;
+        names["Rfnk"] = v17;
+        names["Hz608l"] = v21;
+        names["Sb"] = v23;
+        names["Lwnc"] = v25;
+        names["Container"] = v37;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v21, v23, v25, v37 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P7_InlineBlockOpaque_NoOverlapWithSiblings_ZeroSTORM0006[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C3()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("S1g6o8", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("azn");
+        var v5 = new StormTokenDecl("Azn", v4, 62, 4, 1, void);
+        var v6 = new StormReferenceExpr("S1g6o8");
+        var v7 = new StormReferenceExpr("Azn");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Xie", v8, 81, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("ivz5");
+        var v11 = new StormTokenDecl("Ivz5", v10, 104, 6, 1, void);
+        var v12 = new StormReferenceExpr("S1g6o8");
+        var v13 = new StormReferenceExpr("Ivz5");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("H7v", v14, 125, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("r9hlh1");
+        var v17 = new StormTokenDecl("R9hlh1", v16, 149, 8, 1, void);
+        var v18 = new StormReferenceExpr("S1g6o8");
+        var v19 = new StormReferenceExpr("R9hlh1");
+        var v20 = new StormSequenceExpr(new List<StormExpression> { v18, v19 });
+        var v21 = new StormRuleDecl("Uesm", v20, 174, 9, 1, false, void);
+        var v22 = new StormStringLiteralExpr("gg");
+        var v23 = new StormTokenDecl("Gg", v22, 201, 10, 1, void);
+        var v24 = new StormReferenceExpr("S1g6o8");
+        var v25 = new StormReferenceExpr("Xie");
+        var v26 = new StormInlineArm(v25, "Dk62", void);
+        var v27 = new StormReferenceExpr("H7v");
+        var v28 = new StormInlineArm(v27, "Wfx5nb", void);
+        var v29 = new StormReferenceExpr("Uesm");
+        var v30 = new StormInlineArm(v29, "Eqi7", void);
+        var v31 = new StormInlineBlockExpr(v24, new List<StormInlineArm> { v26, v28, v30 }, 235, 11, 18);
+        var v32 = new StormReferenceExpr("Gg");
+        var v33 = new StormAlternationExpr(new List<StormExpression> { v31, v32 });
+        var v34 = new StormRuleDecl("Container", v33, 218, 11, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["S1g6o8"] = v3;
+        names["Azn"] = v5;
+        names["Xie"] = v9;
+        names["Ivz5"] = v11;
+        names["H7v"] = v15;
+        names["R9hlh1"] = v17;
+        names["Uesm"] = v21;
+        names["Gg"] = v23;
+        names["Container"] = v34;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v21, v23, v34 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P7_InlineBlockOpaque_NoOverlapWithSiblings_ZeroSTORM0006[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C4()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Smrjad", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("pf");
+        var v5 = new StormTokenDecl("Pf", v4, 62, 4, 1, void);
+        var v6 = new StormReferenceExpr("Smrjad");
+        var v7 = new StormReferenceExpr("Pf");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Uwpbpr", v8, 79, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("ia5n");
+        var v11 = new StormTokenDecl("Ia5n", v10, 104, 6, 1, void);
+        var v12 = new StormReferenceExpr("Smrjad");
+        var v13 = new StormReferenceExpr("Ia5n");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Ez1j38", v14, 125, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("srt");
+        var v17 = new StormTokenDecl("Srt", v16, 152, 8, 1, void);
+        var v18 = new StormStringLiteralExpr("nwl1x");
+        var v19 = new StormTokenDecl("Nwl1x", v18, 171, 9, 1, void);
+        var v20 = new StormStringLiteralExpr("v60g");
+        var v21 = new StormTokenDecl("V60g", v20, 194, 10, 1, void);
+        var v22 = new StormReferenceExpr("Smrjad");
+        var v23 = new StormReferenceExpr("Uwpbpr");
+        var v24 = new StormInlineArm(v23, "Yf5984", void);
+        var v25 = new StormReferenceExpr("Ez1j38");
+        var v26 = new StormInlineArm(v25, "S29", void);
+        var v27 = new StormInlineBlockExpr(v22, new List<StormInlineArm> { v24, v26 }, 232, 11, 18);
+        var v28 = new StormReferenceExpr("Srt");
+        var v29 = new StormReferenceExpr("Nwl1x");
+        var v30 = new StormReferenceExpr("V60g");
+        var v31 = new StormAlternationExpr(new List<StormExpression> { v27, v28, v29, v30 });
+        var v32 = new StormRuleDecl("Container", v31, 215, 11, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Smrjad"] = v3;
+        names["Pf"] = v5;
+        names["Uwpbpr"] = v9;
+        names["Ia5n"] = v11;
+        names["Ez1j38"] = v15;
+        names["Srt"] = v17;
+        names["Nwl1x"] = v19;
+        names["V60g"] = v21;
+        names["Container"] = v32;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v19, v21, v32 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P7_InlineBlockOpaque_NoOverlapWithSiblings_ZeroSTORM0006[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C5()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Wg8wjr", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("xsm");
+        var v5 = new StormTokenDecl("Xsm", v4, 62, 4, 1, void);
+        var v6 = new StormReferenceExpr("Wg8wjr");
+        var v7 = new StormReferenceExpr("Xsm");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Wn8i", v8, 81, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("oxusl5");
+        var v11 = new StormTokenDecl("Oxusl5", v10, 105, 6, 1, void);
+        var v12 = new StormReferenceExpr("Wg8wjr");
+        var v13 = new StormReferenceExpr("Wn8i");
+        var v14 = new StormInlineArm(v13, "Zzsj5", void);
+        var v15 = new StormInlineBlockExpr(v12, new List<StormInlineArm> { v14 }, 147, 7, 18);
+        var v16 = new StormReferenceExpr("Oxusl5");
+        var v17 = new StormAlternationExpr(new List<StormExpression> { v15, v16 });
+        var v18 = new StormRuleDecl("Container", v17, 130, 7, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Wg8wjr"] = v3;
+        names["Xsm"] = v5;
+        names["Wn8i"] = v9;
+        names["Oxusl5"] = v11;
+        names["Container"] = v18;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v18 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P7_InlineBlockOpaque_NoOverlapWithSiblings_ZeroSTORM0006[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C6()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Elo", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("tam4q");
+        var v5 = new StormTokenDecl("Tam4q", v4, 59, 4, 1, void);
+        var v6 = new StormReferenceExpr("Elo");
+        var v7 = new StormReferenceExpr("Tam4q");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Mja0m", v8, 82, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("txzc");
+        var v11 = new StormTokenDecl("Txzc", v10, 106, 6, 1, void);
+        var v12 = new StormReferenceExpr("Elo");
+        var v13 = new StormReferenceExpr("Txzc");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Kpmi", v14, 127, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("ycc");
+        var v17 = new StormTokenDecl("Ycc", v16, 149, 8, 1, void);
+        var v18 = new StormStringLiteralExpr("m2p");
+        var v19 = new StormTokenDecl("M2p", v18, 168, 9, 1, void);
+        var v20 = new StormReferenceExpr("Elo");
+        var v21 = new StormReferenceExpr("Mja0m");
+        var v22 = new StormInlineArm(v21, "Q7q", void);
+        var v23 = new StormReferenceExpr("Kpmi");
+        var v24 = new StormInlineArm(v23, "Xg4", void);
+        var v25 = new StormInlineBlockExpr(v20, new List<StormInlineArm> { v22, v24 }, 204, 10, 18);
+        var v26 = new StormReferenceExpr("Ycc");
+        var v27 = new StormReferenceExpr("M2p");
+        var v28 = new StormAlternationExpr(new List<StormExpression> { v25, v26, v27 });
+        var v29 = new StormRuleDecl("Container", v28, 187, 10, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Elo"] = v3;
+        names["Tam4q"] = v5;
+        names["Mja0m"] = v9;
+        names["Txzc"] = v11;
+        names["Kpmi"] = v15;
+        names["Ycc"] = v17;
+        names["M2p"] = v19;
+        names["Container"] = v29;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v19, v29 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P7_InlineBlockOpaque_NoOverlapWithSiblings_ZeroSTORM0006[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C7()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Fl", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("br");
+        var v5 = new StormTokenDecl("Br", v4, 58, 4, 1, void);
+        var v6 = new StormReferenceExpr("Fl");
+        var v7 = new StormReferenceExpr("Br");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Rw0zbe", v8, 75, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("rhdr");
+        var v11 = new StormTokenDecl("Rhdr", v10, 96, 6, 1, void);
+        var v12 = new StormReferenceExpr("Fl");
+        var v13 = new StormReferenceExpr("Rw0zbe");
+        var v14 = new StormInlineArm(v13, "Py", void);
+        var v15 = new StormInlineBlockExpr(v12, new List<StormInlineArm> { v14 }, 134, 7, 18);
+        var v16 = new StormReferenceExpr("Rhdr");
+        var v17 = new StormAlternationExpr(new List<StormExpression> { v15, v16 });
+        var v18 = new StormRuleDecl("Container", v17, 117, 7, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Fl"] = v3;
+        names["Br"] = v5;
+        names["Rw0zbe"] = v9;
+        names["Rhdr"] = v11;
+        names["Container"] = v18;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v18 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "InlineBlockReachabilityTests.P7_InlineBlockOpaque_NoOverlapWithSiblings_ZeroSTORM0006[0]", grammar, void, void, void, "");
+    }
+}

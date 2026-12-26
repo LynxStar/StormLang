@@ -1,0 +1,25 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases197
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var contents = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        contents["root/a.storm"] = "import \"shared.storm\";\nimport \"b.storm\";\ntoken A = \"a\";";
+        contents["root/shared.storm"] = "token Shared = \"shared\";";
+        contents["root/b.storm"] = "import \"shared.storm\";\ntoken B = \"b\";";
+        var root = "root/a.storm";
+
+        return new ResolutionCase("Imports", "StormImportResolverTests.Resolve_SameFileImportedTwice_ResolvedOnce[0]", void, void, contents, root, "True|root/a.storm\nroot/a.storm=File(voidImport(12:shared.stormvoid@0,1,1)Import(7:b.stormvoid@23,2,1)Token(1:A@41,3,1String(1:a)void))\nroot/shared.storm=File(voidToken(6:Shared@0,1,1String(6:shared)void))\nroot/b.storm=File(voidImport(12:shared.stormvoid@0,1,1)Token(1:B@23,2,1String(1:b)void))\n");
+    }
+}

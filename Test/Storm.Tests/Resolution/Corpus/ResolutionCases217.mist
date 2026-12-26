@@ -1,0 +1,34 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases217
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormCharClassExpr("[a-z]");
+        var v1 = new StormOneOrMoreExpr(v0);
+        var v2 = new StormTokenDecl("Ident", v1, 14, 2, 1, void);
+        var v3 = new StormTraitField("name", "Ident", StormFieldCardinality.One);
+        var v4 = new StormTraitDecl("A", new List<StormTraitField> { v3 }, new List<string> {  }, 36, 3, 1);
+        var v5 = new StormTraitField("name", "Ident", StormFieldCardinality.One);
+        var v6 = new StormTraitDecl("B", new List<StormTraitField> { v5 }, new List<string> {  }, 58, 4, 1);
+        var v7 = new StormTraitDecl("C", new List<StormTraitField> {  }, new List<string> { "A", "B" }, 80, 5, 1);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Ident"] = v2;
+        names["A"] = v4;
+        names["B"] = v6;
+        names["C"] = v7;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v2, v4, v6, v7 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.DuplicateFieldSameSignature_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+}

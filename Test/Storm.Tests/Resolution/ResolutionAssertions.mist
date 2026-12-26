@@ -1,0 +1,42 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Resolve;
+using Storm.Validate;
+using Storm.Tests.Frontend;
+using Xunit;
+
+public static class ResolutionAssertions
+{
+    public static void Check(ResolutionCase fixture)
+    {
+        var actual = "missing fixture input";
+        if(fixture.Resolution is ImportResolutionResult resolution) { actual = ResolutionSnapshot.Grammar(StormGrammar.Build(resolution)); }
+        else if(fixture.Contents is Dictionary<string, string> contents && fixture.Root is string root)
+        {
+            var resolver = new StormImportResolver(path => Read(contents, path));
+            actual = ResolutionSnapshot.Imports(resolver.Resolve(root));
+        }
+        else if(fixture.Grammar is StormGrammar grammar)
+        {
+            var diagnostics = fixture.Kind switch
+            {
+                "NameResolutionPass" => NameResolutionPass.Run(grammar),
+                "ModeValidationPass" => ModeValidationPass.Run(grammar),
+                "InlinePrefixVerification" => InlinePrefixVerification.Verify(grammar),
+                "LeftRecursionPass" => LeftRecursionPass.Run(grammar),
+                "ReachabilityPass" => ReachabilityPass.Run(grammar),
+                "TraitValidationPass" => TraitValidationPass.Run(grammar),
+                _ => new List<StormDiagnostic>(),
+            };
+            actual = FrontendSnapshot.Diagnostics(diagnostics);
+        }
+        Assert.True(fixture.Expected == actual, fixture.Name + "\nExpected: " + fixture.Expected + "\nActual: " + actual);
+    }
+
+    private static string? Read(Dictionary<string, string> contents, string path)
+    {
+        if(contents.ContainsKey(path)) { return contents[path]; }
+        return void;
+    }
+}

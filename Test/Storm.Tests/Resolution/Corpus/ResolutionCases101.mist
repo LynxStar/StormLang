@@ -1,0 +1,27 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases101
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormReferenceExpr("Missing1");
+        var v1 = new StormReferenceExpr("Missing2");
+        var v2 = new StormSequenceExpr(new List<StormExpression> { v0, v1 });
+        var v3 = new StormRuleDecl("Start", v2, 14, 2, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Start"] = v3;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v3 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("NameResolutionPass", "NameResolutionPassTests.MultipleUndefinedReferences_EmitsMultipleDiagnostics[0]", grammar, void, void, void, "9:STORM0004Error53:Undefined reference 'Missing1' in declaration 'Start'void@2,19:STORM0004Error53:Undefined reference 'Missing2' in declaration 'Start'void@2,1");
+    }
+}

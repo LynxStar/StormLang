@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+
+namespace Storm.Resolve;
+
+public class ResolvedFile
+{
+    public string Path { get; }
+    public StormFile File { get; }
+
+    public ResolvedFile(string path, StormFile file)
+    {
+        Path = path;
+        File = file;
+    }
+}
+
+public class ImportResolutionResult
+{
+    public string RootPath { get; }
+    public IReadOnlyDictionary<string, StormFile> FilesByPath { get; }
+    public IReadOnlyList<ResolvedFile> OrderedFiles { get; }
+    public IReadOnlyList<StormDiagnostic> Diagnostics { get; }
+    public bool Succeeded { get; }
+
+    public ImportResolutionResult(string rootPath, Dictionary<string, StormFile> filesByPath, IReadOnlyList<ResolvedFile> orderedFiles, IReadOnlyList<StormDiagnostic> diagnostics, bool succeeded)
+    {
+        RootPath = rootPath;
+        FilesByPath = filesByPath;
+        OrderedFiles = orderedFiles;
+        Diagnostics = diagnostics;
+        Succeeded = succeeded;
+    }
+}
+
+public sealed class StormImportResolver
+{
+    private readonly func<string, string?> readFile;
+    private readonly Dictionary<string, StormFile> filesByPath;
+    private readonly List<ResolvedFile> orderedFiles;
+    private readonly HashSet<string> visitedPaths;
+    private readonly List<StormDiagnostic> diagnostics;
+    private bool failed;
+
+    public StormImportResolver(func<string, string?> readFile)
+    {
+        this.readFile = readFile;
+        filesByPath = new Dictionary<string, StormFile>(StringComparer.OrdinalIgnoreCase);
+        orderedFiles = new List<ResolvedFile>();
+        visitedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        diagnostics = new List<StormDiagnostic>();
+        failed = false;
+    }
+
+    public ImportResolutionResult Resolve(string rootPath)
+    {
+        var canonical = CanonicalizePath(rootPath);
+        ResolveFile(canonical, void, 0, 0);
+        return new ImportResolutionResult(canonical, filesByPath, orderedFiles, diagnostics, !failed);
+    }
+
+    private void ResolveFile(string path, string? importer, int line, int column)
+    {
+        if(!visitedPaths.Add(path)) { return; }
+        if(readFile(path) is string contents)
+        {
+            var source = new StormSourceText(path, contents);
+            var parsing = new List<StormDiagnostic>();
+            var tokens = StormLexer.Tokenize(source, parsing);
+            var file = StormParser.Parse(tokens, source, parsing);
+            diagnostics.AddRange(parsing);
+            foreach(var diagnostic in parsing)
+            {
+                if(diagnostic.Severity == StormDiagnosticSeverity.Error) { failed = true; }
+            }
+            filesByPath[path] = file;
+            orderedFiles.Add(new ResolvedFile(path, file));
+            foreach(var import in file.Imports)
+            {
+                ResolveFile(ResolveImportPath(path, import.Path), path, import.Line, import.Column);
+            }
+        }
+        else
+        {
+            diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_IMPORT_NOT_FOUND, StormDiagnosticSeverity.Error,
+                $"Cannot resolve import path '{path}'", importer, line, column));
+            failed = true;
+        }
+    }
+
+    public static string ResolveImportPath(string importingFilePath, string importPath)
+    {
+        var normalized = Normalize(importingFilePath);
+        var slash = -1;
+        for(var i = 0; i < normalized.Length; i = i + 1)
+        {
+            if(normalized[i] == '/') { slash = i; }
+        }
+        var directory = ".";
+        if(slash >= 0) { directory = StormText.Slice(normalized, 0, slash); }
+        if(directory != "" && directory != ".") { return CanonicalizePath(directory + "/" + importPath); }
+        return CanonicalizePath(importPath);
+    }
+
+    private static string Normalize(string path)
+    {
+        var result = "";
+        foreach(char c in path)
+        {
+            if(c == '\\') { result = result + "/"; }
+            else { result = result + $"{c}"; }
+        }
+        return result;
+    }
+
+    public static string CanonicalizePath(string path)
+    {
+        if(path == "") { return path; }
+        var normalized = Normalize(path);
+        var parts = new List<string>();
+        var start = 0;
+        for(var i = 0; i <= normalized.Length; i = i + 1)
+        {
+            if(i == normalized.Length || normalized[i] == '/')
+            {
+                parts.Add(StormText.Slice(normalized, start, i - start));
+                start = i + 1;
+            }
+        }
+        var stack = new List<string>();
+        foreach(var part in parts)
+        {
+            if(part == "." || part == "")
+            {
+                if(stack.Count == 0 && part == "") { stack.Add(""); }
+            }
+            else if(part == "..")
+            {
+                if(stack.Count > 0 && stack[stack.Count - 1] != "" && stack[stack.Count - 1] != "..") { stack.RemoveAt(stack.Count - 1); }
+                else { stack.Add(part); }
+            }
+            else { stack.Add(part); }
+        }
+        return StormText.Join("/", stack);
+    }
+}

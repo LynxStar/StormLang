@@ -1,0 +1,216 @@
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.Validate;
+
+internal class ShadowingResult
+{
+    public bool Shadowed { get; }
+    public bool ThroughInlineBlock { get; }
+
+    public ShadowingResult(bool shadowed, bool throughInlineBlock)
+    {
+        Shadowed = shadowed;
+        ThroughInlineBlock = throughInlineBlock;
+    }
+}
+
+internal sealed class AlternativeShadowing
+{
+    private readonly StormGrammar grammar;
+
+    public AlternativeShadowing(StormGrammar grammar) { this.grammar = grammar; }
+
+    public ShadowingResult IsShadowed(IReadOnlyList<StormExpression> alternatives, int index)
+    {
+        var shadowed = false;
+        var throughInline = false;
+        for(var depth = 1; depth <= 16; depth = depth + 1)
+        {
+            var expansion = new ShadowPrefixes(this, depth);
+            var prefixes = expansion.Of(alternatives[index]);
+            if(expansion.Overflowed) { return new ShadowingResult(shadowed, throughInline); }
+            var deeper = false;
+            var inlinePart = expansion.ThroughInlineBlock;
+            foreach(var prefix in prefixes)
+            {
+                var proof = new ShadowProver(this, prefix.Tokens).Earliest(alternatives, index);
+                if(proof.Outcome == ShadowOutcome.Succeeds) { inlinePart = inlinePart || proof.ThroughInlineBlock; }
+                else
+                {
+                    if(prefix.Ending != PrefixEnding.Truncated || !proof.ReadPastEnd) { return new ShadowingResult(shadowed, throughInline); }
+                    deeper = true;
+                }
+            }
+            if(!deeper)
+            {
+                shadowed = true;
+                throughInline = inlinePart;
+                if(!inlinePart || expansion.ThroughInlineBlock) { return new ShadowingResult(true, throughInline); }
+            }
+        }
+        return new ShadowingResult(shadowed, throughInline);
+    }
+
+    public string? Terminal(StormExpression expression)
+    {
+        if(expression is StormStringLiteralExpr literal) { return "\"" + literal.Value; }
+        var name = ReferenceName(expression);
+        if(name is string spelled)
+        {
+            var declaration = grammar.LookupByName(spelled);
+            if(declaration is StormTokenDecl || declaration is StormHiddenTokenDecl) { return spelled; }
+        }
+        return void;
+    }
+
+    public StormRuleDecl? Rule(StormExpression expression)
+    {
+        if(ReferenceName(expression) is string name && grammar.LookupByName(name) is StormRuleDecl rule) { return rule; }
+        return void;
+    }
+
+    public static string? ReferenceName(StormExpression expression)
+    {
+        if(expression is StormReferenceExpr reference) { return reference.Name; }
+        if(expression is StormQualifiedReferenceExpr qualified) { return qualified.Qualifier + "." + qualified.Name; }
+        return void;
+    }
+}
+
+internal enum PrefixEnding { Complete, Truncated, Stopped, }
+internal enum ShadowOutcome { Succeeds, Fails, Unknown, }
+
+internal class ShadowPrefix
+{
+    public List<string> Tokens { get; }
+    public PrefixEnding Ending { get; }
+    public string Key { get; }
+
+    public ShadowPrefix(List<string> tokens, PrefixEnding ending)
+    {
+        Tokens = tokens;
+        Ending = ending;
+        var key = $"{ending}:";
+        foreach(var token in tokens) { key = key + $"{token.Length}:{token}"; }
+        Key = key;
+    }
+}
+
+internal sealed class ShadowPrefixes
+{
+    public bool ThroughInlineBlock { get; private set; }
+    public bool Overflowed { get; private set; }
+    private readonly AlternativeShadowing owner;
+    private readonly int depth;
+    private readonly HashSet<string> expanding;
+
+    public ShadowPrefixes(AlternativeShadowing owner, int depth)
+    {
+        this.owner = owner;
+        this.depth = depth;
+        expanding = new HashSet<string>();
+        ThroughInlineBlock = false;
+        Overflowed = false;
+    }
+
+    public List<ShadowPrefix> Of(StormExpression expression) { return Expand(expression, depth); }
+
+    private static ShadowPrefix Empty() { return new ShadowPrefix(new List<string>(), PrefixEnding.Complete); }
+    private static List<ShadowPrefix> Single(ShadowPrefix prefix) { return new List<ShadowPrefix> { prefix }; }
+
+    private List<ShadowPrefix> Expand(StormExpression expression, int budget)
+    {
+        if(Overflowed) { return new List<ShadowPrefix>(); }
+        if(owner.Terminal(expression) is string token)
+        {
+            if(budget == 0) { return Single(new ShadowPrefix(new List<string>(), PrefixEnding.Truncated)); }
+            return Single(new ShadowPrefix(new List<string> { token }, PrefixEnding.Complete));
+        }
+        if(expression is StormSequenceExpr sequence)
+        {
+            var prefixes = Single(Empty());
+            foreach(var element in sequence.Elements) { prefixes = Then(prefixes, budget, rest => Expand(element, rest), false); }
+            return prefixes;
+        }
+        if(expression is StormAlternationExpr alternation)
+        {
+            var result = new List<ShadowPrefix>();
+            foreach(var alternative in alternation.Alternatives) { Union(result, Expand(alternative, budget)); }
+            return result;
+        }
+        if(expression is StormOptionalExpr optional)
+        {
+            var result = Single(Empty());
+            Union(result, Expand(optional.Inner, budget));
+            return result;
+        }
+        if(expression is StormZeroOrMoreExpr zero) { return Rounds(zero.Inner, budget); }
+        if(expression is StormOneOrMoreExpr one) { return Then(Expand(one.Inner, budget), budget, rest => Rounds(one.Inner, rest), true); }
+        if(expression is StormPredicateExpr) { return Single(Empty()); }
+        if(expression is StormGroupExpr group) { return Expand(group.Inner, budget); }
+        if(expression is StormLabeledExpr labeled) { return Expand(labeled.Element, budget); }
+        if(expression is StormNamedAlternative named) { return Expand(named.Expression, budget); }
+        if(expression is StormInlineBlockExpr block)
+        {
+            ThroughInlineBlock = true;
+            var result = new List<ShadowPrefix>();
+            foreach(var prefix in Expand(block.Prefix, budget))
+            {
+                var ending = prefix.Ending;
+                if(ending == PrefixEnding.Complete) { ending = PrefixEnding.Stopped; }
+                Add(result, new ShadowPrefix(prefix.Tokens, ending));
+            }
+            return result;
+        }
+        if(owner.Rule(expression) is StormRuleDecl rule && expanding.Add(rule.Name))
+        {
+            var result = Expand(rule.Body, budget);
+            _ = expanding.Remove(rule.Name);
+            return result;
+        }
+        return Single(new ShadowPrefix(new List<string>(), PrefixEnding.Stopped));
+    }
+
+    private List<ShadowPrefix> Rounds(StormExpression inner, int budget)
+    {
+        var result = Single(Empty());
+        Union(result, Then(Expand(inner, budget), budget, rest => Rounds(inner, rest), true));
+        return result;
+    }
+
+    private List<ShadowPrefix> Then(List<ShadowPrefix> heads, int budget, func<int, List<ShadowPrefix>> tail, bool stopsWithoutProgress)
+    {
+        var result = new List<ShadowPrefix>();
+        var tails = new Dictionary<int, List<ShadowPrefix>>();
+        foreach(var head in heads)
+        {
+            if(head.Ending != PrefixEnding.Complete || (stopsWithoutProgress && head.Tokens.Count == 0)) { Add(result, head); }
+            else
+            {
+                var rest = budget - head.Tokens.Count;
+                if(!tails.ContainsKey(rest)) { tails[rest] = tail(rest); }
+                foreach(var next in tails[rest])
+                {
+                    var combined = new List<string>(head.Tokens);
+                    combined.AddRange(next.Tokens);
+                    Add(result, new ShadowPrefix(combined, next.Ending));
+                }
+            }
+        }
+        return result;
+    }
+
+    private void Union(List<ShadowPrefix> result, List<ShadowPrefix> prefixes)
+    {
+        foreach(var prefix in prefixes) { Add(result, prefix); }
+    }
+
+    private void Add(List<ShadowPrefix> prefixes, ShadowPrefix prefix)
+    {
+        foreach(var existing in prefixes) { if(existing.Key == prefix.Key) { return; } }
+        prefixes.Add(prefix);
+        if(prefixes.Count > 256) { Overflowed = true; }
+    }
+}

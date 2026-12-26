@@ -1,0 +1,33 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases115
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormReferenceExpr("L.OPEN");
+        var v1 = new StormRuleDecl("Start", v0, 0, 1, 1, false, void);
+        var v2 = new StormStringLiteralExpr("{");
+        var v3 = new StormTokenDecl("L.OPEN", v2, 0, 1, 1, void);
+        var v4 = new StormStringLiteralExpr("}");
+        var v5 = new StormTokenDecl("L.CLOSE", v4, 0, 3, 5, new StormPopAction());
+        var v6 = new StormModeDecl("L.default", new List<StormDeclaration> { v5 }, 0, 2, 1);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Start"] = v1;
+        names["L.OPEN"] = v3;
+        names["L.default"] = v6;
+        names["L.CLOSE"] = v5;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v6, v5 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ModeValidationPass", "NamespacedImportTests.AnImportedModeNamedDefaultIsStillTheReservedName[0]", grammar, void, void, void, "9:STORM0015Error77:'L.default' is a reserved mode name and cannot be used as a user-defined modevoid@2,1");
+    }
+}

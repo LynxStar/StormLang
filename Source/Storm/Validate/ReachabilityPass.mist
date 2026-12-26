@@ -1,0 +1,238 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.Validate;
+
+public static class ReachabilityPass
+{
+    public static List<StormDiagnostic> Run(StormGrammar grammar)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormRuleDecl rule)
+            {
+                var alternatives = GetTopLevelAlternatives(rule.Body);
+                if(alternatives.Count > 1)
+                {
+                    var shadowing = new AlternativeShadowing(grammar);
+                    for(var i = 0; i < alternatives.Count; i = i + 1)
+                    {
+                        if(i > 0)
+                        {
+                            var result = shadowing.IsShadowed(alternatives, i);
+                            if(result.Shadowed)
+                            {
+                                var severity = StormDiagnosticSeverity.Error;
+                                if(result.ThroughInlineBlock) { severity = StormDiagnosticSeverity.Warning; }
+                                diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_UNREACHABLE_ALTERNATIVE, severity,
+                                    $"Alternative {i + 1} in rule '{rule.Name}' is unreachable; an earlier alternative succeeds on every input it can match", void, rule.Line, rule.Column));
+                            }
+                        }
+                        var expression = alternatives[i];
+                        if(expression is StormNamedAlternative named) { expression = named.Expression; }
+                        if(expression is StormInlineBlockExpr block) { CheckInlineBlock(block, rule, grammar, diagnostics); }
+                    }
+                }
+            }
+        }
+        return diagnostics;
+    }
+
+    private static void CheckInlineBlock(StormInlineBlockExpr block, StormRuleDecl rule, StormGrammar grammar, List<StormDiagnostic> diagnostics)
+    {
+        var tails = new List<HashSet<string>>();
+        foreach(var arm in block.Arms)
+        {
+            if(arm.Expression is StormInlineBlockExpr nested)
+            {
+                CheckInlineBlock(nested, rule, grammar, diagnostics);
+                tails.Add(ComputeFirstKSequences(nested.Prefix, grammar, 3));
+            }
+            else if(arm.Expression is StormReferenceExpr reference && grammar.LookupByName(reference.Name) is StormRuleDecl target)
+            {
+                tails.Add(ComputeFirstKSequences(Tail(target.Body, PrefixLength(target.Body, block.Prefix, grammar)), grammar, 3));
+            }
+            else { tails.Add(new HashSet<string>()); }
+        }
+        var earlier = new HashSet<string>();
+        for(var i = 0; i < block.Arms.Count; i = i + 1)
+        {
+            if(i > 0 && tails[i].Count > 0 && tails[i].IsSubsetOf(earlier))
+            {
+                diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_UNREACHABLE_ALTERNATIVE, StormDiagnosticSeverity.Warning,
+                    $"Arm '{block.Arms[i].AlternativeName}' in inline block of rule '{rule.Name}' is unreachable; its tail lookahead sequences are covered by earlier arms", void, block.Line, block.Column));
+            }
+            foreach(var sequence in tails[i]) { _ = earlier.Add(sequence); }
+        }
+    }
+
+    private static int PrefixLength(StormExpression body, StormExpression prefix, StormGrammar grammar)
+    {
+        var elements = PrefixShape.Elements(body);
+        if(elements.Count == 0) { return 0; }
+        if(prefix is StormReferenceExpr reference)
+        {
+            if(PrefixShape.Unlabelled(elements[0]) is StormReferenceExpr first && first.Name == reference.Name) { return 1; }
+            if(grammar.LookupByName(reference.Name) is StormRuleDecl rule)
+            {
+                var count = PrefixShape.Elements(rule.Body).Count;
+                if(elements.Count >= count) { return count; }
+            }
+        }
+        return 1;
+    }
+
+    private static StormExpression Tail(StormExpression body, int skip)
+    {
+        var tail = new List<StormExpression>();
+        if(body is StormSequenceExpr sequence)
+        {
+            for(var i = skip; i < sequence.Elements.Count; i = i + 1) { tail.Add(sequence.Elements[i]); }
+        }
+        if(tail.Count == 1) { return tail[0]; }
+        return new StormSequenceExpr(tail);
+    }
+
+    public static IReadOnlyList<StormExpression> GetTopLevelAlternatives(StormExpression body)
+    {
+        if(body is StormAlternationExpr alternation) { return alternation.Alternatives; }
+        return new List<StormExpression> { body };
+    }
+
+    public static HashSet<string> ComputeFirstKSequences(StormExpression expression, StormGrammar grammar, int k)
+    {
+        var result = new HashSet<string>();
+        foreach(var prefix in Prefixes(expression, grammar, k, new HashSet<string>())) { _ = result.Add(StormText.Join(" ", prefix)); }
+        return result;
+    }
+
+    private static List<List<string>> EmptyPrefix() { return new List<List<string>> { new List<string>() }; }
+    private static List<List<string>> TokenPrefix(string token) { return new List<List<string>> { new List<string> { token } }; }
+
+    private static List<List<string>> Prefixes(StormExpression expression, StormGrammar grammar, int k, HashSet<string> visited)
+    {
+        if(k <= 0) { return EmptyPrefix(); }
+        if(expression is StormStringLiteralExpr literal) { return TokenPrefix("str:" + literal.Value); }
+        if(expression is StormCharClassExpr charClass) { return TokenPrefix("cc:" + charClass.Text); }
+        if(AlternativeShadowing.ReferenceName(expression) is string name)
+        {
+            var resolved = grammar.LookupByName(name);
+            if(resolved is StormTokenDecl || resolved is StormHiddenTokenDecl) { return TokenPrefix("tok:" + name); }
+            if(resolved is StormFragmentDecl) { return TokenPrefix("frag:" + name); }
+            if(resolved is StormRuleDecl rule && visited.Add(name))
+            {
+                var result = Prefixes(rule.Body, grammar, k, visited);
+                _ = visited.Remove(name);
+                return result;
+            }
+            return EmptyPrefix();
+        }
+        if(expression is StormSequenceExpr sequence)
+        {
+            var current = EmptyPrefix();
+            foreach(var element in sequence.Elements)
+            {
+                var next = new List<List<string>>();
+                foreach(var prefix in current)
+                {
+                    if(prefix.Count >= k) { next.Add(prefix); }
+                    else
+                    {
+                        foreach(var ep in Prefixes(element, grammar, k - prefix.Count, visited))
+                        {
+                            var combined = new List<string>(prefix);
+                            foreach(var token in ep) { if(combined.Count < k) { combined.Add(token); } }
+                            next.Add(combined);
+                        }
+                    }
+                }
+                current = next;
+            }
+            return current;
+        }
+        if(expression is StormAlternationExpr alternation)
+        {
+            var result = new List<List<string>>();
+            foreach(var alternative in alternation.Alternatives) { result.AddRange(Prefixes(alternative, grammar, k, visited)); }
+            return result;
+        }
+        if(expression is StormOptionalExpr optional)
+        {
+            var result = EmptyPrefix();
+            result.AddRange(Prefixes(optional.Inner, grammar, k, visited));
+            return result;
+        }
+        if(expression is StormZeroOrMoreExpr zero)
+        {
+            var result = EmptyPrefix();
+            result.AddRange(Prefixes(zero.Inner, grammar, k, visited));
+            return result;
+        }
+        if(expression is StormOneOrMoreExpr one) { return Prefixes(one.Inner, grammar, k, visited); }
+        if(expression is StormGroupExpr group) { return Prefixes(group.Inner, grammar, k, visited); }
+        if(expression is StormLabeledExpr labeled) { return Prefixes(labeled.Element, grammar, k, visited); }
+        if(expression is StormNamedAlternative named) { return Prefixes(named.Expression, grammar, k, visited); }
+        if(expression is StormInlineBlockExpr block) { return Prefixes(block.Prefix, grammar, k, visited); }
+        return EmptyPrefix();
+    }
+
+    public static HashSet<string> ComputeFirstSet(StormExpression expression, StormGrammar grammar)
+    {
+        var result = new HashSet<string>();
+        First(expression, grammar, result, new HashSet<string>());
+        return result;
+    }
+
+    private static void First(StormExpression expression, StormGrammar grammar, HashSet<string> result, HashSet<string> visited)
+    {
+        if(expression is StormStringLiteralExpr literal) { _ = result.Add("str:" + literal.Value); }
+        else if(expression is StormCharClassExpr charClass) { _ = result.Add("cc:" + charClass.Text); }
+        else if(AlternativeShadowing.ReferenceName(expression) is string name)
+        {
+            var resolved = grammar.LookupByName(name);
+            if(resolved is StormTokenDecl || resolved is StormHiddenTokenDecl) { _ = result.Add("tok:" + name); }
+            else if(resolved is StormFragmentDecl) { _ = result.Add("frag:" + name); }
+            else if(resolved is StormRuleDecl rule && visited.Add(name)) { First(rule.Body, grammar, result, visited); }
+        }
+        else if(expression is StormSequenceExpr sequence)
+        {
+            var nullable = true;
+            foreach(var element in sequence.Elements)
+            {
+                if(nullable) { First(element, grammar, result, visited); nullable = IsNullable(element); }
+            }
+        }
+        else if(expression is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives) { First(alternative, grammar, result, visited); }
+        }
+        else if(expression is StormOptionalExpr optional) { First(optional.Inner, grammar, result, visited); }
+        else if(expression is StormZeroOrMoreExpr zero) { First(zero.Inner, grammar, result, visited); }
+        else if(expression is StormOneOrMoreExpr one) { First(one.Inner, grammar, result, visited); }
+        else if(expression is StormGroupExpr group) { First(group.Inner, grammar, result, visited); }
+        else if(expression is StormLabeledExpr labeled) { First(labeled.Element, grammar, result, visited); }
+        else if(expression is StormNamedAlternative named) { First(named.Expression, grammar, result, visited); }
+        else if(expression is StormInlineBlockExpr block) { First(block.Prefix, grammar, result, visited); }
+    }
+
+    public static bool IsNullable(StormExpression expression)
+    {
+        if(expression is StormOptionalExpr || expression is StormZeroOrMoreExpr || expression is StormPredicateExpr) { return true; }
+        if(expression is StormGroupExpr group) { return IsNullable(group.Inner); }
+        if(expression is StormLabeledExpr labeled) { return IsNullable(labeled.Element); }
+        if(expression is StormNamedAlternative named) { return IsNullable(named.Expression); }
+        if(expression is StormSequenceExpr sequence)
+        {
+            foreach(var element in sequence.Elements) { if(!IsNullable(element)) { return false; } }
+            return true;
+        }
+        if(expression is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives) { if(IsNullable(alternative)) { return true; } }
+        }
+        return false;
+    }
+}

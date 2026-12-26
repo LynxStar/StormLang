@@ -1,0 +1,51 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases122
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("lib.storm", "L", 0, 1, 1);
+        var v2 = new StormQualifiedReferenceExpr("L", "Thing");
+        var v3 = new StormRuleDecl("Start", v2, 0, 1, 1, false, void);
+        var v4 = new StormFile(v0, new List<StormImport> { v1 }, new List<StormDeclaration> { v3 });
+        files["root/main.storm"] = v4;
+        ordered.Add(new ResolvedFile("root/main.storm", v4));
+        var v5 = new StormCharClassExpr("[0-9]");
+        var v6 = new StormFragmentDecl("DIGIT", v5, 0, 1, 1);
+        var v7 = new StormReferenceExpr("DIGIT");
+        var v8 = new StormOneOrMoreExpr(v7);
+        var v9 = new StormTokenDecl("NUM", v8, 0, 1, 1, void);
+        var v10 = new StormStringLiteralExpr("{");
+        var v11 = new StormTokenDecl("OPEN", v10, 0, 1, 1, new StormPushAction("Inner"));
+        var v12 = new StormStringLiteralExpr("}");
+        var v13 = new StormTokenDecl("CLOSE", v12, 0, 1, 1, new StormPopAction());
+        var v14 = new StormModeDecl("Inner", new List<StormDeclaration> { v13 }, 0, 1, 1);
+        var v15 = new StormTraitField("value", "NUM", StormFieldCardinality.One);
+        var v16 = new StormTraitDecl("Numbered", new List<StormTraitField> { v15 }, new List<string> {  }, 0, 1, 1);
+        var v17 = new StormReferenceExpr("OPEN");
+        var v18 = new StormReferenceExpr("NUM");
+        var v19 = new StormLabeledExpr("value", v18);
+        var v20 = new StormReferenceExpr("CLOSE");
+        var v21 = new StormSequenceExpr(new List<StormExpression> { v17, v19, v20 });
+        var v22 = new StormRuleDecl("Thing", v21, 0, 1, 1, false, new List<string> { "Numbered" });
+        var v23 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v6, v9, v11, v14, v16, v22 });
+        files["root/lib.storm"] = v23;
+        ordered.Add(new ResolvedFile("root/lib.storm", v23));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "NamespacedImportTests.ImportedFragmentsModesAndTraitsAreQualifiedWhereverTheImportedFileNamesThem[0]", void, resolution, void, void, "True|Test|default,L.Inner\nFile(voidRule(5:Start@0,1,1Reference(7:L.Thing)Falsevoid)Fragment(7:L.DIGIT@0,1,1Class(5:[0-9]))Token(5:L.NUM@0,1,1One(Reference(7:L.DIGIT))void)Token(6:L.OPEN@0,1,1String(1:{)Push(7:L.Inner))Mode(7:L.Inner@0,1,1Token(7:L.CLOSE@0,1,1String(1:})Pop))Token(7:L.CLOSE@0,1,1String(1:})Pop)Trait(10:L.Numbered@0,1,1[]5:value5:L.NUMOne)Rule(7:L.Thing@0,1,1Sequence(Reference(6:L.OPEN)Label(5:valueReference(5:L.NUM))Reference(7:L.CLOSE))False[10:L.Numbered]))\n\nL.CLOSE=5\nL.DIGIT=1\nL.Inner=4\nL.NUM=2\nL.Numbered=6\nL.OPEN=3\nL.Thing=7\n");
+    }
+}

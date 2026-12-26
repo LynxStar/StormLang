@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.Validate;
+
+public static class InlinePrefixVerification
+{
+    public static List<StormDiagnostic> Verify(StormGrammar grammar)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        foreach(var declaration in grammar.Declarations) { Walk(declaration.Body, grammar, diagnostics); }
+        return diagnostics;
+    }
+
+    private static void Walk(StormExpression expression, StormGrammar grammar, List<StormDiagnostic> diagnostics)
+    {
+        if(expression is StormInlineBlockExpr block) { VerifyBlock(block, grammar, diagnostics); }
+        else if(expression is StormSequenceExpr sequence)
+        {
+            foreach(var element in sequence.Elements) { Walk(element, grammar, diagnostics); }
+        }
+        else if(expression is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives) { Walk(alternative, grammar, diagnostics); }
+        }
+        else if(expression is StormOptionalExpr optional) { Walk(optional.Inner, grammar, diagnostics); }
+        else if(expression is StormZeroOrMoreExpr zero) { Walk(zero.Inner, grammar, diagnostics); }
+        else if(expression is StormOneOrMoreExpr one) { Walk(one.Inner, grammar, diagnostics); }
+        else if(expression is StormGroupExpr group) { Walk(group.Inner, grammar, diagnostics); }
+        else if(expression is StormLabeledExpr labeled) { Walk(labeled.Element, grammar, diagnostics); }
+        else if(expression is StormNamedAlternative named) { Walk(named.Expression, grammar, diagnostics); }
+    }
+
+    private static void VerifyBlock(StormInlineBlockExpr block, StormGrammar grammar, List<StormDiagnostic> diagnostics)
+    {
+        if(block.Prefix is StormReferenceExpr reference)
+        {
+            var name = reference.Name;
+            if(grammar.LookupByName(name) is StormRuleDecl prefix)
+            {
+                if(prefix.Body is StormAlternationExpr)
+                {
+                    Report(diagnostics, StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH,
+                        $"Prefix rule '{name}' has an alternation body; inline block prefix rules must have a single-sequence body", block);
+                    return;
+                }
+                foreach(var arm in block.Arms) { VerifyArm(arm, name, block, grammar, diagnostics); }
+            }
+            else
+            {
+                Report(diagnostics, StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, $"Inline block prefix '{name}' does not resolve to a rule", block);
+            }
+        }
+        else
+        {
+            Report(diagnostics, StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH,
+                "Inline block prefix must be a rule reference (e.g., 'inline MyPrefixRule: { ... }'). Anonymous inline prefixes are not supported.", block);
+        }
+    }
+
+    private static void VerifyArm(StormInlineArm arm, string prefixName, StormInlineBlockExpr block, StormGrammar grammar, List<StormDiagnostic> diagnostics)
+    {
+        if(arm.Expression is StormInlineBlockExpr nested)
+        {
+            VerifyNestedPrefix(arm, nested, prefixName, grammar, diagnostics);
+            VerifyBlock(nested, grammar, diagnostics);
+        }
+        else if(arm.Expression is StormReferenceExpr reference)
+        {
+            var name = reference.Name;
+            if(grammar.LookupByName(name) is StormRuleDecl target)
+            {
+                if(target.Body is StormAlternationExpr)
+                {
+                    Report(diagnostics, StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH,
+                        $"Arm '{arm.AlternativeName}' in inline block references rule '{name}' which has an alternation body; arm rules must have a single-sequence body", block);
+                    return;
+                }
+                if(StartsWithReference(target.Body, prefixName)) { return; }
+                if(grammar.LookupByName(prefixName) is StormDeclaration prefix && StartsWithElements(target.Body, prefix.Body)) { return; }
+                Report(diagnostics, StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH,
+                    $"Arm '{arm.AlternativeName}' in inline block references rule '{name}' which does not begin with prefix rule '{prefixName}'.", block);
+            }
+            else
+            {
+                Report(diagnostics, StormDiagnosticIds.STORM_UNDEFINED_REFERENCE,
+                    $"Arm '{arm.AlternativeName}' in inline block references '{name}', which does not resolve to a rule", block);
+            }
+        }
+    }
+
+    private static void VerifyNestedPrefix(StormInlineArm arm, StormInlineBlockExpr nested, string prefixName, StormGrammar grammar, List<StormDiagnostic> diagnostics)
+    {
+        if(nested.Prefix is StormReferenceExpr reference && grammar.LookupByName(reference.Name) is StormRuleDecl target && grammar.LookupByName(prefixName) is StormDeclaration prefix)
+        {
+            if(target.Body is StormAlternationExpr || StartsWithReference(target.Body, prefixName) || StartsWithElements(target.Body, prefix.Body)) { return; }
+            Report(diagnostics, StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH,
+                $"Arm '{arm.AlternativeName}' is a nested inline block whose prefix rule '{reference.Name}' does not begin with the enclosing prefix rule '{prefixName}'.", nested);
+        }
+    }
+
+    private static bool StartsWithReference(StormExpression body, string name)
+    {
+        var elements = PrefixShape.Elements(body);
+        return elements.Count > 0 && PrefixShape.Unlabelled(elements[0]) is StormReferenceExpr reference && reference.Name == name;
+    }
+
+    private static bool StartsWithElements(StormExpression body, StormExpression prefix)
+    {
+        var elements = PrefixShape.Elements(body);
+        var leading = PrefixShape.Elements(prefix);
+        if(elements.Count < leading.Count) { return false; }
+        for(var i = 0; i < leading.Count; i = i + 1)
+        {
+            if(!PrefixShape.Same(PrefixShape.Unlabelled(leading[i]), PrefixShape.Unlabelled(elements[i]))) { return false; }
+        }
+        return true;
+    }
+
+    private static void Report(List<StormDiagnostic> diagnostics, string id, string message, StormInlineBlockExpr block)
+    {
+        diagnostics.Add(new StormDiagnostic(id, StormDiagnosticSeverity.Error, message, void, block.Line, block.Column));
+    }
+}

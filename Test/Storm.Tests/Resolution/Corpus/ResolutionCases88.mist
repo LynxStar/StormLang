@@ -1,0 +1,33 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases88
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("{");
+        var v1 = new StormTokenDecl("OPEN", v0, 0, 1, 1, new StormPushAction("Inner"));
+        var v2 = new StormStringLiteralExpr("}");
+        var v3 = new StormTokenDecl("CLOSE", v2, 0, 3, 5, new StormPopAction());
+        var v4 = new StormStringLiteralExpr("{");
+        var v5 = new StormTokenDecl("REOPEN", v4, 0, 4, 5, void);
+        var v6 = new StormModeDecl("Inner", new List<StormDeclaration> { v3, v5 }, 0, 2, 1);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["OPEN"] = v1;
+        names["Inner"] = v6;
+        names["CLOSE"] = v3;
+        names["REOPEN"] = v5;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v6, v3, v5 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ModeValidationPass", "ModeValidationPassTests.APopIsReportedOnlyOnADefaultModeTokenNoModeReturnsTo[0]", grammar, void, void, void, "");
+    }
+}

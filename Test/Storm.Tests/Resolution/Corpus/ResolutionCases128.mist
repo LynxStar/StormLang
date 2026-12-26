@@ -1,0 +1,45 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases128
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("lib.storm", "L", 0, 1, 1);
+        var v2 = new StormStringLiteralExpr("a");
+        var v3 = new StormTokenDecl("A", v2, 0, 1, 1, void);
+        var v4 = new StormQualifiedReferenceExpr("L", "Bar");
+        var v5 = new StormReferenceExpr("A");
+        var v6 = new StormSequenceExpr(new List<StormExpression> { v4, v5 });
+        var v7 = new StormRuleDecl("Foo", v6, 0, 1, 1, false, void);
+        var v8 = new StormFile(v0, new List<StormImport> { v1 }, new List<StormDeclaration> { v3, v7 });
+        files["root/main.storm"] = v8;
+        ordered.Add(new ResolvedFile("root/main.storm", v8));
+        var v9 = new StormStringLiteralExpr("b");
+        var v10 = new StormTokenDecl("B", v9, 0, 1, 1, void);
+        var v11 = new StormReferenceExpr("B");
+        var v12 = new StormRuleDecl("Foo", v11, 0, 1, 1, false, void);
+        var v13 = new StormReferenceExpr("Foo");
+        var v14 = new StormReferenceExpr("B");
+        var v15 = new StormSequenceExpr(new List<StormExpression> { v13, v14 });
+        var v16 = new StormRuleDecl("Bar", v15, 0, 1, 1, false, void);
+        var v17 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v10, v12, v16 });
+        files["root/lib.storm"] = v17;
+        ordered.Add(new ResolvedFile("root/lib.storm", v17));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "NamespacedImportTests.LeftRecursionIsSoughtThroughTheRulesAnImportedFileNames[1]", void, resolution, void, void, "True|Test|default\nFile(voidToken(1:A@0,1,1String(1:a)void)Rule(3:Foo@0,1,1Sequence(Reference(5:L.Bar)Reference(1:A))Falsevoid)Token(3:L.B@0,1,1String(1:b)void)Rule(5:L.Foo@0,1,1Reference(3:L.B)Falsevoid)Rule(5:L.Bar@0,1,1Sequence(Reference(5:L.Foo)Reference(3:L.B))Falsevoid))\n\nL.B=2\nL.Bar=4\nL.Foo=3\n");
+    }
+}

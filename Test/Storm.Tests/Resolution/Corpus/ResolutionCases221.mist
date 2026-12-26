@@ -1,0 +1,50 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases221
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("X", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("y");
+        var v3 = new StormTokenDecl("Y", v2, 29, 3, 1, void);
+        var v4 = new StormTraitField("name", "X", StormFieldCardinality.One);
+        var v5 = new StormTraitDecl("T", new List<StormTraitField> { v4 }, new List<string> {  }, 44, 4, 1);
+        var v6 = new StormReferenceExpr("Y");
+        var v7 = new StormRuleDecl("Prefix", v6, 62, 5, 1, false, void);
+        var v8 = new StormReferenceExpr("X");
+        var v9 = new StormLabeledExpr("name", v8);
+        var v10 = new StormRuleDecl("TargetA", v9, 79, 6, 1, false, void);
+        var v11 = new StormReferenceExpr("Y");
+        var v12 = new StormLabeledExpr("other", v11);
+        var v13 = new StormRuleDecl("TargetB", v12, 102, 7, 1, false, void);
+        var v14 = new StormReferenceExpr("Prefix");
+        var v15 = new StormReferenceExpr("TargetA");
+        var v16 = new StormInlineArm(v15, "ArmA", void);
+        var v17 = new StormReferenceExpr("TargetB");
+        var v18 = new StormInlineArm(v17, "ArmB", void);
+        var v19 = new StormInlineBlockExpr(v14, new List<StormInlineArm> { v16, v18 }, 139, 8, 14);
+        var v20 = new StormRuleDecl("R", v19, 126, 8, 1, false, new List<string> { "T" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["X"] = v1;
+        names["Y"] = v3;
+        names["T"] = v5;
+        names["Prefix"] = v7;
+        names["TargetA"] = v10;
+        names["TargetB"] = v13;
+        names["R"] = v20;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v10, v13, v20 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.InlineArmUnsatisfied_EmitsSTORM0024[0]", grammar, void, void, void, "9:STORM0024Error77:Inline arm target rule 'TargetB' does not satisfy trait 'T' bound on rule 'R'void@8,1");
+    }
+}

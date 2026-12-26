@@ -1,0 +1,36 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases223
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("X", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("y");
+        var v3 = new StormTokenDecl("Y", v2, 29, 3, 1, void);
+        var v4 = new StormTraitField("a", "X", StormFieldCardinality.One);
+        var v5 = new StormTraitField("b", "Y", StormFieldCardinality.One);
+        var v6 = new StormTraitDecl("T", new List<StormTraitField> { v4, v5 }, new List<string> {  }, 44, 4, 1);
+        var v7 = new StormReferenceExpr("X");
+        var v8 = new StormLabeledExpr("a", v7);
+        var v9 = new StormRuleDecl("R", v8, 63, 5, 1, false, new List<string> { "T" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["X"] = v1;
+        names["Y"] = v3;
+        names["T"] = v6;
+        names["R"] = v9;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v6, v9 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.MissingField_EmitsSTORM0020[0]", grammar, void, void, void, "9:STORM0020Error49:Rule 'R' binds trait 'T' but is missing field 'b'void@5,1");
+    }
+}

@@ -1,0 +1,3 @@
+token A = "a";
+rule Prefix = A;
+rule Use = inline Prefix: { Missing as Selected };

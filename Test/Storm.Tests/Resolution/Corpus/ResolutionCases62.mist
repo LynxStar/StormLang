@@ -1,0 +1,70 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases62
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 0, 1, 1, void);
+        var v2 = new StormStringLiteralExpr("b");
+        var v3 = new StormTokenDecl("B", v2, 0, 1, 1, void);
+        var v4 = new StormStringLiteralExpr("c");
+        var v5 = new StormTokenDecl("C", v4, 0, 1, 1, void);
+        var v6 = new StormStringLiteralExpr("d");
+        var v7 = new StormTokenDecl("D", v6, 0, 1, 1, void);
+        var v8 = new StormReferenceExpr("A");
+        var v9 = new StormLabeledExpr("a", v8);
+        var v10 = new StormRuleDecl("Outer", v9, 0, 1, 1, false, void);
+        var v11 = new StormReferenceExpr("A");
+        var v12 = new StormLabeledExpr("x", v11);
+        var v13 = new StormReferenceExpr("B");
+        var v14 = new StormLabeledExpr("b", v13);
+        var v15 = new StormSequenceExpr(new List<StormExpression> { v12, v14 });
+        var v16 = new StormRuleDecl("Inner", v15, 0, 2, 1, false, void);
+        var v17 = new StormReferenceExpr("Inner");
+        var v18 = new StormLabeledExpr("b", v17);
+        var v19 = new StormReferenceExpr("C");
+        var v20 = new StormLabeledExpr("c", v19);
+        var v21 = new StormSequenceExpr(new List<StormExpression> { v18, v20 });
+        var v22 = new StormRuleDecl("Leaf", v21, 0, 3, 1, false, void);
+        var v23 = new StormReferenceExpr("Outer");
+        var v24 = new StormLabeledExpr("a", v23);
+        var v25 = new StormReferenceExpr("D");
+        var v26 = new StormLabeledExpr("d", v25);
+        var v27 = new StormSequenceExpr(new List<StormExpression> { v24, v26 });
+        var v28 = new StormRuleDecl("Other", v27, 0, 4, 1, false, void);
+        var v29 = new StormReferenceExpr("Outer");
+        var v30 = new StormReferenceExpr("Inner");
+        var v31 = new StormReferenceExpr("Leaf");
+        var v32 = new StormInlineArm(v31, "LeafArm", "leaf");
+        var v33 = new StormInlineBlockExpr(v30, new List<StormInlineArm> { v32 }, 0, 9, 21);
+        var v34 = new StormInlineArm(v33, "NestedArm", "inner");
+        var v35 = new StormReferenceExpr("Other");
+        var v36 = new StormInlineArm(v35, "OtherArm", "other");
+        var v37 = new StormInlineBlockExpr(v29, new List<StormInlineArm> { v34, v36 }, 0, 9, 8);
+        var v38 = new StormRuleDecl("Parent", v37, 0, 9, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["B"] = v3;
+        names["C"] = v5;
+        names["D"] = v7;
+        names["Outer"] = v10;
+        names["Inner"] = v16;
+        names["Leaf"] = v22;
+        names["Other"] = v28;
+        names["Parent"] = v38;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v10, v16, v22, v28, v38 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.ANestedPrefixMustBeginWithTheEnclosingPrefix[1]", grammar, void, void, void, "");
+    }
+}

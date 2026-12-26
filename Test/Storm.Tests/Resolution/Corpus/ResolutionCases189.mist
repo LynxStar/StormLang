@@ -1,0 +1,28 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases189
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormStringLiteralExpr("foo");
+        var v1 = new StormTokenDecl("Foo", v0, 0, 1, 1, void);
+        var v2 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v1 });
+        files["root/main.storm"] = v2;
+        ordered.Add(new ResolvedFile("root/main.storm", v2));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "StormGrammarTests.Build_NoGrammarDeclaration_EmitsNoRootGrammarDiagnostic[0]", void, resolution, void, void, "False||default\nFile(voidToken(3:Foo@0,1,1String(3:foo)void))\n9:STORM0009Error38:No file declares a `grammar` directive15:root/main.storm@1,1\n");
+    }
+}

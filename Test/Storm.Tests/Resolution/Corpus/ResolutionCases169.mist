@@ -1,0 +1,35 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases169
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormCharClassExpr("[a-z]");
+        var v1 = new StormOneOrMoreExpr(v0);
+        var v2 = new StormTokenDecl("Ident", v1, 14, 2, 1, void);
+        var v3 = new StormCharClassExpr("[0-9]");
+        var v4 = new StormOneOrMoreExpr(v3);
+        var v5 = new StormTokenDecl("Number", v4, 36, 3, 1, void);
+        var v6 = new StormReferenceExpr("Ident");
+        var v7 = new StormReferenceExpr("Number");
+        var v8 = new StormAlternationExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Expr", v8, 59, 4, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Ident"] = v2;
+        names["Number"] = v5;
+        names["Expr"] = v9;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v2, v5, v9 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "ReachabilityPassTests.ReachableAlternatives_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+}

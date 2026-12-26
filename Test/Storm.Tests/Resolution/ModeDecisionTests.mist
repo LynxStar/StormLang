@@ -1,0 +1,65 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Validate;
+using Xunit;
+
+[Trait("Tier", "1")]
+public class ModeDecisionTests
+{
+    [Fact]
+    public void DuplicateModesReportTheFirstAndRepeatedSites()
+    {
+        var declarations = new List<StormDeclaration>
+        {
+            new StormModeDecl("Inner", new List<StormDeclaration>(), 0, 2, 3),
+            new StormModeDecl("Inner", new List<StormDeclaration>(), 0, 7, 4),
+        };
+        var diagnostic = Assert.Single<StormDiagnostic>(ModeValidationPass.Run(GrammarInput.Effective(declarations)));
+        Assert.Equal(StormDiagnosticIds.STORM_DUPLICATE_MODE, diagnostic.Id);
+        Assert.Equal("Duplicate mode name 'Inner': first declared at 2:3", diagnostic.Message);
+        Assert.Equal(StormDiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(7, diagnostic.Line);
+        Assert.Equal(4, diagnostic.Column);
+    }
+
+    [Fact]
+    public void ARuleInAModeIsReportedAtTheRule()
+    {
+        var inner = new StormRuleDecl("Bad", new StormStringLiteralExpr("x"), 0, 5, 6, false, void);
+        var declarations = new List<StormDeclaration> { new StormModeDecl("Inner", new List<StormDeclaration> { inner }, 0, 2, 3), inner };
+        var diagnostic = Assert.Single<StormDiagnostic>(ModeValidationPass.Run(GrammarInput.Effective(declarations)));
+        Assert.Equal(StormDiagnosticIds.STORM_RULE_IN_MODE, diagnostic.Id);
+        Assert.Equal(5, diagnostic.Line);
+        Assert.Equal(6, diagnostic.Column);
+    }
+
+    [Theory]
+    [InlineData("default")]
+    [InlineData("L.default")]
+    public void ReservedModesAreRejectedAfterQualification(string name)
+    {
+        var declarations = new List<StormDeclaration> { new StormModeDecl(name, new List<StormDeclaration>(), 0, 2, 3) };
+        var diagnostic = Assert.Single<StormDiagnostic>(ModeValidationPass.Run(GrammarInput.Effective(declarations)));
+        Assert.Equal(StormDiagnosticIds.STORM_RESERVED_MODE_NAME, diagnostic.Id);
+        Assert.Equal($"'{name}' is a reserved mode name and cannot be used as a user-defined mode", diagnostic.Message);
+    }
+
+    [Fact]
+    public void AnUndefinedPushRetainsTheReferencePassMultiplicityForFlattenedModeTokens()
+    {
+        var inner = new StormHiddenTokenDecl("OPEN", new StormStringLiteralExpr("x"), 0, 5, 6, new StormPushAction("Missing"));
+        var declarations = new List<StormDeclaration> { new StormModeDecl("Inner", new List<StormDeclaration> { inner }, 0, 2, 3), inner };
+        var diagnostics = ModeValidationPass.Run(GrammarInput.Effective(declarations));
+        Assert.Equal(2, diagnostics.Count);
+        foreach(var diagnostic in diagnostics)
+        {
+            Assert.Equal(StormDiagnosticIds.STORM_UNDEFINED_MODE, diagnostic.Id);
+            Assert.Equal("Push action references undefined mode 'Missing'", diagnostic.Message);
+            Assert.Equal(StormDiagnosticSeverity.Error, diagnostic.Severity);
+            Assert.Equal(5, diagnostic.Line);
+            Assert.Equal(6, diagnostic.Column);
+        }
+    }
+}

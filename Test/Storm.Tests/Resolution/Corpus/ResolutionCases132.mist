@@ -1,0 +1,45 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases132
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 0, 1, 1, void);
+        var v2 = new StormStringLiteralExpr("b");
+        var v3 = new StormTokenDecl("B", v2, 0, 2, 1, void);
+        var v4 = new StormStringLiteralExpr("c");
+        var v5 = new StormTokenDecl("C", v4, 0, 3, 1, void);
+        var v6 = new StormQualifiedReferenceExpr("Ns", "Wrap");
+        var v7 = new StormReferenceExpr("B");
+        var v8 = new StormAlternationExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("R", v8, 0, 4, 1, false, void);
+        var v10 = new StormReferenceExpr("A");
+        var v11 = new StormOptionalExpr(v10);
+        var v12 = new StormRuleDecl("Empty", v11, 0, 5, 1, false, void);
+        var v13 = new StormReferenceExpr("Empty");
+        var v14 = new StormReferenceExpr("R");
+        var v15 = new StormSequenceExpr(new List<StormExpression> { v13, v14 });
+        var v16 = new StormRuleDecl("Ns.Wrap", v15, 0, 6, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["B"] = v3;
+        names["C"] = v5;
+        names["R"] = v9;
+        names["Ns.Wrap"] = v16;
+        names["Empty"] = v12;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v12, v16 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("LeftRecursionPass", "NullableLeftRecursionTests.ACycleThroughANamespacedRuleIsRefusedAndNamedAsItIsReferenced[0]", grammar, void, void, void, "9:STORM0005Error42:Left-recursion detected: R -> Ns.Wrap -> Rvoid@4,1");
+    }
+}

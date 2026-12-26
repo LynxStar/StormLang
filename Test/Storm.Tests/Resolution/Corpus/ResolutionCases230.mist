@@ -1,0 +1,25 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases230
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormTraitField("name", "NonExistent", StormFieldCardinality.One);
+        var v1 = new StormTraitDecl("Foo", new List<StormTraitField> { v0 }, new List<string> {  }, 14, 2, 1);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Foo"] = v1;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.UnresolvedFieldType_EmitsSTORM0018[0]", grammar, void, void, void, "9:STORM0018Error83:Trait field type 'NonExistent' in trait 'Foo' cannot be resolved to a token or rulevoid@2,1");
+    }
+}

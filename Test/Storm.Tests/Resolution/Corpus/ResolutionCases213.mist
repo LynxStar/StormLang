@@ -1,0 +1,45 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases213
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("IDENT", v0, 0, 1, 1, void);
+        var v2 = new StormStringLiteralExpr(",");
+        var v3 = new StormTokenDecl("COMMA", v2, 0, 2, 1, void);
+        var v4 = new StormReferenceExpr("IDENT");
+        var v5 = new StormRuleDecl("Elem", v4, 0, 3, 1, false, void);
+        var v6 = new StormTraitField("rest", "Elem", StormFieldCardinality.One);
+        var v7 = new StormTraitDecl("Restful", new List<StormTraitField> { v6 }, new List<string> {  }, 0, 4, 1);
+        var v8 = new StormReferenceExpr("Elem");
+        var v9 = new StormLabeledExpr("first", v8);
+        var v10 = new StormReferenceExpr("COMMA");
+        var v11 = new StormReferenceExpr("Elem");
+        var v12 = new StormLabeledExpr("rest", v11);
+        var v13 = new StormSequenceExpr(new List<StormExpression> { v10, v12 });
+        var v14 = new StormGroupExpr(v13);
+        var v15 = new StormZeroOrMoreExpr(v14);
+        var v16 = new StormSequenceExpr(new List<StormExpression> { v9, v15 });
+        var v17 = new StormRuleDecl("List", v16, 0, 5, 1, false, new List<string> { "Restful" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["IDENT"] = v1;
+        names["COMMA"] = v3;
+        names["Elem"] = v5;
+        names["Restful"] = v7;
+        names["List"] = v17;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v17 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.ALabelInsideARepetitionSatisfiesNoTraitField[1]", grammar, void, void, void, "9:STORM0020Error61:Rule 'List' binds trait 'Restful' but is missing field 'rest'void@5,1");
+    }
+}

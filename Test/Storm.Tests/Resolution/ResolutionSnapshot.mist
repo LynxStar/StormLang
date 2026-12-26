@@ -1,0 +1,46 @@
+namespace Storm.Tests.Resolution;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Frontend;
+using Storm.Resolve;
+using Storm.Tests.Frontend;
+
+public static class ResolutionSnapshot
+{
+    public static string Grammar(StormGrammar grammar)
+    {
+        var name = grammar.GrammarName ?? "";
+        var result = $"{grammar.Succeeded}|{name}|" + Join(grammar.ModeNames) + "\n";
+        result = result + FrontendSnapshot.File(new StormFile(void, new List<StormImport>(), grammar.Declarations), true) + "\n";
+        result = result + FrontendSnapshot.Diagnostics(grammar.Diagnostics) + "\n";
+        foreach(var key in grammar.NamespacedDeclarations.Keys.OrderBy(key => key, StringComparer.Ordinal))
+        {
+            var index = -1;
+            for(var i = 0; i < grammar.Declarations.Count; i = i + 1)
+            {
+                if(Object.ReferenceEquals(grammar.Declarations[i], grammar.NamespacedDeclarations[key])) { index = i; }
+            }
+            result = result + key + $"={index}\n";
+        }
+        return result;
+    }
+
+    public static string Imports(ImportResolutionResult resolution)
+    {
+        var result = $"{resolution.Succeeded}|{resolution.RootPath}\n";
+        foreach(var file in resolution.OrderedFiles) { result = result + file.Path + "=" + FrontendSnapshot.File(file.File, true) + "\n"; }
+        return result + FrontendSnapshot.Diagnostics(resolution.Diagnostics);
+    }
+
+    private static string Join(IReadOnlyList<string> values)
+    {
+        var result = "";
+        for(var i = 0; i < values.Count; i = i + 1)
+        {
+            if(i > 0) { result = result + ","; }
+            result = result + values[i];
+        }
+        return result;
+    }
+}

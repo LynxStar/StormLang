@@ -1,0 +1,56 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases168
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 0, 1, 1, void);
+        var v2 = new StormStringLiteralExpr("b");
+        var v3 = new StormTokenDecl("B", v2, 0, 2, 1, void);
+        var v4 = new StormStringLiteralExpr("c");
+        var v5 = new StormTokenDecl("C", v4, 0, 3, 1, void);
+        var v6 = new StormReferenceExpr("Head");
+        var v7 = new StormReferenceExpr("X");
+        var v8 = new StormInlineArm(v7, "XArm", void);
+        var v9 = new StormInlineBlockExpr(v6, new List<StormInlineArm> { v8 }, 0, 0, 0);
+        var v10 = new StormReferenceExpr("B");
+        var v11 = new StormAlternationExpr(new List<StormExpression> { v9, v10 });
+        var v12 = new StormRuleDecl("R", v11, 0, 4, 1, false, void);
+        var v13 = new StormReferenceExpr("Empty");
+        var v14 = new StormRuleDecl("Head", v13, 0, 5, 1, false, void);
+        var v15 = new StormReferenceExpr("Head");
+        var v16 = new StormReferenceExpr("Mid");
+        var v17 = new StormSequenceExpr(new List<StormExpression> { v15, v16 });
+        var v18 = new StormRuleDecl("X", v17, 0, 6, 1, false, void);
+        var v19 = new StormReferenceExpr("R");
+        var v20 = new StormReferenceExpr("C");
+        var v21 = new StormSequenceExpr(new List<StormExpression> { v19, v20 });
+        var v22 = new StormRuleDecl("Mid", v21, 0, 7, 1, false, void);
+        var v23 = new StormReferenceExpr("A");
+        var v24 = new StormOptionalExpr(v23);
+        var v25 = new StormRuleDecl("Empty", v24, 0, 8, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["B"] = v3;
+        names["C"] = v5;
+        names["R"] = v12;
+        names["Head"] = v14;
+        names["X"] = v18;
+        names["Empty"] = v25;
+        names["Mid"] = v22;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v12, v14, v18, v22, v25 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("LeftRecursionPass", "NullableLeftRecursionTests.TheCyclePathNamesOnlyRulesTheInlineBlockCalls[0]", grammar, void, void, void, "9:STORM0005Error38:Left-recursion detected: R -> Mid -> Rvoid@4,1");
+    }
+}

@@ -1,0 +1,45 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases228
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormCharClassExpr("[a-z]");
+        var v1 = new StormOneOrMoreExpr(v0);
+        var v2 = new StormTokenDecl("Ident", v1, 14, 2, 1, void);
+        var v3 = new StormCharClassExpr("[0-9]");
+        var v4 = new StormOneOrMoreExpr(v3);
+        var v5 = new StormTokenDecl("Number", v4, 36, 3, 1, void);
+        var v6 = new StormTraitField("name", "Ident", StormFieldCardinality.One);
+        var v7 = new StormTraitDecl("HasName", new List<StormTraitField> { v6 }, new List<string> {  }, 59, 4, 1);
+        var v8 = new StormTraitField("value", "Number", StormFieldCardinality.One);
+        var v9 = new StormTraitDecl("HasValue", new List<StormTraitField> { v8 }, new List<string> {  }, 87, 5, 1);
+        var v10 = new StormTraitDecl("Combined", new List<StormTraitField> {  }, new List<string> { "HasName", "HasValue" }, 118, 6, 1);
+        var v11 = new StormReferenceExpr("Ident");
+        var v12 = new StormLabeledExpr("name", v11);
+        var v13 = new StormReferenceExpr("Number");
+        var v14 = new StormLabeledExpr("value", v13);
+        var v15 = new StormSequenceExpr(new List<StormExpression> { v12, v14 });
+        var v16 = new StormRuleDecl("Decl", v15, 154, 7, 1, false, new List<string> { "Combined" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Ident"] = v2;
+        names["Number"] = v5;
+        names["HasName"] = v7;
+        names["HasValue"] = v9;
+        names["Combined"] = v10;
+        names["Decl"] = v16;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v2, v5, v7, v9, v10, v16 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.PureCompositionTrait_RuleBindsSatisfiesAllFields[0]", grammar, void, void, void, "");
+    }
+}

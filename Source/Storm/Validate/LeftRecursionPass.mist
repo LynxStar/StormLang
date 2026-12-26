@@ -1,0 +1,68 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.Validate;
+
+public static class LeftRecursionPass
+{
+    public static List<StormDiagnostic> Run(StormGrammar grammar)
+    {
+        return Run(grammar.Declarations, grammar.LookupByName);
+    }
+
+    public static List<StormDiagnostic> Run(IReadOnlyList<StormDeclaration> declarations, func<string, StormDeclaration?> lookup)
+    {
+        var graph = new LeftCallGraph(declarations, lookup);
+        var search = new LeftCycleSearch(graph);
+        for(var i = 0; i < graph.Rules.Count; i = i + 1) { search.From(i); }
+        return search.Diagnostics;
+    }
+}
+
+internal sealed class LeftCycleSearch
+{
+    public List<StormDiagnostic> Diagnostics { get; }
+    private readonly LeftCallGraph graph;
+    private readonly HashSet<int> visited;
+    private readonly HashSet<int> onStack;
+    private readonly HashSet<int> reported;
+    private readonly List<int> path;
+
+    public LeftCycleSearch(LeftCallGraph graph)
+    {
+        this.graph = graph;
+        Diagnostics = new List<StormDiagnostic>();
+        visited = new HashSet<int>();
+        onStack = new HashSet<int>();
+        reported = new HashSet<int>();
+        path = new List<int>();
+    }
+
+    public void From(int rule)
+    {
+        if(visited.Contains(rule)) { return; }
+        path.Add(rule);
+        _ = onStack.Add(rule);
+        foreach(var callee in graph.Calls(rule))
+        {
+            if(onStack.Contains(callee)) { Report(callee); }
+            else { From(callee); }
+        }
+        path.RemoveAt(path.Count - 1);
+        _ = onStack.Remove(rule);
+        _ = visited.Add(rule);
+    }
+
+    private void Report(int entry)
+    {
+        if(!reported.Add(entry)) { return; }
+        var cycle = new List<string>();
+        for(var i = path.IndexOf(entry); i < path.Count; i = i + 1) { cycle.Add(graph.Rules[path[i]].Name); }
+        cycle.Add(graph.Rules[entry].Name);
+        var declaration = graph.Rules[entry];
+        Diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_LEFT_RECURSION, StormDiagnosticSeverity.Error,
+            "Left-recursion detected: " + StormText.Join(" -> ", cycle), void, declaration.Line, declaration.Column));
+    }
+}

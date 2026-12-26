@@ -1,0 +1,41 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Resolve;
+using Storm.Tests.Frontend;
+using Xunit;
+
+[Trait("Tier", "2")]
+public class DeclarationIdentityTests
+{
+    [Fact]
+    public void RewritingPreservesSourceSyntaxAndDeterministicDeclarationIds()
+    {
+        var imports = new List<StormImport> { new StormImport("lib.storm", "A", 0, 1, 1), new StormImport("lib.storm", "B", 0, 1, 1) };
+        var root = new StormFile(new StormGrammarDecl("Test", 0, 1, 1), imports,
+            new List<StormDeclaration> { new StormRuleDecl("Root", new StormQualifiedReferenceExpr("A", "Foo"), 0, 3, 1, false, void) });
+        var lib = new StormFile(void, new List<StormImport>(),
+            new List<StormDeclaration> { new StormTokenDecl("Foo", new StormStringLiteralExpr("x"), 0, 2, 1, void) });
+        var files = new Dictionary<string, StormFile>();
+        files["root/main.storm"] = root;
+        files["root/lib.storm"] = lib;
+        var resolution = new ImportResolutionResult("root/main.storm", files,
+            new List<ResolvedFile> { new ResolvedFile("root/main.storm", root), new ResolvedFile("root/lib.storm", lib) }, new List<StormDiagnostic>(), true);
+        var before = FrontendSnapshot.File(root, true) + FrontendSnapshot.File(lib, true);
+        var first = StormGrammar.Build(resolution);
+        var second = StormGrammar.Build(resolution);
+        Assert.True(first.Succeeded);
+        Assert.Equal(before, FrontendSnapshot.File(root, true) + FrontendSnapshot.File(lib, true));
+        Assert.Equal(2, first.Symbols.Count);
+        for(var i = 0; i < first.Symbols.Count; i = i + 1)
+        {
+            Assert.Equal(first.Symbols[i].Id, second.Symbols[i].Id);
+            Assert.Equal(first.Symbols[i].FilePath, second.Symbols[i].FilePath);
+            Assert.Equal(first.Symbols[i].Declaration.Name, second.Symbols[i].Declaration.Name);
+        }
+        Assert.NotEqual(first.Symbols[0].Id, first.Symbols[1].Id);
+        if(first.LookupByName("A.Foo") is StormDeclaration a && first.LookupByName("B.Foo") is StormDeclaration b) { Assert.Same(a, b); }
+        else { Assert.Fail("Both aliases must resolve"); }
+    }
+}

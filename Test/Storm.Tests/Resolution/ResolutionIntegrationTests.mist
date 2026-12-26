@@ -1,0 +1,64 @@
+namespace Storm.Tests.Resolution;
+using System.IO;
+using Storm.Diagnostics;
+using Storm.Resolve;
+using Storm.Validate;
+using Xunit;
+
+[Trait("Tier", "4")]
+public class ResolutionIntegrationTests
+{
+    [Fact]
+    public void AnImportedInlineBlockRewritesItsPrefixAndArmsBeforeValidation()
+    {
+        var resolution = Resolve("Valid");
+        Assert.True(resolution.Succeeded);
+        var grammar = StormGrammar.Build(resolution);
+        Assert.True(grammar.Succeeded);
+        Assert.Empty((System.Collections.IEnumerable)NameResolutionPass.Run(grammar));
+        Assert.Empty((System.Collections.IEnumerable)InlinePrefixVerification.Verify(grammar));
+        Assert.Empty((System.Collections.IEnumerable)LeftRecursionPass.Run(grammar));
+    }
+
+    [Fact]
+    public void AnImportedInlineArmCannotResolveToARootHomonym()
+    {
+        var resolution = Resolve("Undefined");
+        Assert.True(resolution.Succeeded);
+        var grammar = StormGrammar.Build(resolution);
+        Assert.False(grammar.Succeeded);
+        var diagnostic = Assert.Single<StormDiagnostic>(grammar.Diagnostics);
+        Assert.Equal(StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, diagnostic.Id);
+        Assert.Equal(StormDiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal("Undefined reference 'Missing' in declaration 'L.Use'", diagnostic.Message);
+        Assert.Equal("lib.storm", diagnostic.FilePath ?? "");
+        Assert.Equal(3, diagnostic.Line);
+        Assert.Equal(1, diagnostic.Column);
+    }
+
+    [Fact]
+    public void ImportedSyntaxErrorsRetainTheImportedFilePosition()
+    {
+        var resolution = Resolve("Malformed");
+        Assert.False(resolution.Succeeded);
+        Assert.Equal(2, resolution.OrderedFiles.Count);
+        var diagnostic = Assert.Single<StormDiagnostic>(resolution.Diagnostics);
+        Assert.Equal(StormDiagnosticIds.STORM_SYNTAX_ERROR, diagnostic.Id);
+        Assert.Equal(StormDiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal("lib.storm", diagnostic.FilePath ?? "");
+        Assert.Equal(1, diagnostic.Line);
+        Assert.Equal(11, diagnostic.Column);
+    }
+
+    private static ImportResolutionResult Resolve(string sample)
+    {
+        return new StormImportResolver(path => Read(sample, path)).Resolve("root.storm");
+    }
+
+    private static string? Read(string sample, string path)
+    {
+        var fixture = "../../../../../Fixtures/Resolution/Grammars/" + sample + "/" + path;
+        if(File.Exists(fixture)) { return File.ReadAllText(fixture); }
+        return void;
+    }
+}

@@ -1,0 +1,43 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases126
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("lib.storm", "L", 0, 1, 1);
+        var v2 = new StormStringLiteralExpr("a");
+        var v3 = new StormTokenDecl("A", v2, 0, 1, 1, void);
+        var v4 = new StormReferenceExpr("A");
+        var v5 = new StormRuleDecl("Foo", v4, 0, 1, 1, false, void);
+        var v6 = new StormQualifiedReferenceExpr("L", "Foo");
+        var v7 = new StormRuleDecl("Start", v6, 0, 1, 1, false, void);
+        var v8 = new StormFile(v0, new List<StormImport> { v1 }, new List<StormDeclaration> { v3, v5, v7 });
+        files["root/main.storm"] = v8;
+        ordered.Add(new ResolvedFile("root/main.storm", v8));
+        var v9 = new StormStringLiteralExpr("b");
+        var v10 = new StormTokenDecl("B", v9, 0, 1, 1, void);
+        var v11 = new StormReferenceExpr("Foo");
+        var v12 = new StormReferenceExpr("B");
+        var v13 = new StormSequenceExpr(new List<StormExpression> { v11, v12 });
+        var v14 = new StormRuleDecl("Foo", v13, 0, 1, 1, false, void);
+        var v15 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v10, v14 });
+        files["root/lib.storm"] = v15;
+        ordered.Add(new ResolvedFile("root/lib.storm", v15));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "NamespacedImportTests.LeftRecursionIsSoughtThroughTheRulesAnImportedFileNames[0]", void, resolution, void, void, "True|Test|default\nFile(voidToken(1:A@0,1,1String(1:a)void)Rule(3:Foo@0,1,1Reference(1:A)Falsevoid)Rule(5:Start@0,1,1Reference(5:L.Foo)Falsevoid)Token(3:L.B@0,1,1String(1:b)void)Rule(5:L.Foo@0,1,1Sequence(Reference(5:L.Foo)Reference(3:L.B))Falsevoid))\n\nL.B=3\nL.Foo=4\n");
+    }
+}

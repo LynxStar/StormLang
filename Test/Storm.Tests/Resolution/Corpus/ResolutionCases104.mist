@@ -1,0 +1,25 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases104
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormReferenceExpr("Undefined");
+        var v1 = new StormRuleDecl("Start", v0, 14, 2, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Start"] = v1;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("NameResolutionPass", "NameResolutionPassTests.UndefinedUnqualifiedReference_EmitsUndefinedReferenceDiagnostic[0]", grammar, void, void, void, "9:STORM0004Error54:Undefined reference 'Undefined' in declaration 'Start'void@2,1");
+    }
+}

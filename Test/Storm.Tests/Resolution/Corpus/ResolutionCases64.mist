@@ -1,0 +1,358 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases64
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        result.Add(C1());
+        result.Add(C2());
+        result.Add(C3());
+        result.Add(C4());
+        result.Add(C5());
+        result.Add(C6());
+        result.Add(C7());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Iu", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("ojamw");
+        var v5 = new StormTokenDecl("Ojamw", v4, 58, 4, 1, void);
+        var v6 = new StormReferenceExpr("Iu");
+        var v7 = new StormReferenceExpr("Ojamw");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Cfdox", v8, 81, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("q90h");
+        var v11 = new StormTokenDecl("Q90h", v10, 104, 6, 1, void);
+        var v12 = new StormReferenceExpr("Iu");
+        var v13 = new StormReferenceExpr("Q90h");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("O348", v14, 125, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("qg9");
+        var v17 = new StormTokenDecl("Qg9", v16, 146, 8, 1, void);
+        var v18 = new StormReferenceExpr("Iu");
+        var v19 = new StormReferenceExpr("Qg9");
+        var v20 = new StormSequenceExpr(new List<StormExpression> { v18, v19 });
+        var v21 = new StormRuleDecl("La", v20, 165, 9, 1, false, void);
+        var v22 = new StormStringLiteralExpr("b4coh6");
+        var v23 = new StormTokenDecl("B4coh6", v22, 183, 10, 1, void);
+        var v24 = new StormReferenceExpr("Iu");
+        var v25 = new StormReferenceExpr("B4coh6");
+        var v26 = new StormSequenceExpr(new List<StormExpression> { v24, v25 });
+        var v27 = new StormRuleDecl("Fjth", v26, 208, 11, 1, false, void);
+        var v28 = new StormReferenceExpr("Iu");
+        var v29 = new StormReferenceExpr("Cfdox");
+        var v30 = new StormInlineArm(v29, "L1rnxf", void);
+        var v31 = new StormReferenceExpr("O348");
+        var v32 = new StormInlineArm(v31, "Yaoi", void);
+        var v33 = new StormReferenceExpr("La");
+        var v34 = new StormInlineArm(v33, "Jo", void);
+        var v35 = new StormReferenceExpr("Fjth");
+        var v36 = new StormInlineArm(v35, "Jbkiff", void);
+        var v37 = new StormInlineBlockExpr(v28, new List<StormInlineArm> { v30, v32, v34, v36 }, 248, 12, 18);
+        var v38 = new StormRuleDecl("Container", v37, 231, 12, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Iu"] = v3;
+        names["Ojamw"] = v5;
+        names["Cfdox"] = v9;
+        names["Q90h"] = v11;
+        names["O348"] = v15;
+        names["Qg9"] = v17;
+        names["La"] = v21;
+        names["B4coh6"] = v23;
+        names["Fjth"] = v27;
+        names["Container"] = v38;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v21, v23, v27, v38 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_AllArmsStartWithPrefix_ZeroDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C1()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Mfm", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("a5o8");
+        var v5 = new StormTokenDecl("A5o8", v4, 59, 4, 1, void);
+        var v6 = new StormReferenceExpr("Mfm");
+        var v7 = new StormReferenceExpr("A5o8");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Gko", v8, 80, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("hic8");
+        var v11 = new StormTokenDecl("Hic8", v10, 101, 6, 1, void);
+        var v12 = new StormReferenceExpr("Mfm");
+        var v13 = new StormReferenceExpr("Hic8");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Qu9d2", v14, 122, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("y5gae2");
+        var v17 = new StormTokenDecl("Y5gae2", v16, 145, 8, 1, void);
+        var v18 = new StormReferenceExpr("Mfm");
+        var v19 = new StormReferenceExpr("Y5gae2");
+        var v20 = new StormSequenceExpr(new List<StormExpression> { v18, v19 });
+        var v21 = new StormRuleDecl("P9y5s", v20, 170, 9, 1, false, void);
+        var v22 = new StormReferenceExpr("Mfm");
+        var v23 = new StormReferenceExpr("Gko");
+        var v24 = new StormInlineArm(v23, "W76cqa", void);
+        var v25 = new StormReferenceExpr("Qu9d2");
+        var v26 = new StormInlineArm(v25, "W0", void);
+        var v27 = new StormReferenceExpr("P9y5s");
+        var v28 = new StormInlineArm(v27, "Dg", void);
+        var v29 = new StormInlineBlockExpr(v22, new List<StormInlineArm> { v24, v26, v28 }, 212, 10, 18);
+        var v30 = new StormRuleDecl("Container", v29, 195, 10, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Mfm"] = v3;
+        names["A5o8"] = v5;
+        names["Gko"] = v9;
+        names["Hic8"] = v11;
+        names["Qu9d2"] = v15;
+        names["Y5gae2"] = v17;
+        names["P9y5s"] = v21;
+        names["Container"] = v30;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v21, v30 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_AllArmsStartWithPrefix_ZeroDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C2()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("C9s", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("qn63");
+        var v5 = new StormTokenDecl("Qn63", v4, 59, 4, 1, void);
+        var v6 = new StormReferenceExpr("C9s");
+        var v7 = new StormReferenceExpr("Qn63");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("S595", v8, 80, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("amjaha");
+        var v11 = new StormTokenDecl("Amjaha", v10, 102, 6, 1, void);
+        var v12 = new StormReferenceExpr("C9s");
+        var v13 = new StormReferenceExpr("Amjaha");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Ngy", v14, 127, 7, 1, false, void);
+        var v16 = new StormReferenceExpr("C9s");
+        var v17 = new StormReferenceExpr("S595");
+        var v18 = new StormInlineArm(v17, "Elt89", void);
+        var v19 = new StormReferenceExpr("Ngy");
+        var v20 = new StormInlineArm(v19, "Yo", void);
+        var v21 = new StormInlineBlockExpr(v16, new List<StormInlineArm> { v18, v20 }, 167, 8, 18);
+        var v22 = new StormRuleDecl("Container", v21, 150, 8, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["C9s"] = v3;
+        names["Qn63"] = v5;
+        names["S595"] = v9;
+        names["Amjaha"] = v11;
+        names["Ngy"] = v15;
+        names["Container"] = v22;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v22 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_AllArmsStartWithPrefix_ZeroDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C3()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Osw", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("ty");
+        var v5 = new StormTokenDecl("Ty", v4, 59, 4, 1, void);
+        var v6 = new StormReferenceExpr("Osw");
+        var v7 = new StormReferenceExpr("Ty");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Uimk", v8, 76, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("ary7");
+        var v11 = new StormTokenDecl("Ary7", v10, 96, 6, 1, void);
+        var v12 = new StormReferenceExpr("Osw");
+        var v13 = new StormReferenceExpr("Ary7");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Ez3ws", v14, 117, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("vu66");
+        var v17 = new StormTokenDecl("Vu66", v16, 140, 8, 1, void);
+        var v18 = new StormReferenceExpr("Osw");
+        var v19 = new StormReferenceExpr("Vu66");
+        var v20 = new StormSequenceExpr(new List<StormExpression> { v18, v19 });
+        var v21 = new StormRuleDecl("Thdy", v20, 161, 9, 1, false, void);
+        var v22 = new StormReferenceExpr("Osw");
+        var v23 = new StormReferenceExpr("Uimk");
+        var v24 = new StormInlineArm(v23, "Xy", void);
+        var v25 = new StormReferenceExpr("Ez3ws");
+        var v26 = new StormInlineArm(v25, "Ufh6zh", void);
+        var v27 = new StormReferenceExpr("Thdy");
+        var v28 = new StormInlineArm(v27, "A1", void);
+        var v29 = new StormInlineBlockExpr(v22, new List<StormInlineArm> { v24, v26, v28 }, 200, 10, 18);
+        var v30 = new StormRuleDecl("Container", v29, 183, 10, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Osw"] = v3;
+        names["Ty"] = v5;
+        names["Uimk"] = v9;
+        names["Ary7"] = v11;
+        names["Ez3ws"] = v15;
+        names["Vu66"] = v17;
+        names["Thdy"] = v21;
+        names["Container"] = v30;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v21, v30 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_AllArmsStartWithPrefix_ZeroDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C4()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Lr", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("ura2h7");
+        var v5 = new StormTokenDecl("Ura2h7", v4, 58, 4, 1, void);
+        var v6 = new StormReferenceExpr("Lr");
+        var v7 = new StormReferenceExpr("Ura2h7");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Q7", v8, 83, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("rtl2c");
+        var v11 = new StormTokenDecl("Rtl2c", v10, 104, 6, 1, void);
+        var v12 = new StormReferenceExpr("Lr");
+        var v13 = new StormReferenceExpr("Rtl2c");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Bc", v14, 127, 7, 1, false, void);
+        var v16 = new StormReferenceExpr("Lr");
+        var v17 = new StormReferenceExpr("Q7");
+        var v18 = new StormInlineArm(v17, "Ni", void);
+        var v19 = new StormReferenceExpr("Bc");
+        var v20 = new StormInlineArm(v19, "Zrg", void);
+        var v21 = new StormInlineBlockExpr(v16, new List<StormInlineArm> { v18, v20 }, 164, 8, 18);
+        var v22 = new StormRuleDecl("Container", v21, 147, 8, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Lr"] = v3;
+        names["Ura2h7"] = v5;
+        names["Q7"] = v9;
+        names["Rtl2c"] = v11;
+        names["Bc"] = v15;
+        names["Container"] = v22;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v22 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_AllArmsStartWithPrefix_ZeroDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C5()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Uey", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("vfjgp");
+        var v5 = new StormTokenDecl("Vfjgp", v4, 59, 4, 1, void);
+        var v6 = new StormReferenceExpr("Uey");
+        var v7 = new StormReferenceExpr("Vfjgp");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Xjn", v8, 82, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("aq");
+        var v11 = new StormTokenDecl("Aq", v10, 104, 6, 1, void);
+        var v12 = new StormReferenceExpr("Uey");
+        var v13 = new StormReferenceExpr("Aq");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Jirmf8", v14, 121, 7, 1, false, void);
+        var v16 = new StormStringLiteralExpr("q83th");
+        var v17 = new StormTokenDecl("Q83th", v16, 143, 8, 1, void);
+        var v18 = new StormReferenceExpr("Uey");
+        var v19 = new StormReferenceExpr("Q83th");
+        var v20 = new StormSequenceExpr(new List<StormExpression> { v18, v19 });
+        var v21 = new StormRuleDecl("Nd", v20, 166, 9, 1, false, void);
+        var v22 = new StormReferenceExpr("Uey");
+        var v23 = new StormReferenceExpr("Xjn");
+        var v24 = new StormInlineArm(v23, "Ly", void);
+        var v25 = new StormReferenceExpr("Jirmf8");
+        var v26 = new StormInlineArm(v25, "P9", void);
+        var v27 = new StormReferenceExpr("Nd");
+        var v28 = new StormInlineArm(v27, "Bf9d6", void);
+        var v29 = new StormInlineBlockExpr(v22, new List<StormInlineArm> { v24, v26, v28 }, 204, 10, 18);
+        var v30 = new StormRuleDecl("Container", v29, 187, 10, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Uey"] = v3;
+        names["Vfjgp"] = v5;
+        names["Xjn"] = v9;
+        names["Aq"] = v11;
+        names["Jirmf8"] = v15;
+        names["Q83th"] = v17;
+        names["Nd"] = v21;
+        names["Container"] = v30;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v17, v21, v30 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_AllArmsStartWithPrefix_ZeroDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C6()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("F0x", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("bjhx");
+        var v5 = new StormTokenDecl("Bjhx", v4, 59, 4, 1, void);
+        var v6 = new StormReferenceExpr("F0x");
+        var v7 = new StormReferenceExpr("Bjhx");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Qmd7", v8, 80, 5, 1, false, void);
+        var v10 = new StormReferenceExpr("F0x");
+        var v11 = new StormReferenceExpr("Qmd7");
+        var v12 = new StormInlineArm(v11, "Kb0r", void);
+        var v13 = new StormInlineBlockExpr(v10, new List<StormInlineArm> { v12 }, 119, 6, 18);
+        var v14 = new StormRuleDecl("Container", v13, 102, 6, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["F0x"] = v3;
+        names["Bjhx"] = v5;
+        names["Qmd7"] = v9;
+        names["Container"] = v14;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v14 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_AllArmsStartWithPrefix_ZeroDiagnostics[0]", grammar, void, void, void, "");
+    }
+    private static ResolutionCase C7()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("PrefixTok");
+        var v3 = new StormRuleDecl("Hdze0", v2, 37, 3, 1, false, void);
+        var v4 = new StormStringLiteralExpr("ra");
+        var v5 = new StormTokenDecl("Ra", v4, 61, 4, 1, void);
+        var v6 = new StormReferenceExpr("Hdze0");
+        var v7 = new StormReferenceExpr("Ra");
+        var v8 = new StormSequenceExpr(new List<StormExpression> { v6, v7 });
+        var v9 = new StormRuleDecl("Hq", v8, 78, 5, 1, false, void);
+        var v10 = new StormStringLiteralExpr("x8");
+        var v11 = new StormTokenDecl("X8", v10, 98, 6, 1, void);
+        var v12 = new StormReferenceExpr("Hdze0");
+        var v13 = new StormReferenceExpr("X8");
+        var v14 = new StormSequenceExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("Sks49t", v14, 115, 7, 1, false, void);
+        var v16 = new StormReferenceExpr("Hdze0");
+        var v17 = new StormReferenceExpr("Hq");
+        var v18 = new StormInlineArm(v17, "Ar6", void);
+        var v19 = new StormReferenceExpr("Sks49t");
+        var v20 = new StormInlineArm(v19, "Ccd0mu", void);
+        var v21 = new StormInlineBlockExpr(v16, new List<StormInlineArm> { v18, v20 }, 156, 8, 18);
+        var v22 = new StormRuleDecl("Container", v21, 139, 8, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["Hdze0"] = v3;
+        names["Ra"] = v5;
+        names["Hq"] = v9;
+        names["X8"] = v11;
+        names["Sks49t"] = v15;
+        names["Container"] = v22;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v9, v11, v15, v22 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_AllArmsStartWithPrefix_ZeroDiagnostics[0]", grammar, void, void, void, "");
+    }
+}

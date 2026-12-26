@@ -1,0 +1,41 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases182
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("a.storm", void, 14, 2, 1);
+        var v2 = new StormImport("b.storm", void, 32, 3, 1);
+        var v3 = new StormStringLiteralExpr("main");
+        var v4 = new StormTokenDecl("Main", v3, 50, 4, 1, void);
+        var v5 = new StormFile(v0, new List<StormImport> { v1, v2 }, new List<StormDeclaration> { v4 });
+        files["root/main.storm"] = v5;
+        ordered.Add(new ResolvedFile("root/main.storm", v5));
+        var v6 = new StormStringLiteralExpr("a");
+        var v7 = new StormTokenDecl("Dup", v6, 0, 1, 1, void);
+        var v8 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v7 });
+        files["root/a.storm"] = v8;
+        ordered.Add(new ResolvedFile("root/a.storm", v8));
+        var v9 = new StormStringLiteralExpr("b");
+        var v10 = new StormTokenDecl("Dup", v9, 0, 1, 1, void);
+        var v11 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v10 });
+        files["root/b.storm"] = v11;
+        ordered.Add(new ResolvedFile("root/b.storm", v11));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "StormGrammarTests.Build_DuplicateNameInUnnamespacedImports_EmitsDuplicateNameDiagnostic[0]", void, resolution, void, void, "False|Test|default\nFile(voidToken(3:Dup@0,1,1String(1:a)void)Token(4:Main@50,4,1String(4:main)void))\n9:STORM0003Error110:Duplicate declaration name 'Dup': first declared in 'root/a.storm' at 1:1, redeclared in 'root/b.storm' at 1:112:root/b.storm@1,1\n");
+    }
+}

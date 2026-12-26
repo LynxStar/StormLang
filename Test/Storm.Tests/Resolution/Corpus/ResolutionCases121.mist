@@ -1,0 +1,39 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases121
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("lib.storm", "L", 0, 1, 1);
+        var v2 = new StormStringLiteralExpr("a");
+        var v3 = new StormTokenDecl("A", v2, 0, 1, 1, void);
+        var v4 = new StormReferenceExpr("A");
+        var v5 = new StormRuleDecl("IL_Marked", v4, 0, 1, 1, false, void);
+        var v6 = new StormFile(v0, new List<StormImport> { v1 }, new List<StormDeclaration> { v3, v5 });
+        files["root/main.storm"] = v6;
+        ordered.Add(new ResolvedFile("root/main.storm", v6));
+        var v7 = new StormStringLiteralExpr("c");
+        var v8 = new StormTokenDecl("C", v7, 0, 1, 1, void);
+        var v9 = new StormTraitField("mark", "C", StormFieldCardinality.One);
+        var v10 = new StormTraitDecl("Marked", new List<StormTraitField> { v9 }, new List<string> {  }, 0, 1, 1);
+        var v11 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v8, v10 });
+        files["root/lib.storm"] = v11;
+        ordered.Add(new ResolvedFile("root/lib.storm", v11));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "NamespacedImportTests.AQualifiedNameIsNumberedPastTheTypesARootNameGenerates[1]", void, resolution, void, void, "True|Test|default\nFile(voidToken(1:A@0,1,1String(1:a)void)Rule(9:IL_Marked@0,1,1Reference(1:A)Falsevoid)Token(3:L.C@0,1,1String(1:c)void)Trait(8:L.Marked@0,1,1[]4:mark3:L.COne))\n\nL.C=2\nL.Marked=3\n");
+    }
+}

@@ -29,4 +29,50 @@ public class StormDiagnostic
 public static class StormDiagnosticIds
 {
     public static string STORM_SYNTAX_ERROR { get; } = "STORM0001";
+
+    public static string STORM_IMPORT_NOT_FOUND { get; } = "STORM0002";
+
+    public static string STORM_DUPLICATE_NAME { get; } = "STORM0003";
+
+    public static string STORM_UNDEFINED_REFERENCE { get; } = "STORM0004";
+
+    public static string STORM_LEFT_RECURSION { get; } = "STORM0005";
+
+    public static string STORM_UNREACHABLE_ALTERNATIVE { get; } = "STORM0006";
+
+    public static string STORM_UNSUPPORTED_CONSTRUCT { get; } = "STORM0008";
+
+    public static string STORM_NO_ROOT_GRAMMAR { get; } = "STORM0009";
+
+    public static string STORM_MULTIPLE_ROOT_GRAMMARS { get; } = "STORM0010";
+
+    public static string STORM_DUPLICATE_MODE { get; } = "STORM0011";
+
+    public static string STORM_RULE_IN_MODE { get; } = "STORM0012";
+
+    public static string STORM_UNDEFINED_MODE { get; } = "STORM0013";
+
+    public static string STORM_POP_FROM_DEFAULT { get; } = "STORM0014";
+
+    public static string STORM_RESERVED_MODE_NAME { get; } = "STORM0015";
+
+    public static string STORM_MEMO_IGNORED { get; } = "STORM0016";
+
+    public static string STORM_INLINE_PREFIX_MISMATCH { get; } = "STORM0017";
+
+    public static string STORM_TRAIT_FIELD_UNRESOLVED { get; } = "STORM0018";
+
+    public static string STORM_TRAIT_BINDING_UNRESOLVED { get; } = "STORM0019";
+
+    public static string STORM_TRAIT_FIELD_MISSING { get; } = "STORM0020";
+
+    public static string STORM_TRAIT_FIELD_MISMATCH { get; } = "STORM0021";
+
+    public static string STORM_TRAIT_MULTI_ALT { get; } = "STORM0022";
+
+    public static string STORM_TRAIT_COMPOSED_UNRESOLVED { get; } = "STORM0023";
+
+    public static string STORM_TRAIT_INLINE_ARM_UNSATISFIED { get; } = "STORM0024";
+
+    public static string STORM_TRAIT_FIELD_CONFLICT { get; } = "STORM0025";
 }

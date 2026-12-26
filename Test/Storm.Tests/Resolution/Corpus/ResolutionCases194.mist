@@ -1,0 +1,25 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases194
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var contents = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        contents["root/a.storm"] = "import \"b.storm\";\ntoken A = \"a\";";
+        contents["root/b.storm"] = "import \"c.storm\";\ntoken B = \"b\";";
+        contents["root/c.storm"] = "token C = \"c\";";
+        var root = "root/a.storm";
+
+        return new ResolutionCase("Imports", "StormImportResolverTests.Resolve_ChainedImports_ResolvesAll[0]", void, void, contents, root, "True|root/a.storm\nroot/a.storm=File(voidImport(7:b.stormvoid@0,1,1)Token(1:A@18,2,1String(1:a)void))\nroot/b.storm=File(voidImport(7:c.stormvoid@0,1,1)Token(1:B@18,2,1String(1:b)void))\nroot/c.storm=File(voidToken(1:C@0,1,1String(1:c)void))\n");
+    }
+}

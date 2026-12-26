@@ -1,0 +1,406 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases67
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        result.Add(C1());
+        result.Add(C2());
+        result.Add(C3());
+        result.Add(C4());
+        result.Add(C5());
+        result.Add(C6());
+        result.Add(C7());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("w");
+        var v3 = new StormTokenDecl("WrongTok", v2, 37, 3, 1, void);
+        var v4 = new StormReferenceExpr("PrefixTok");
+        var v5 = new StormRuleDecl("Iu", v4, 59, 4, 1, false, void);
+        var v6 = new StormReferenceExpr("WrongTok");
+        var v7 = new StormRuleDecl("WrongRule", v6, 80, 5, 1, false, void);
+        var v8 = new StormStringLiteralExpr("l1rnxf");
+        var v9 = new StormTokenDecl("L1rnxf", v8, 107, 6, 1, void);
+        var v10 = new StormReferenceExpr("Iu");
+        var v11 = new StormReferenceExpr("L1rnxf");
+        var v12 = new StormSequenceExpr(new List<StormExpression> { v10, v11 });
+        var v13 = new StormRuleDecl("C4w9", v12, 132, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("yaoi");
+        var v15 = new StormTokenDecl("Yaoi", v14, 155, 8, 1, void);
+        var v16 = new StormReferenceExpr("WrongRule");
+        var v17 = new StormReferenceExpr("Yaoi");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("Ycpg", v18, 176, 9, 1, false, void);
+        var v20 = new StormStringLiteralExpr("jo");
+        var v21 = new StormTokenDecl("Jo", v20, 204, 10, 1, void);
+        var v22 = new StormReferenceExpr("WrongRule");
+        var v23 = new StormReferenceExpr("Jo");
+        var v24 = new StormSequenceExpr(new List<StormExpression> { v22, v23 });
+        var v25 = new StormRuleDecl("Ne", v24, 221, 11, 1, false, void);
+        var v26 = new StormStringLiteralExpr("jbkiff");
+        var v27 = new StormTokenDecl("Jbkiff", v26, 245, 12, 1, void);
+        var v28 = new StormReferenceExpr("Iu");
+        var v29 = new StormReferenceExpr("Jbkiff");
+        var v30 = new StormSequenceExpr(new List<StormExpression> { v28, v29 });
+        var v31 = new StormRuleDecl("Eoh6", v30, 270, 13, 1, false, void);
+        var v32 = new StormReferenceExpr("Iu");
+        var v33 = new StormReferenceExpr("C4w9");
+        var v34 = new StormInlineArm(v33, "Cfdox", void);
+        var v35 = new StormReferenceExpr("Ycpg");
+        var v36 = new StormInlineArm(v35, "O348", void);
+        var v37 = new StormReferenceExpr("Ne");
+        var v38 = new StormInlineArm(v37, "La", void);
+        var v39 = new StormReferenceExpr("Eoh6");
+        var v40 = new StormInlineArm(v39, "Fjth", void);
+        var v41 = new StormInlineBlockExpr(v32, new List<StormInlineArm> { v34, v36, v38, v40 }, 310, 14, 18);
+        var v42 = new StormRuleDecl("Container", v41, 293, 14, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["WrongTok"] = v3;
+        names["Iu"] = v5;
+        names["WrongRule"] = v7;
+        names["L1rnxf"] = v9;
+        names["C4w9"] = v13;
+        names["Yaoi"] = v15;
+        names["Ycpg"] = v19;
+        names["Jo"] = v21;
+        names["Ne"] = v25;
+        names["Jbkiff"] = v27;
+        names["Eoh6"] = v31;
+        names["Container"] = v42;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v13, v15, v19, v21, v25, v27, v31, v42 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_ArmsNotStartingWithPrefix_ExactlyOneDiagnosticPerFailingArm[0]", grammar, void, void, void, "9:STORM0017Error93:Arm 'O348' in inline block references rule 'Ycpg' which does not begin with prefix rule 'Iu'.void@14,189:STORM0017Error89:Arm 'La' in inline block references rule 'Ne' which does not begin with prefix rule 'Iu'.void@14,18");
+    }
+    private static ResolutionCase C1()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("w");
+        var v3 = new StormTokenDecl("WrongTok", v2, 37, 3, 1, void);
+        var v4 = new StormReferenceExpr("PrefixTok");
+        var v5 = new StormRuleDecl("Mfm", v4, 59, 4, 1, false, void);
+        var v6 = new StormReferenceExpr("WrongTok");
+        var v7 = new StormRuleDecl("WrongRule", v6, 81, 5, 1, false, void);
+        var v8 = new StormStringLiteralExpr("zcq");
+        var v9 = new StormTokenDecl("Zcq", v8, 108, 6, 1, void);
+        var v10 = new StormReferenceExpr("Mfm");
+        var v11 = new StormReferenceExpr("Zcq");
+        var v12 = new StormSequenceExpr(new List<StormExpression> { v10, v11 });
+        var v13 = new StormRuleDecl("Klv", v12, 127, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("ip0");
+        var v15 = new StormTokenDecl("Ip0", v14, 147, 8, 1, void);
+        var v16 = new StormReferenceExpr("WrongRule");
+        var v17 = new StormReferenceExpr("Ip0");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("G8ga5g", v18, 166, 9, 1, false, void);
+        var v20 = new StormStringLiteralExpr("dg");
+        var v21 = new StormTokenDecl("Dg", v20, 195, 10, 1, void);
+        var v22 = new StormReferenceExpr("WrongRule");
+        var v23 = new StormReferenceExpr("Dg");
+        var v24 = new StormSequenceExpr(new List<StormExpression> { v22, v23 });
+        var v25 = new StormRuleDecl("O228", v24, 212, 11, 1, false, void);
+        var v26 = new StormReferenceExpr("Mfm");
+        var v27 = new StormReferenceExpr("Klv");
+        var v28 = new StormInlineArm(v27, "A8eu9", void);
+        var v29 = new StormReferenceExpr("G8ga5g");
+        var v30 = new StormInlineArm(v29, "Lbh9", void);
+        var v31 = new StormReferenceExpr("O228");
+        var v32 = new StormInlineArm(v31, "Qso6", void);
+        var v33 = new StormInlineBlockExpr(v26, new List<StormInlineArm> { v28, v30, v32 }, 255, 12, 18);
+        var v34 = new StormRuleDecl("Container", v33, 238, 12, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["WrongTok"] = v3;
+        names["Mfm"] = v5;
+        names["WrongRule"] = v7;
+        names["Zcq"] = v9;
+        names["Klv"] = v13;
+        names["Ip0"] = v15;
+        names["G8ga5g"] = v19;
+        names["Dg"] = v21;
+        names["O228"] = v25;
+        names["Container"] = v34;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v13, v15, v19, v21, v25, v34 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_ArmsNotStartingWithPrefix_ExactlyOneDiagnosticPerFailingArm[0]", grammar, void, void, void, "9:STORM0017Error96:Arm 'Lbh9' in inline block references rule 'G8ga5g' which does not begin with prefix rule 'Mfm'.void@12,189:STORM0017Error94:Arm 'Qso6' in inline block references rule 'O228' which does not begin with prefix rule 'Mfm'.void@12,18");
+    }
+    private static ResolutionCase C2()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("w");
+        var v3 = new StormTokenDecl("WrongTok", v2, 37, 3, 1, void);
+        var v4 = new StormReferenceExpr("PrefixTok");
+        var v5 = new StormRuleDecl("C9s", v4, 59, 4, 1, false, void);
+        var v6 = new StormReferenceExpr("WrongTok");
+        var v7 = new StormRuleDecl("WrongRule", v6, 81, 5, 1, false, void);
+        var v8 = new StormStringLiteralExpr("ncoz");
+        var v9 = new StormTokenDecl("Ncoz", v8, 108, 6, 1, void);
+        var v10 = new StormReferenceExpr("C9s");
+        var v11 = new StormReferenceExpr("Ncoz");
+        var v12 = new StormSequenceExpr(new List<StormExpression> { v10, v11 });
+        var v13 = new StormRuleDecl("D34fmj", v12, 129, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("ggx");
+        var v15 = new StormTokenDecl("Ggx", v14, 153, 8, 1, void);
+        var v16 = new StormReferenceExpr("WrongRule");
+        var v17 = new StormReferenceExpr("Ggx");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("Eauk59", v18, 172, 9, 1, false, void);
+        var v20 = new StormReferenceExpr("C9s");
+        var v21 = new StormReferenceExpr("D34fmj");
+        var v22 = new StormInlineArm(v21, "F6gy8", void);
+        var v23 = new StormReferenceExpr("Eauk59");
+        var v24 = new StormInlineArm(v23, "Bt8", void);
+        var v25 = new StormInlineBlockExpr(v20, new List<StormInlineArm> { v22, v24 }, 218, 10, 18);
+        var v26 = new StormRuleDecl("Container", v25, 201, 10, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["WrongTok"] = v3;
+        names["C9s"] = v5;
+        names["WrongRule"] = v7;
+        names["Ncoz"] = v9;
+        names["D34fmj"] = v13;
+        names["Ggx"] = v15;
+        names["Eauk59"] = v19;
+        names["Container"] = v26;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v13, v15, v19, v26 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_ArmsNotStartingWithPrefix_ExactlyOneDiagnosticPerFailingArm[0]", grammar, void, void, void, "9:STORM0017Error95:Arm 'Bt8' in inline block references rule 'Eauk59' which does not begin with prefix rule 'C9s'.void@10,18");
+    }
+    private static ResolutionCase C3()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("w");
+        var v3 = new StormTokenDecl("WrongTok", v2, 37, 3, 1, void);
+        var v4 = new StormReferenceExpr("PrefixTok");
+        var v5 = new StormRuleDecl("Osw", v4, 59, 4, 1, false, void);
+        var v6 = new StormReferenceExpr("WrongTok");
+        var v7 = new StormRuleDecl("WrongRule", v6, 81, 5, 1, false, void);
+        var v8 = new StormStringLiteralExpr("ufh6zh");
+        var v9 = new StormTokenDecl("Ufh6zh", v8, 108, 6, 1, void);
+        var v10 = new StormReferenceExpr("WrongRule");
+        var v11 = new StormReferenceExpr("Ufh6zh");
+        var v12 = new StormSequenceExpr(new List<StormExpression> { v10, v11 });
+        var v13 = new StormRuleDecl("Ary7", v12, 133, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("a1");
+        var v15 = new StormTokenDecl("A1", v14, 163, 8, 1, void);
+        var v16 = new StormReferenceExpr("Osw");
+        var v17 = new StormReferenceExpr("A1");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("Vu66", v18, 180, 9, 1, false, void);
+        var v20 = new StormStringLiteralExpr("s05hk8");
+        var v21 = new StormTokenDecl("S05hk8", v20, 200, 10, 1, void);
+        var v22 = new StormReferenceExpr("Osw");
+        var v23 = new StormReferenceExpr("S05hk8");
+        var v24 = new StormSequenceExpr(new List<StormExpression> { v22, v23 });
+        var v25 = new StormRuleDecl("Uimk", v24, 225, 11, 1, false, void);
+        var v26 = new StormReferenceExpr("Osw");
+        var v27 = new StormReferenceExpr("Ary7");
+        var v28 = new StormInlineArm(v27, "Ez3ws", void);
+        var v29 = new StormReferenceExpr("Vu66");
+        var v30 = new StormInlineArm(v29, "Thdy", void);
+        var v31 = new StormReferenceExpr("Uimk");
+        var v32 = new StormInlineArm(v31, "Xy", void);
+        var v33 = new StormInlineBlockExpr(v26, new List<StormInlineArm> { v28, v30, v32 }, 266, 12, 18);
+        var v34 = new StormRuleDecl("Container", v33, 249, 12, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["WrongTok"] = v3;
+        names["Osw"] = v5;
+        names["WrongRule"] = v7;
+        names["Ufh6zh"] = v9;
+        names["Ary7"] = v13;
+        names["A1"] = v15;
+        names["Vu66"] = v19;
+        names["S05hk8"] = v21;
+        names["Uimk"] = v25;
+        names["Container"] = v34;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v13, v15, v19, v21, v25, v34 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_ArmsNotStartingWithPrefix_ExactlyOneDiagnosticPerFailingArm[0]", grammar, void, void, void, "9:STORM0017Error95:Arm 'Ez3ws' in inline block references rule 'Ary7' which does not begin with prefix rule 'Osw'.void@12,18");
+    }
+    private static ResolutionCase C4()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("w");
+        var v3 = new StormTokenDecl("WrongTok", v2, 37, 3, 1, void);
+        var v4 = new StormReferenceExpr("PrefixTok");
+        var v5 = new StormRuleDecl("Lr", v4, 59, 4, 1, false, void);
+        var v6 = new StormReferenceExpr("WrongTok");
+        var v7 = new StormRuleDecl("WrongRule", v6, 80, 5, 1, false, void);
+        var v8 = new StormStringLiteralExpr("zrg");
+        var v9 = new StormTokenDecl("Zrg", v8, 107, 6, 1, void);
+        var v10 = new StormReferenceExpr("Lr");
+        var v11 = new StormReferenceExpr("Zrg");
+        var v12 = new StormSequenceExpr(new List<StormExpression> { v10, v11 });
+        var v13 = new StormRuleDecl("H2h7xk", v12, 126, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("yv22");
+        var v15 = new StormTokenDecl("Yv22", v14, 148, 8, 1, void);
+        var v16 = new StormReferenceExpr("WrongRule");
+        var v17 = new StormReferenceExpr("Yv22");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("J2cqn7", v18, 169, 9, 1, false, void);
+        var v20 = new StormReferenceExpr("Lr");
+        var v21 = new StormReferenceExpr("H2h7xk");
+        var v22 = new StormInlineArm(v21, "Bc", void);
+        var v23 = new StormReferenceExpr("J2cqn7");
+        var v24 = new StormInlineArm(v23, "Ni", void);
+        var v25 = new StormInlineBlockExpr(v20, new List<StormInlineArm> { v22, v24 }, 216, 10, 18);
+        var v26 = new StormRuleDecl("Container", v25, 199, 10, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["WrongTok"] = v3;
+        names["Lr"] = v5;
+        names["WrongRule"] = v7;
+        names["Zrg"] = v9;
+        names["H2h7xk"] = v13;
+        names["Yv22"] = v15;
+        names["J2cqn7"] = v19;
+        names["Container"] = v26;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v13, v15, v19, v26 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_ArmsNotStartingWithPrefix_ExactlyOneDiagnosticPerFailingArm[0]", grammar, void, void, void, "9:STORM0017Error93:Arm 'Ni' in inline block references rule 'J2cqn7' which does not begin with prefix rule 'Lr'.void@10,18");
+    }
+    private static ResolutionCase C5()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("w");
+        var v3 = new StormTokenDecl("WrongTok", v2, 37, 3, 1, void);
+        var v4 = new StormReferenceExpr("PrefixTok");
+        var v5 = new StormRuleDecl("Uey", v4, 59, 4, 1, false, void);
+        var v6 = new StormReferenceExpr("WrongTok");
+        var v7 = new StormRuleDecl("WrongRule", v6, 81, 5, 1, false, void);
+        var v8 = new StormStringLiteralExpr("p9");
+        var v9 = new StormTokenDecl("P9", v8, 108, 6, 1, void);
+        var v10 = new StormReferenceExpr("WrongRule");
+        var v11 = new StormReferenceExpr("P9");
+        var v12 = new StormSequenceExpr(new List<StormExpression> { v10, v11 });
+        var v13 = new StormRuleDecl("Zp4tq", v12, 125, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("bf9d6");
+        var v15 = new StormTokenDecl("Bf9d6", v14, 152, 8, 1, void);
+        var v16 = new StormReferenceExpr("Uey");
+        var v17 = new StormReferenceExpr("Bf9d6");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("Q83th", v18, 175, 9, 1, false, void);
+        var v20 = new StormStringLiteralExpr("kc5");
+        var v21 = new StormTokenDecl("Kc5", v20, 199, 10, 1, void);
+        var v22 = new StormReferenceExpr("WrongRule");
+        var v23 = new StormReferenceExpr("Kc5");
+        var v24 = new StormSequenceExpr(new List<StormExpression> { v22, v23 });
+        var v25 = new StormRuleDecl("Xjn", v24, 218, 11, 1, false, void);
+        var v26 = new StormReferenceExpr("Uey");
+        var v27 = new StormReferenceExpr("Zp4tq");
+        var v28 = new StormInlineArm(v27, "Jirmf8", void);
+        var v29 = new StormReferenceExpr("Q83th");
+        var v30 = new StormInlineArm(v29, "Nd", void);
+        var v31 = new StormReferenceExpr("Xjn");
+        var v32 = new StormInlineArm(v31, "Ly", void);
+        var v33 = new StormInlineBlockExpr(v26, new List<StormInlineArm> { v28, v30, v32 }, 261, 12, 18);
+        var v34 = new StormRuleDecl("Container", v33, 244, 12, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["WrongTok"] = v3;
+        names["Uey"] = v5;
+        names["WrongRule"] = v7;
+        names["P9"] = v9;
+        names["Zp4tq"] = v13;
+        names["Bf9d6"] = v15;
+        names["Q83th"] = v19;
+        names["Kc5"] = v21;
+        names["Xjn"] = v25;
+        names["Container"] = v34;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v13, v15, v19, v21, v25, v34 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_ArmsNotStartingWithPrefix_ExactlyOneDiagnosticPerFailingArm[0]", grammar, void, void, void, "9:STORM0017Error97:Arm 'Jirmf8' in inline block references rule 'Zp4tq' which does not begin with prefix rule 'Uey'.void@12,189:STORM0017Error91:Arm 'Ly' in inline block references rule 'Xjn' which does not begin with prefix rule 'Uey'.void@12,18");
+    }
+    private static ResolutionCase C6()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("w");
+        var v3 = new StormTokenDecl("WrongTok", v2, 37, 3, 1, void);
+        var v4 = new StormReferenceExpr("PrefixTok");
+        var v5 = new StormRuleDecl("F0x", v4, 59, 4, 1, false, void);
+        var v6 = new StormReferenceExpr("WrongTok");
+        var v7 = new StormRuleDecl("WrongRule", v6, 81, 5, 1, false, void);
+        var v8 = new StormStringLiteralExpr("yslqu4");
+        var v9 = new StormTokenDecl("Yslqu4", v8, 108, 6, 1, void);
+        var v10 = new StormReferenceExpr("WrongRule");
+        var v11 = new StormReferenceExpr("Yslqu4");
+        var v12 = new StormSequenceExpr(new List<StormExpression> { v10, v11 });
+        var v13 = new StormRuleDecl("Jhxwsm", v12, 133, 7, 1, false, void);
+        var v14 = new StormReferenceExpr("F0x");
+        var v15 = new StormReferenceExpr("Jhxwsm");
+        var v16 = new StormInlineArm(v15, "Nepb0r", void);
+        var v17 = new StormInlineBlockExpr(v14, new List<StormInlineArm> { v16 }, 182, 8, 18);
+        var v18 = new StormRuleDecl("Container", v17, 165, 8, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["WrongTok"] = v3;
+        names["F0x"] = v5;
+        names["WrongRule"] = v7;
+        names["Yslqu4"] = v9;
+        names["Jhxwsm"] = v13;
+        names["Container"] = v18;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v13, v18 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_ArmsNotStartingWithPrefix_ExactlyOneDiagnosticPerFailingArm[0]", grammar, void, void, void, "9:STORM0017Error98:Arm 'Nepb0r' in inline block references rule 'Jhxwsm' which does not begin with prefix rule 'F0x'.void@8,18");
+    }
+    private static ResolutionCase C7()
+    {
+        var v0 = new StormStringLiteralExpr("p");
+        var v1 = new StormTokenDecl("PrefixTok", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("w");
+        var v3 = new StormTokenDecl("WrongTok", v2, 37, 3, 1, void);
+        var v4 = new StormReferenceExpr("PrefixTok");
+        var v5 = new StormRuleDecl("Hdze0", v4, 59, 4, 1, false, void);
+        var v6 = new StormReferenceExpr("WrongTok");
+        var v7 = new StormRuleDecl("WrongRule", v6, 83, 5, 1, false, void);
+        var v8 = new StormStringLiteralExpr("ccd0mu");
+        var v9 = new StormTokenDecl("Ccd0mu", v8, 110, 6, 1, void);
+        var v10 = new StormReferenceExpr("WrongRule");
+        var v11 = new StormReferenceExpr("Ccd0mu");
+        var v12 = new StormSequenceExpr(new List<StormExpression> { v10, v11 });
+        var v13 = new StormRuleDecl("W28", v12, 135, 7, 1, false, void);
+        var v14 = new StormStringLiteralExpr("tjfy1");
+        var v15 = new StormTokenDecl("Tjfy1", v14, 164, 8, 1, void);
+        var v16 = new StormReferenceExpr("WrongRule");
+        var v17 = new StormReferenceExpr("Tjfy1");
+        var v18 = new StormSequenceExpr(new List<StormExpression> { v16, v17 });
+        var v19 = new StormRuleDecl("Hq", v18, 187, 9, 1, false, void);
+        var v20 = new StormReferenceExpr("Hdze0");
+        var v21 = new StormReferenceExpr("W28");
+        var v22 = new StormInlineArm(v21, "Sks49t", void);
+        var v23 = new StormReferenceExpr("Hq");
+        var v24 = new StormInlineArm(v23, "Ar6", void);
+        var v25 = new StormInlineBlockExpr(v20, new List<StormInlineArm> { v22, v24 }, 231, 10, 18);
+        var v26 = new StormRuleDecl("Container", v25, 214, 10, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["PrefixTok"] = v1;
+        names["WrongTok"] = v3;
+        names["Hdze0"] = v5;
+        names["WrongRule"] = v7;
+        names["Ccd0mu"] = v9;
+        names["W28"] = v13;
+        names["Tjfy1"] = v15;
+        names["Hq"] = v19;
+        names["Container"] = v26;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v13, v15, v19, v26 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("InlinePrefixVerification", "InlinePrefixVerificationTests.P6_ArmsNotStartingWithPrefix_ExactlyOneDiagnosticPerFailingArm[0]", grammar, void, void, void, "9:STORM0017Error97:Arm 'Sks49t' in inline block references rule 'W28' which does not begin with prefix rule 'Hdze0'.void@10,189:STORM0017Error93:Arm 'Ar6' in inline block references rule 'Hq' which does not begin with prefix rule 'Hdze0'.void@10,18");
+    }
+}

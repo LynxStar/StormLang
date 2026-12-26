@@ -1,0 +1,44 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases162
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 0, 1, 1, void);
+        var v2 = new StormStringLiteralExpr("b");
+        var v3 = new StormTokenDecl("B", v2, 0, 2, 1, void);
+        var v4 = new StormStringLiteralExpr("c");
+        var v5 = new StormTokenDecl("C", v4, 0, 3, 1, void);
+        var v6 = new StormReferenceExpr("A");
+        var v7 = new StormOptionalExpr(v6);
+        var v8 = new StormRuleDecl("Empty", v7, 0, 4, 1, false, void);
+        var v9 = new StormReferenceExpr("Empty");
+        var v10 = new StormLabeledExpr("empty", v9);
+        var v11 = new StormReferenceExpr("R");
+        var v12 = new StormLabeledExpr("again", v11);
+        var v13 = new StormSequenceExpr(new List<StormExpression> { v10, v12 });
+        var v14 = new StormReferenceExpr("B");
+        var v15 = new StormAlternationExpr(new List<StormExpression> { v13, v14 });
+        var v16 = new StormRuleDecl("R", v15, 0, 5, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["B"] = v3;
+        names["C"] = v5;
+        names["Empty"] = v8;
+        names["R"] = v16;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v8, v16 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("LeftRecursionPass", "NullableLeftRecursionTests.RecursionThroughAnOperandWrapperOrLabelIsRefused[6]", grammar, void, void, void, "9:STORM0005Error31:Left-recursion detected: R -> Rvoid@5,1");
+    }
+}

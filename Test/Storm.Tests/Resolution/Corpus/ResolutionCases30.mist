@@ -1,0 +1,63 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases30
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 0, 1, 1, void);
+        var v2 = new StormStringLiteralExpr("b");
+        var v3 = new StormTokenDecl("B", v2, 0, 1, 1, void);
+        var v4 = new StormStringLiteralExpr("c");
+        var v5 = new StormTokenDecl("C", v4, 0, 1, 1, void);
+        var v6 = new StormStringLiteralExpr("d");
+        var v7 = new StormTokenDecl("D", v6, 0, 1, 1, void);
+        var v8 = new StormStringLiteralExpr("e");
+        var v9 = new StormTokenDecl("E", v8, 0, 1, 1, void);
+        var v10 = new StormStringLiteralExpr("f");
+        var v11 = new StormTokenDecl("F", v10, 0, 1, 1, void);
+        var v12 = new StormStringLiteralExpr("g");
+        var v13 = new StormTokenDecl("G", v12, 0, 1, 1, void);
+        var v14 = new StormStringLiteralExpr(";");
+        var v15 = new StormTokenDecl("SEMI", v14, 0, 1, 1, void);
+        var v16 = new StormReferenceExpr("Q");
+        var v17 = new StormReferenceExpr("A");
+        var v18 = new StormReferenceExpr("B");
+        var v19 = new StormReferenceExpr("C");
+        var v20 = new StormReferenceExpr("D");
+        var v21 = new StormReferenceExpr("E");
+        var v22 = new StormSequenceExpr(new List<StormExpression> { v17, v18, v19, v20, v21 });
+        var v23 = new StormAlternationExpr(new List<StormExpression> { v16, v22 });
+        var v24 = new StormRuleDecl("R", v23, 0, 40, 1, false, void);
+        var v25 = new StormReferenceExpr("A");
+        var v26 = new StormReferenceExpr("B");
+        var v27 = new StormReferenceExpr("C");
+        var v28 = new StormReferenceExpr("D");
+        var v29 = new StormSequenceExpr(new List<StormExpression> { v25, v26, v27, v28 });
+        var v30 = new StormRuleDecl("Q", v29, 0, 50, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["B"] = v3;
+        names["C"] = v5;
+        names["D"] = v7;
+        names["E"] = v9;
+        names["F"] = v11;
+        names["G"] = v13;
+        names["SEMI"] = v15;
+        names["R"] = v24;
+        names["Q"] = v30;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v7, v9, v11, v13, v15, v24, v30 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("ReachabilityPass", "AlternativeShadowingTests.AnAlternativeIsReportedOnlyWhereAnEarlierOneWinsOnEveryInputItMatches[20]", grammar, void, void, void, "9:STORM0006Error101:Alternative 2 in rule 'R' is unreachable; an earlier alternative succeeds on every input it can matchvoid@40,1");
+    }
+}

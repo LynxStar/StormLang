@@ -1,0 +1,29 @@
+using System.Collections.Generic;
+using Storm.Frontend;
+
+namespace Storm.Validate;
+
+internal static class PrefixShape
+{
+    public static IReadOnlyList<StormExpression> Elements(StormExpression body)
+    {
+        if(body is StormSequenceExpr sequence) { return sequence.Elements; }
+        return new List<StormExpression> { body };
+    }
+
+    public static StormExpression Unlabelled(StormExpression expression)
+    {
+        if(expression is StormLabeledExpr labeled) { return labeled.Element; }
+        return expression;
+    }
+
+    public static bool Same(StormExpression left, StormExpression right)
+    {
+        if(left is StormReferenceExpr a && right is StormReferenceExpr b) { return a.Name == b.Name; }
+        if(left is StormStringLiteralExpr a && right is StormStringLiteralExpr b) { return a.Value == b.Value; }
+        if(left is StormOneOrMoreExpr a && right is StormOneOrMoreExpr b) { return Same(a.Inner, b.Inner); }
+        if(left is StormZeroOrMoreExpr a && right is StormZeroOrMoreExpr b) { return Same(a.Inner, b.Inner); }
+        if(left is StormOptionalExpr a && right is StormOptionalExpr b) { return Same(a.Inner, b.Inner); }
+        return false;
+    }
+}

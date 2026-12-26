@@ -1,0 +1,55 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases137
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("a");
+        var v1 = new StormTokenDecl("A", v0, 0, 1, 1, void);
+        var v2 = new StormStringLiteralExpr("b");
+        var v3 = new StormTokenDecl("B", v2, 0, 2, 1, void);
+        var v4 = new StormStringLiteralExpr("c");
+        var v5 = new StormTokenDecl("C", v4, 0, 3, 1, void);
+        var v6 = new StormReferenceExpr("Outer");
+        var v7 = new StormReferenceExpr("Inner");
+        var v8 = new StormReferenceExpr("Y");
+        var v9 = new StormInlineArm(v8, "YArm", void);
+        var v10 = new StormInlineBlockExpr(v7, new List<StormInlineArm> { v9 }, 0, 0, 0);
+        var v11 = new StormInlineArm(v10, "Nested", void);
+        var v12 = new StormInlineBlockExpr(v6, new List<StormInlineArm> { v11 }, 0, 0, 0);
+        var v13 = new StormReferenceExpr("B");
+        var v14 = new StormAlternationExpr(new List<StormExpression> { v12, v13 });
+        var v15 = new StormRuleDecl("R", v14, 0, 4, 1, false, void);
+        var v16 = new StormReferenceExpr("A");
+        var v17 = new StormOptionalExpr(v16);
+        var v18 = new StormRuleDecl("Outer", v17, 0, 5, 1, false, void);
+        var v19 = new StormReferenceExpr("C");
+        var v20 = new StormZeroOrMoreExpr(v19);
+        var v21 = new StormRuleDecl("Inner", v20, 0, 6, 1, false, void);
+        var v22 = new StormReferenceExpr("Inner");
+        var v23 = new StormReferenceExpr("R");
+        var v24 = new StormSequenceExpr(new List<StormExpression> { v22, v23 });
+        var v25 = new StormRuleDecl("Y", v24, 0, 7, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["A"] = v1;
+        names["B"] = v3;
+        names["C"] = v5;
+        names["R"] = v15;
+        names["Outer"] = v18;
+        names["Inner"] = v21;
+        names["Y"] = v25;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v15, v18, v21, v25 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("LeftRecursionPass", "NullableLeftRecursionTests.ANestedInlineBlockBehindNullablePrefixesIsRefused[0]", grammar, void, void, void, "9:STORM0005Error31:Left-recursion detected: R -> Rvoid@4,1");
+    }
+}

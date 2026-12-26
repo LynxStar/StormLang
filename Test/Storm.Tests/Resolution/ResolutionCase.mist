@@ -1,0 +1,25 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Resolve;
+
+public class ResolutionCase
+{
+    public string Kind { get; }
+    public string Name { get; }
+    public StormGrammar? Grammar { get; }
+    public ImportResolutionResult? Resolution { get; }
+    public Dictionary<string, string>? Contents { get; }
+    public string? Root { get; }
+    public string Expected { get; }
+
+    public ResolutionCase(string kind, string name, StormGrammar? grammar, ImportResolutionResult? resolution, Dictionary<string, string>? contents, string? root, string expected)
+    {
+        Kind = kind;
+        Name = name;
+        Grammar = grammar;
+        Resolution = resolution;
+        Contents = contents;
+        Root = root;
+        Expected = expected;
+    }
+}

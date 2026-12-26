@@ -1,0 +1,47 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases116
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("lib.storm", "L", 0, 1, 1);
+        var v2 = new StormStringLiteralExpr("a");
+        var v3 = new StormTokenDecl("A", v2, 0, 1, 1, void);
+        var v4 = new StormStringLiteralExpr("b");
+        var v5 = new StormTokenDecl("B", v4, 0, 1, 1, void);
+        var v6 = new StormReferenceExpr("A");
+        var v7 = new StormRuleDecl("Foo", v6, 0, 1, 1, false, void);
+        var v8 = new StormQualifiedReferenceExpr("L", "Bar");
+        var v9 = new StormReferenceExpr("Foo");
+        var v10 = new StormSequenceExpr(new List<StormExpression> { v8, v9 });
+        var v11 = new StormRuleDecl("Start", v10, 0, 1, 1, false, void);
+        var v12 = new StormFile(v0, new List<StormImport> { v1 }, new List<StormDeclaration> { v3, v5, v7, v11 });
+        files["root/main.storm"] = v12;
+        ordered.Add(new ResolvedFile("root/main.storm", v12));
+        var v13 = new StormStringLiteralExpr("c");
+        var v14 = new StormTokenDecl("C", v13, 0, 1, 1, void);
+        var v15 = new StormReferenceExpr("C");
+        var v16 = new StormRuleDecl("Foo", v15, 0, 1, 1, false, void);
+        var v17 = new StormReferenceExpr("Foo");
+        var v18 = new StormRuleDecl("Bar", v17, 0, 1, 1, false, void);
+        var v19 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v14, v16, v18 });
+        files["root/lib.storm"] = v19;
+        ordered.Add(new ResolvedFile("root/lib.storm", v19));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "NamespacedImportTests.AnImportedRuleReadsItsOwnHomonym_WhileTheRootReadsItsOwnAndTheImportedOneByAlias[0]", void, resolution, void, void, "True|Test|default\nFile(voidToken(1:A@0,1,1String(1:a)void)Token(1:B@0,1,1String(1:b)void)Rule(3:Foo@0,1,1Reference(1:A)Falsevoid)Rule(5:Start@0,1,1Sequence(Reference(5:L.Bar)Reference(3:Foo))Falsevoid)Token(3:L.C@0,1,1String(1:c)void)Rule(5:L.Foo@0,1,1Reference(3:L.C)Falsevoid)Rule(5:L.Bar@0,1,1Reference(5:L.Foo)Falsevoid))\n\nL.Bar=6\nL.C=4\nL.Foo=5\n");
+    }
+}

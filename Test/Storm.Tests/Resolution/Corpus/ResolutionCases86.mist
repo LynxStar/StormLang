@@ -1,0 +1,36 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases86
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("X", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("+");
+        var v3 = new StormTokenDecl("Plus", v2, 29, 3, 1, void);
+        var v4 = new StormReferenceExpr("X");
+        var v5 = new StormReferenceExpr("Plus");
+        var v6 = new StormReferenceExpr("Expr");
+        var v7 = new StormSequenceExpr(new List<StormExpression> { v4, v5, v6 });
+        var v8 = new StormReferenceExpr("X");
+        var v9 = new StormAlternationExpr(new List<StormExpression> { v7, v8 });
+        var v10 = new StormRuleDecl("Expr", v9, 47, 4, 1, false, void);
+        var names = new Dictionary<string, StormDeclaration>();
+        names["X"] = v1;
+        names["Plus"] = v3;
+        names["Expr"] = v10;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v10 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("LeftRecursionPass", "LeftRecursionPassTests.RightRecursion_NoDiagnostics[0]", grammar, void, void, void, "");
+    }
+}

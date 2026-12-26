@@ -1,0 +1,35 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases219
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("X", v0, 14, 2, 1, void);
+        var v2 = new StormStringLiteralExpr("y");
+        var v3 = new StormTokenDecl("Y", v2, 29, 3, 1, void);
+        var v4 = new StormTraitField("a", "X", StormFieldCardinality.One);
+        var v5 = new StormTraitDecl("T", new List<StormTraitField> { v4 }, new List<string> {  }, 44, 4, 1);
+        var v6 = new StormReferenceExpr("Y");
+        var v7 = new StormLabeledExpr("a", v6);
+        var v8 = new StormRuleDecl("R", v7, 59, 5, 1, false, new List<string> { "T" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["X"] = v1;
+        names["Y"] = v3;
+        names["T"] = v5;
+        names["R"] = v8;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v5, v8 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.FieldTypeMismatch_EmitsSTORM0021[0]", grammar, void, void, void, "9:STORM0021Error58:Rule 'R' field 'a' has type 'Y' but trait 'T' requires 'X'void@5,1");
+    }
+}

@@ -1,0 +1,5 @@
+token A = "a";
+token B = "b";
+rule Prefix = A;
+rule Arm = Prefix B;
+rule Use = inline Prefix: { Arm as Selected };

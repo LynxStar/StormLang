@@ -1,0 +1,32 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases218
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("x");
+        var v1 = new StormTokenDecl("X", v0, 14, 2, 1, void);
+        var v2 = new StormTraitField("a", "X", StormFieldCardinality.ZeroOrMore);
+        var v3 = new StormTraitDecl("T", new List<StormTraitField> { v2 }, new List<string> {  }, 29, 3, 1);
+        var v4 = new StormReferenceExpr("X");
+        var v5 = new StormLabeledExpr("a", v4);
+        var v6 = new StormRuleDecl("R", v5, 45, 4, 1, false, new List<string> { "T" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["X"] = v1;
+        names["T"] = v3;
+        names["R"] = v6;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v3, v6 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.FieldCardinalityMismatch_EmitsSTORM0021[0]", grammar, void, void, void, "9:STORM0021Error59:Rule 'R' field 'a' has type 'X' but trait 'T' requires 'X*'void@4,1");
+    }
+}

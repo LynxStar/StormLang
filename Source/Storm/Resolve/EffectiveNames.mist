@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+
+namespace Storm.Resolve;
+
+internal class DeclarationOwner
+{
+    public DeclaredSymbol Symbol { get; }
+    public ImportScope Scope { get; }
+
+    public DeclarationOwner(DeclaredSymbol symbol, ImportScope scope)
+    {
+        Symbol = symbol;
+        Scope = scope;
+    }
+}
+
+internal class PendingScope
+{
+    public string Qualifier { get; }
+    public ImportScope Scope { get; }
+
+    public PendingScope(string qualifier, ImportScope scope)
+    {
+        Qualifier = qualifier;
+        Scope = scope;
+    }
+}
+
+internal sealed class EffectiveNames
+{
+    public ImportScope Root { get; }
+    public Dictionary<int, string> Names { get; }
+    public List<DeclarationOwner> Owners { get; }
+    public Dictionary<string, DeclaredSymbol> Spellings { get; }
+    private readonly ImportResolutionResult resolution;
+    private readonly Dictionary<string, ImportScope> scopes;
+    private readonly Dictionary<string, List<DeclaredSymbol>> symbols;
+    private readonly List<StormDiagnostic> scopeDiagnostics;
+    private readonly List<StormDiagnostic> spellingDiagnostics;
+    private readonly Queue<PendingScope> pending;
+    private int nextId;
+
+    private EffectiveNames(ImportResolutionResult resolution)
+    {
+        this.resolution = resolution;
+        scopes = new Dictionary<string, ImportScope>(StringComparer.OrdinalIgnoreCase);
+        symbols = new Dictionary<string, List<DeclaredSymbol>>(StringComparer.OrdinalIgnoreCase);
+        scopeDiagnostics = new List<StormDiagnostic>();
+        spellingDiagnostics = new List<StormDiagnostic>();
+        pending = new Queue<PendingScope>();
+        Names = new Dictionary<int, string>();
+        Owners = new List<DeclarationOwner>();
+        Spellings = new Dictionary<string, DeclaredSymbol>();
+        nextId = 0;
+        foreach(var file in resolution.OrderedFiles)
+        {
+            var entries = new List<DeclaredSymbol>();
+            foreach(var declaration in file.File.Declarations) { entries.Add(Symbol(file.Path, declaration)); }
+            symbols[file.Path] = entries;
+        }
+        Root = ScopeOf(resolution.RootPath);
+    }
+
+    private DeclaredSymbol Symbol(string path, StormDeclaration declaration)
+    {
+        var symbol = new DeclaredSymbol(nextId, path, declaration);
+        nextId = nextId + 1;
+        if(declaration is StormModeDecl mode)
+        {
+            foreach(var inner in mode.Declarations) { symbol.Children.Add(Symbol(path, inner)); }
+        }
+        return symbol;
+    }
+
+    public static EffectiveNames Assign(ImportResolutionResult resolution)
+    {
+        var naming = new EffectiveNames(resolution);
+        naming.Enter(void, naming.Root);
+        var entered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        _ = entered.Add(naming.Root.EntryPath);
+        while(naming.pending.Count > 0)
+        {
+            var next = naming.pending.Dequeue();
+            if(entered.Add(next.Scope.EntryPath)) { naming.Enter(next.Qualifier, next.Scope); }
+        }
+        return naming;
+    }
+
+    public List<StormDiagnostic> Diagnostics()
+    {
+        var result = new List<StormDiagnostic>();
+        foreach(var diagnostic in scopeDiagnostics)
+        {
+            var duplicate = false;
+            foreach(var existing in result)
+            {
+                if(existing.Id == diagnostic.Id && existing.Severity == diagnostic.Severity && existing.Message == diagnostic.Message
+                    && (existing.FilePath ?? "") == (diagnostic.FilePath ?? "") && existing.Line == diagnostic.Line && existing.Column == diagnostic.Column)
+                {
+                    duplicate = true;
+                }
+            }
+            if(!duplicate) { result.Add(diagnostic); }
+        }
+        result.AddRange(spellingDiagnostics);
+        return result;
+    }
+
+    public ImportScope ScopeOf(string path)
+    {
+        if(!scopes.ContainsKey(path))
+        {
+            var scope = new ImportScope(path);
+            scope.Merge(path, resolution, symbols, new HashSet<string>(StringComparer.OrdinalIgnoreCase), scopeDiagnostics);
+            scopes[path] = scope;
+        }
+        return scopes[path];
+    }
+
+    private void Enter(string? qualifier, ImportScope scope)
+    {
+        foreach(var symbol in scope.Declarations)
+        {
+            if(!Names.ContainsKey(symbol.Id))
+            {
+                var effective = symbol.Declaration.Name;
+                if(qualifier is string prefix) { effective = prefix + "." + effective; }
+                Names[symbol.Id] = effective;
+                Owners.Add(new DeclarationOwner(symbol, scope));
+            }
+        }
+        foreach(var alias in scope.Aliases)
+        {
+            var prefix = alias.Alias;
+            if(qualifier is string outer) { prefix = outer + "." + prefix; }
+            var imported = ScopeOf(alias.Path);
+            foreach(var symbol in imported.Declarations) { Spell(prefix + "." + symbol.Declaration.Name, symbol); }
+            pending.Enqueue(new PendingScope(prefix, imported));
+        }
+    }
+
+    private void Spell(string spelled, DeclaredSymbol symbol)
+    {
+        if(!Spellings.ContainsKey(spelled)) { Spellings[spelled] = symbol; }
+        else if(Spellings[spelled].Id != symbol.Id)
+        {
+            var existing = Spellings[spelled].Declaration;
+            var declaration = symbol.Declaration;
+            spellingDiagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_DUPLICATE_NAME, StormDiagnosticSeverity.Error,
+                $"Duplicate qualified declaration name '{spelled}': first declared at {existing.Line}:{existing.Column}, redeclared at {declaration.Line}:{declaration.Column} in '{symbol.FilePath}'",
+                symbol.FilePath, declaration.Line, declaration.Column));
+        }
+    }
+}

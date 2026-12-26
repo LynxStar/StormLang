@@ -1,0 +1,29 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases231
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var v0 = new StormStringLiteralExpr("bar");
+        var v1 = new StormTokenDecl("Bar", v0, 14, 2, 1, void);
+        var v2 = new StormReferenceExpr("Bar");
+        var v3 = new StormLabeledExpr("name", v2);
+        var v4 = new StormRuleDecl("Foo", v3, 33, 3, 1, false, new List<string> { "NonExistent" });
+        var names = new Dictionary<string, StormDeclaration>();
+        names["Bar"] = v1;
+        names["Foo"] = v4;
+        var grammar = new StormGrammar(new List<StormDeclaration> { v1, v4 }, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names, new List<StormDiagnostic>(), void, new List<string> { "default" });
+
+        return new ResolutionCase("TraitValidationPass", "TraitValidationPassTests.UnresolvedTraitBinding_EmitsSTORM0019[0]", grammar, void, void, void, "9:STORM0019Error80:Trait binding 'NonExistent' on rule 'Foo' cannot be resolved to a declared traitvoid@3,1");
+    }
+}

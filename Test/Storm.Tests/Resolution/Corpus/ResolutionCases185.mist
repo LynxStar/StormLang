@@ -1,0 +1,29 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases185
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("MyLang", 0, 1, 1);
+        var v1 = new StormStringLiteralExpr("foo");
+        var v2 = new StormTokenDecl("Foo", v1, 16, 2, 1, void);
+        var v3 = new StormFile(v0, new List<StormImport> {  }, new List<StormDeclaration> { v2 });
+        files["root/main.storm"] = v3;
+        ordered.Add(new ResolvedFile("root/main.storm", v3));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "StormGrammarTests.Build_GrammarDeclaration_StoresGrammarName[0]", void, resolution, void, void, "True|MyLang|default\nFile(voidToken(3:Foo@16,2,1String(3:foo)void))\n\n");
+    }
+}

@@ -1,0 +1,4 @@
+grammar InlineImport;
+import "lib.storm" as L;
+rule Missing = "root name cannot hide the error";
+rule Start = L.Use;

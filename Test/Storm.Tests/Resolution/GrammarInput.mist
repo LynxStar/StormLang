@@ -1,0 +1,27 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.Resolve;
+
+public static class GrammarInput
+{
+    public static StormGrammar Effective(List<StormDeclaration> declarations)
+    {
+        var names = new Dictionary<string, StormDeclaration>();
+        foreach(var declaration in declarations) { names[declaration.Name] = declaration; }
+        return new StormGrammar(declarations, new List<EffectiveDeclaration>(), new Dictionary<string, StormDeclaration>(), names,
+            new List<StormDiagnostic>(), "Test", new List<string> { "default" });
+    }
+
+    public static StormExpression Cardinality(StormExpression expression, StormFieldCardinality cardinality)
+    {
+        return cardinality switch
+        {
+            StormFieldCardinality.Optional => new StormOptionalExpr(expression),
+            StormFieldCardinality.ZeroOrMore => new StormZeroOrMoreExpr(expression),
+            StormFieldCardinality.OneOrMore => new StormOneOrMoreExpr(expression),
+            _ => expression,
+        };
+    }
+}

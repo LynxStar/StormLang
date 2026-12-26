@@ -1,0 +1,40 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases176
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormImport("a.storm", "A", 0, 1, 1);
+        var v2 = new StormImport("leaf.storm", "B", 0, 1, 1);
+        var v3 = new StormFile(v0, new List<StormImport> { v1, v2 }, new List<StormDeclaration> {  });
+        files["root/main.storm"] = v3;
+        ordered.Add(new ResolvedFile("root/main.storm", v3));
+        var v4 = new StormImport("leaf.storm", "Deep", 0, 1, 1);
+        var v5 = new StormQualifiedReferenceExpr("Deep", "X");
+        var v6 = new StormRuleDecl("Use", v5, 0, 2, 1, false, void);
+        var v7 = new StormFile(void, new List<StormImport> { v4 }, new List<StormDeclaration> { v6 });
+        files["root/a.storm"] = v7;
+        ordered.Add(new ResolvedFile("root/a.storm", v7));
+        var v8 = new StormStringLiteralExpr("x");
+        var v9 = new StormTokenDecl("X", v8, 0, 3, 1, void);
+        var v10 = new StormFile(void, new List<StormImport> {  }, new List<StormDeclaration> { v9 });
+        files["root/leaf.storm"] = v10;
+        ordered.Add(new ResolvedFile("root/leaf.storm", v10));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "ResolutionNamingTests.TheShortestAliasOwnsADeclarationBeforeANestedAliasReachesIt[0]", void, resolution, void, void, "True|Test|default\nFile(voidRule(5:A.Use@0,2,1Reference(3:B.X)Falsevoid)Token(3:B.X@0,3,1String(1:x)void))\n\nA.Deep.X=1\nA.Use=0\nB.X=1\n");
+    }
+}

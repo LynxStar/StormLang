@@ -1,0 +1,31 @@
+namespace Storm.Tests.Resolution;
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Diagnostics;
+using Storm.Resolve;
+
+public static class ResolutionCases193
+{
+    public static List<ResolutionCase> All()
+    {
+        var result = new List<ResolutionCase>();
+        result.Add(C0());
+        return result;
+    }
+    private static ResolutionCase C0()
+    {
+        var files = new Dictionary<string, StormFile>(System.StringComparer.OrdinalIgnoreCase);
+        var ordered = new List<ResolvedFile>();
+        var v0 = new StormGrammarDecl("Test", 0, 1, 1);
+        var v1 = new StormStringLiteralExpr("foo");
+        var v2 = new StormTokenDecl("Foo", v1, 14, 2, 1, void);
+        var v3 = new StormReferenceExpr("Foo");
+        var v4 = new StormRuleDecl("Bar", v3, 33, 3, 1, false, void);
+        var v5 = new StormFile(v0, new List<StormImport> {  }, new List<StormDeclaration> { v2, v4 });
+        files["root/main.storm"] = v5;
+        ordered.Add(new ResolvedFile("root/main.storm", v5));
+        var resolution = new ImportResolutionResult("root/main.storm", files, ordered, new List<StormDiagnostic>(), true);
+
+        return new ResolutionCase("Resolution", "StormGrammarTests.LookupByName_UnqualifiedName_FindsDeclaration[0]", void, resolution, void, void, "True|Test|default\nFile(voidToken(3:Foo@14,2,1String(3:foo)void)Rule(3:Bar@33,3,1Reference(3:Foo)Falsevoid))\n\n");
+    }
+}
