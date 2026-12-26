@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.IR;
+
+internal static class EmittedNames
+{
+    internal static Dictionary<string, string> Of(StormGrammar grammar)
+    {
+        var names = new Dictionary<string, string>();
+        var taken = new HashSet<string>();
+        var types = new HashSet<string>();
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(!declaration.Name.Contains("."))
+            {
+                names[declaration.Name] = declaration.Name;
+                _ = taken.Add(declaration.Name);
+                types.UnionWith(TypesOf(declaration, declaration.Name));
+            }
+        }
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration.Name.Contains(".") && !names.ContainsKey(declaration.Name))
+            {
+                var stem = new System.Text.StringBuilder(declaration.Name).Replace(".", "_").ToString() ?? "";
+                var identifier = stem;
+                var suffix = 2;
+                while(taken.Contains(identifier) || Collides(TypesOf(declaration, identifier), types))
+                {
+                    identifier = stem + suffix;
+                    suffix++;
+                }
+                names[declaration.Name] = identifier;
+                _ = taken.Add(identifier);
+                types.UnionWith(TypesOf(declaration, identifier));
+            }
+        }
+        return names;
+    }
+
+    private static bool Collides(List<string> generated, HashSet<string> taken)
+    {
+        foreach(var name in generated) { if(taken.Contains(name)) { return true; } }
+        return false;
+    }
+
+    private static List<string> TypesOf(StormDeclaration declaration, string identifier)
+    {
+        var names = new List<string>();
+        if(declaration is StormTraitDecl) { names.Add("I" + identifier + "Node"); }
+        else if(declaration is StormRuleDecl rule)
+        {
+            names.Add(identifier + "Node");
+            var alternatives = new List<StormExpression>();
+            if(rule.Body is StormAlternationExpr alternation) { alternatives.AddRange(alternation.Alternatives); }
+            else { alternatives.Add(rule.Body); }
+            foreach(var alternative in alternatives)
+            {
+                var name = "Default";
+                var body = alternative;
+                if(alternative is StormNamedAlternative named) { name = named.AlternativeName; body = named.Expression; }
+                names.Add(name + identifier + "Node");
+                if(body is StormInlineBlockExpr block)
+                {
+                    foreach(var arm in block.LeafArms()) { names.Add(arm.AlternativeName + identifier + "Node"); }
+                }
+            }
+        }
+        return names;
+    }
+
+    internal static string Of(Dictionary<string, string> names, string name)
+    {
+        if(names.ContainsKey(name)) { return names[name]; }
+        return name;
+    }
+}

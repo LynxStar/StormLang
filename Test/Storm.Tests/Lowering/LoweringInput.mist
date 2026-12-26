@@ -1,0 +1,39 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Frontend;
+using Storm.Emit;
+using Storm.IR;
+using Storm.Resolve;
+using Storm.Tests.Resolution;
+using Xunit;
+
+namespace Storm.Tests.Lowering;
+
+public static class LoweringInput
+{
+    public static StormTokenDecl Token(string name, StormExpression body)
+    {
+        return new StormTokenDecl(name, body, 0, 1, 1, void);
+    }
+
+    public static StormRuleDecl Rule(string name, StormExpression body)
+    {
+        return new StormRuleDecl(name, body, 0, 7, 3, false, void);
+    }
+
+    public static StormReferenceExpr Ref(string name) { return new StormReferenceExpr(name); }
+    public static StormStringLiteralExpr Text(string value) { return new StormStringLiteralExpr(value); }
+    public static StormSequenceExpr Seq(List<StormExpression> elements) { return new StormSequenceExpr(elements); }
+    public static StormGrammar Effective(List<StormDeclaration> declarations) { return GrammarInput.Effective(declarations); }
+
+    public static GrammarIR Lower(List<StormDeclaration> declarations)
+    {
+        var result = GrammarIRLowering.Lower(Effective(declarations));
+        Assert.True(result.Succeeded, TextOps.Join("\n", result.Diagnostics.Select(d => d.Message)));
+        return Assert.IsType<GrammarIR>(result.Grammar);
+    }
+    public static StormInlineBlockExpr Block(string prefix, List<StormInlineArm> arms)
+    {
+        return new StormInlineBlockExpr(Ref(prefix), arms, 0, 20, 4);
+    }
+}

@@ -15,7 +15,9 @@ STORM_UPDATE_EMIT_FIXTURES=1 dotnet test Storm.slnx --filter FullyQualifiedName~
 
 ## grammar.ir
 
-`grammar.ir` is a temporary bridge. The C# `EmissionSnapshot` writes it and the Mist `EmissionSnapshot` in the test project reads it. Remove both, and the `.ir` files, once lowering to `IR/` exists in Mist. The engine does not depend on them.
+`grammar.ir` records the C# reference graph. The C# `EmissionSnapshot` writes it and the Mist test adapter reads it. Existing engine tests retain this input; `Test/Storm.Tests/Lowering/SourceLoweringTests.mist` instead builds its production graph from the `.storm` files and uses the recorded graph only for comparison. The engine and production lowering do not depend on the recording.
+
+`LoweredTraits` exercises validated source lowering with composed traits, inline trait propagation, named-alternative bindings and namespaced imports that collide with a root rule identifier. The older `Traits` fixture deliberately exercises emission of a model validation refuses (STORM0022 on `Kind`); lowering comparisons retain and characterize it.
 
 Each line is a kind and space-separated fields. Text is `=` followed by its characters, with a space, a backslash and anything outside printable ASCII written as `\` and four hex digits. An absent text is `-`. Flags are `0` or `1`. A definition's id is its position among lines of its kind, so an expression used twice keeps one identity.
 

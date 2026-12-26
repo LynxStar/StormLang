@@ -1,0 +1,179 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Frontend;
+
+namespace Storm.IR;
+
+internal static class PatternLowering
+{
+    internal static ExpressionIR Inline(
+        StormExpression expr,
+        Dictionary<string, StormDeclaration> patternsByName,
+        string currentMode,
+        HashSet<string> inliningStack,
+        List<StormDiagnostic> diagnostics)
+    {
+        if(expr is StormReferenceExpr refExpr)
+        {
+            if(ResolvePattern(patternsByName, currentMode, refExpr.Name) is StormDeclaration pattern)
+            {
+                if(!inliningStack.Add(refExpr.Name))
+                {
+                    diagnostics.Add(new StormDiagnostic(
+                        StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+                        StormDiagnosticSeverity.Error,
+                        $"Circular pattern reference detected: '{refExpr.Name}'",
+                        void, 0, 0));
+                    return new StringLiteralIR("");
+                }
+
+                var inlined = Inline(pattern.Body, patternsByName, currentMode, inliningStack, diagnostics);
+                _ = inliningStack.Remove(refExpr.Name);
+                return new InlineFragmentIR(refExpr.Name, inlined);
+            }
+
+            return Uninlinable(refExpr.Name, currentMode, diagnostics);
+        }
+        else if(expr is StormQualifiedReferenceExpr qualRef)
+        {
+            var qualName = qualRef.Qualifier + "." + qualRef.Name;
+            if(ResolvePattern(patternsByName, currentMode, qualName) is StormDeclaration qualPattern)
+            {
+                if(!inliningStack.Add(qualName))
+                {
+                    diagnostics.Add(new StormDiagnostic(
+                        StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+                        StormDiagnosticSeverity.Error,
+                        $"Circular pattern reference detected: '{qualName}'",
+                        void, 0, 0));
+                    return new StringLiteralIR("");
+                }
+
+                var inlined = Inline(qualPattern.Body, patternsByName, currentMode, inliningStack, diagnostics);
+                _ = inliningStack.Remove(qualName);
+                return new InlineFragmentIR(qualName, inlined);
+            }
+
+            return Uninlinable(qualName, currentMode, diagnostics);
+        }
+        else if(expr is StormSequenceExpr seqExpr)
+        {
+            var seqElements = new List<ExpressionIR>();
+            foreach(var element in seqExpr.Elements)
+            {
+                seqElements.Add(Inline(element, patternsByName, currentMode, inliningStack, diagnostics));
+            }
+
+            return new SequenceIR(seqElements);
+        }
+        else if(expr is StormAlternationExpr altExpr)
+        {
+            var altElements = new List<ExpressionIR>();
+            foreach(var alt in altExpr.Alternatives)
+            {
+                altElements.Add(Inline(alt, patternsByName, currentMode, inliningStack, diagnostics));
+            }
+
+            return new AlternationIR(altElements);
+        }
+        else if(expr is StormOptionalExpr optExpr)
+        {
+            return new OptionalIR(Inline(optExpr.Inner, patternsByName, currentMode, inliningStack, diagnostics));
+        }
+        else if(expr is StormZeroOrMoreExpr zomExpr)
+        {
+            return new ZeroOrMoreIR(Inline(zomExpr.Inner, patternsByName, currentMode, inliningStack, diagnostics));
+        }
+        else if(expr is StormOneOrMoreExpr oomExpr)
+        {
+            return new OneOrMoreIR(Inline(oomExpr.Inner, patternsByName, currentMode, inliningStack, diagnostics));
+        }
+        else if(expr is StormGroupExpr groupExpr)
+        {
+            return Inline(groupExpr.Inner, patternsByName, currentMode, inliningStack, diagnostics);
+        }
+        else if(expr is StormStringLiteralExpr strExpr)
+        {
+            return new StringLiteralIR(strExpr.Value);
+        }
+        else if(expr is StormCharClassExpr ccExpr)
+        {
+            return new CharClassIR(ccExpr.Text);
+        }
+        else if(expr is StormRegexLiteralExpr regexExpr)
+        {
+            return new RegexLiteralIR(regexExpr.Pattern);
+        }
+        else if(expr is StormLabeledExpr labeledExpr)
+        {
+            return Inline(labeledExpr.Element, patternsByName, currentMode, inliningStack, diagnostics);
+        }
+        else if(expr is StormNamedAlternative namedAlt)
+        {
+            return Inline(namedAlt.Expression, patternsByName, currentMode, inliningStack, diagnostics);
+        }
+        else
+        {
+            diagnostics.Add(new StormDiagnostic(
+                StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+                StormDiagnosticSeverity.Error,
+                $"Unsupported expression type in token expression: {NameOf(expr)}",
+                void, 0, 0));
+            return new StringLiteralIR("");
+        }
+    }
+
+    private static ExpressionIR Uninlinable(string name, string mode, List<StormDiagnostic> diagnostics)
+    {
+        diagnostics.Add(new StormDiagnostic(
+            StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+            StormDiagnosticSeverity.Error,
+            $"Token pattern '{name}' cannot be inlined into a token of mode '{mode}'",
+            void, 0, 0));
+        return new StringLiteralIR(name);
+    }
+
+    private static StormDeclaration? ResolvePattern(Dictionary<string, StormDeclaration> patternsByName, string currentMode, string name)
+    {
+        if(patternsByName.ContainsKey(currentMode + ":" + name)) { return patternsByName[currentMode + ":" + name]; }
+        if(patternsByName.ContainsKey("default:" + name)) { return patternsByName["default:" + name]; }
+        return void;
+    }
+
+    internal static ModeActionIR Action(StormDeclaration decl, Dictionary<string, string> identifiers)
+    {
+        StormModeAction? action = void;
+        if(decl is StormTokenDecl tokenDecl) { action = tokenDecl.Action; }
+        else if(decl is StormHiddenTokenDecl hiddenDecl) { action = hiddenDecl.Action; }
+
+        return action switch
+        {
+            StormPushAction pushAction => new PushModeIR(EmittedNames.Of(identifiers, pushAction.ModeName)),
+            StormPopAction _ => new PopModeIR(),
+            _ => new NoModeActionIR()
+        };
+    }
+
+    internal static string NameOf(StormExpression expression)
+    {
+        return expression switch
+        {
+            StormReferenceExpr _ => "StormReferenceExpr",
+            StormQualifiedReferenceExpr _ => "StormQualifiedReferenceExpr",
+            StormSequenceExpr _ => "StormSequenceExpr",
+            StormAlternationExpr _ => "StormAlternationExpr",
+            StormOptionalExpr _ => "StormOptionalExpr",
+            StormZeroOrMoreExpr _ => "StormZeroOrMoreExpr",
+            StormOneOrMoreExpr _ => "StormOneOrMoreExpr",
+            StormGroupExpr _ => "StormGroupExpr",
+            StormStringLiteralExpr _ => "StormStringLiteralExpr",
+            StormCharClassExpr _ => "StormCharClassExpr",
+            StormRegexLiteralExpr _ => "StormRegexLiteralExpr",
+            StormLabeledExpr _ => "StormLabeledExpr",
+            StormNamedAlternative _ => "StormNamedAlternative",
+            StormPredicateExpr _ => "StormPredicateExpr",
+            StormInlineBlockExpr _ => "StormInlineBlockExpr",
+            _ => "StormExpression",
+        };
+    }
+}

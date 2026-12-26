@@ -1,0 +1,151 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Analyze;
+using Storm.Emit;
+using Storm.Frontend;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Lowering;
+
+[Trait("Tier", "2")]
+public class GrammarLoweringTests
+{
+    [Fact]
+    public void NestedFragmentsAndTokenPatternsAreInlinedWithoutBecomingTokens()
+    {
+        var grammar = LoweringInput.Lower(new List<StormDeclaration>
+        {
+            new StormFragmentDecl("Digit", new StormCharClassExpr("[0-9]"), 0, 1, 1),
+            new StormFragmentDecl("Digits", new StormOneOrMoreExpr(LoweringInput.Ref("Digit")), 0, 2, 1),
+            LoweringInput.Token("NUM", LoweringInput.Ref("Digits")),
+            LoweringInput.Token("COPY", LoweringInput.Ref("NUM")),
+        });
+        Assert.Equal("NUM COPY", TextOps.Join(" ", grammar.Tokens.Select(t => t.Name)));
+        var copy = Assert.IsType<InlineFragmentIR>(grammar.Tokens[1].Expression);
+        Assert.Equal("NUM", copy.FragmentName);
+        var digits = Assert.IsType<InlineFragmentIR>(copy.Body);
+        var digit = Assert.IsType<InlineFragmentIR>(Assert.IsType<OneOrMoreIR>(digits.Body).Inner);
+        Assert.Equal("[0-9]", Assert.IsType<CharClassIR>(digit.Body).Text);
+    }
+
+    [Fact]
+    public void EveryReferencePointsToItsPopulatedShellIncludingForwardMutualAndSelfCycles()
+    {
+        var grammar = LoweringInput.Lower(new List<StormDeclaration>
+        {
+            LoweringInput.Token("T", LoweringInput.Text("t")),
+            LoweringInput.Rule("A", LoweringInput.Seq(new List<StormExpression> { LoweringInput.Ref("T"), LoweringInput.Ref("B") })),
+            LoweringInput.Rule("B", new StormAlternationExpr(new List<StormExpression> { LoweringInput.Ref("A"), LoweringInput.Ref("B") })),
+        });
+        var sequence = Assert.IsType<SequenceIR>(grammar.Rules[0].Alternatives[0].Expression);
+        Assert.Same(grammar.Tokens[0], Assert.IsType<TokenRefIR>(sequence.Elements[0]).Token);
+        Assert.Same(grammar.Rules[1], Assert.IsType<RuleRefIR>(sequence.Elements[1]).Rule);
+        Assert.Same(grammar.Rules[0], Assert.IsType<RuleRefIR>(grammar.Rules[1].Alternatives[0].Expression).Rule);
+        Assert.Same(grammar.Rules[1], Assert.IsType<RuleRefIR>(grammar.Rules[1].Alternatives[1].Expression).Rule);
+        Assert.Equal(2, Assert.IsType<RuleRefIR>(sequence.Elements[1]).Rule.Alternatives.Count);
+    }
+
+    [Fact]
+    public void TokensAndRulesKeepDeclarationOrderAndSyntheticIdsFollowExplicitTokens()
+    {
+        for(var count = 0; count < 40; count++)
+        {
+            var declarations = new List<StormDeclaration>();
+            for(var i = 0; i < count; i++)
+            {
+                declarations.Add(LoweringInput.Token($"T{i}", LoweringInput.Text($"t{i}")));
+                declarations.Add(new StormRuleDecl($"R{i}", LoweringInput.Ref($"T{i}"), 0, 1, 1, i % 2 == 0, void));
+            }
+            declarations.Add(LoweringInput.Rule("Last", LoweringInput.Seq(new List<StormExpression>
+            {
+                LoweringInput.Text("+"), LoweringInput.Text("-"), LoweringInput.Text("+"),
+            })));
+            var grammar = LoweringInput.Lower(declarations);
+            Assert.Equal(count + 2, grammar.Tokens.Count);
+            Assert.Equal(count + 1, grammar.Rules.Count);
+            for(var i = 0; i < grammar.Tokens.Count; i++) { Assert.Equal(i, grammar.Tokens[i].DeclarationIndex); }
+            for(var i = 0; i < count; i++)
+            {
+                Assert.Equal($"T{i}", grammar.Tokens[i].Name);
+                Assert.Equal($"R{i}", grammar.Rules[i].Name);
+                Assert.Equal(i % 2 == 0, grammar.Rules[i].IsMemo);
+            }
+            Assert.Equal("__SYNTH_PLUS", grammar.Tokens[count].Name);
+            Assert.True(grammar.Tokens[count].IsSynthetic);
+            Assert.False(grammar.Tokens[count].IsHidden);
+            var last = Assert.IsType<SequenceIR>(grammar.Rules[count].Alternatives[0].Expression);
+            Assert.Same(Assert.IsType<TokenRefIR>(last.Elements[0]).Token, Assert.IsType<TokenRefIR>(last.Elements[2]).Token);
+            Assert.NotSame(last.Elements[0], last.Elements[2]);
+        }
+    }
+
+    [Fact]
+    public void NamedAlternativesAndLabelsKeepTheirExpressionIdentityThroughFlattening()
+    {
+        var grammar = LoweringInput.Lower(new List<StormDeclaration>
+        {
+            LoweringInput.Token("T", LoweringInput.Text("t")),
+            LoweringInput.Rule("R", new StormAlternationExpr(new List<StormExpression>
+            {
+                new StormNamedAlternative(LoweringInput.Seq(new List<StormExpression>
+                {
+                    new StormGroupExpr(LoweringInput.Seq(new List<StormExpression> { LoweringInput.Ref("T"), LoweringInput.Ref("T") })),
+                    new StormLabeledExpr("held", new StormOptionalExpr(LoweringInput.Ref("T"))),
+                }), "First", void),
+                new StormNamedAlternative(LoweringInput.Ref("T"), "Second", void),
+            })),
+        });
+        var first = grammar.Rules[0].Alternatives[0];
+        Assert.Equal("First", first.AlternativeName ?? "");
+        Assert.Equal("Second", grammar.Rules[0].Alternatives[1].AlternativeName ?? "");
+        var sequence = Assert.IsType<SequenceIR>(first.Expression);
+        Assert.Equal(3, sequence.Elements.Count);
+        Assert.Equal("held", first.FieldLabels[0].Label);
+        Assert.Same(sequence.Elements[2], first.FieldLabels[0].Expression);
+    }
+
+    [Fact]
+    public void EmptyEffectiveGrammarHasNoTokensOrRules()
+    {
+        var grammar = LoweringInput.Lower(new List<StormDeclaration>());
+        Assert.Empty((System.Collections.IEnumerable)grammar.Tokens);
+        Assert.Empty((System.Collections.IEnumerable)grammar.Rules);
+    }
+
+    [Fact]
+    public void RegexPatternTextSurvivesLoweringWithoutParsingOrNormalization()
+    {
+        for(var code = 32; code < 127; code++)
+        {
+            var pattern = "a" + $"{System.Convert.ToChar(code)}" + "\\d{2,3}";
+            var grammar = LoweringInput.Lower(new List<StormDeclaration>
+            {
+                LoweringInput.Token("T", new StormRegexLiteralExpr(pattern)),
+                LoweringInput.Rule("R", LoweringInput.Ref("T")),
+            });
+            Assert.Equal(pattern, Assert.IsType<RegexLiteralIR>(grammar.Tokens[0].Expression).Pattern);
+        }
+    }
+
+    [Fact]
+    public void ModeLocalPatternsWinAndDefaultPatternsRemainAvailableInOtherModes()
+    {
+        var localPattern = new StormFragmentDecl("Digit", LoweringInput.Text("x"), 0, 1, 1);
+        var inner = new StormTokenDecl("INNER", LoweringInput.Seq(new List<StormExpression> { LoweringInput.Ref("Digit"), LoweringInput.Ref("Global") }), 0, 2, 1, new StormPopAction());
+        var grammar = LoweringInput.Lower(new List<StormDeclaration>
+        {
+            new StormFragmentDecl("Digit", LoweringInput.Text("0"), 0, 1, 1),
+            new StormFragmentDecl("Global", LoweringInput.Text("g"), 0, 1, 1),
+            new StormHiddenTokenDecl("OPEN", LoweringInput.Text("<"), 0, 1, 1, new StormPushAction("Inner")),
+            new StormModeDecl("Inner", new List<StormDeclaration> { localPattern, inner }, 0, 1, 1), localPattern, inner,
+        });
+        Assert.True(grammar.Tokens[0].IsHidden);
+        Assert.Equal("Inner", Assert.IsType<PushModeIR>(grammar.Tokens[0].ModeAction).ModeName);
+        Assert.Equal("Inner", grammar.Tokens[1].Mode);
+        _ = Assert.IsType<PopModeIR>(grammar.Tokens[1].ModeAction);
+        var sequence = Assert.IsType<SequenceIR>(grammar.Tokens[1].Expression);
+        Assert.Equal("x", Assert.IsType<StringLiteralIR>(Assert.IsType<InlineFragmentIR>(sequence.Elements[0]).Body).Value);
+        Assert.Equal("g", Assert.IsType<StringLiteralIR>(Assert.IsType<InlineFragmentIR>(sequence.Elements[1]).Body).Value);
+    }
+}

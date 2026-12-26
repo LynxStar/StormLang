@@ -1,0 +1,180 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Emit;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Lowering;
+
+public sealed class IRComparison
+{
+    private readonly GrammarIR expected;
+    private readonly GrammarIR actual;
+    private readonly Dictionary<ExpressionIR, ExpressionIR> expressions;
+    private readonly HashSet<ExpressionIR> mapped;
+
+    private IRComparison(GrammarIR expected, GrammarIR actual)
+    {
+        this.expected = expected;
+        this.actual = actual;
+        expressions = new Dictionary<ExpressionIR, ExpressionIR>();
+        mapped = new HashSet<ExpressionIR>();
+    }
+
+    public static void Equal(EmissionContext expected, EmissionContext actual)
+    {
+        var comparison = new IRComparison(expected.Grammar, actual.Grammar);
+        comparison.Grammar();
+        Assert.Equal(expected.Traits.Count, actual.Traits.Count);
+        for(var i = 0; i < expected.Traits.Count; i++) { Contract(expected.Traits[i], actual.Traits[i]); }
+        Assert.Equal(expected.RuleTraitBindings.Count, actual.RuleTraitBindings.Count);
+        foreach(var binding in expected.RuleTraitBindings)
+        {
+            Assert.True(actual.RuleTraitBindings.ContainsKey(binding.Key));
+            var bound = binding.Value;
+            Assert.Equal(TextOps.Join(" ", bound.Select(t => t.Name)), TextOps.Join(" ", actual.RuleTraitBindings[binding.Key].Select(t => t.Name)));
+        }
+    }
+
+    private void Grammar()
+    {
+        Assert.Equal(TextOps.Join(" ", expected.Modes), TextOps.Join(" ", actual.Modes));
+        Assert.Equal(expected.Tokens.Count, actual.Tokens.Count);
+        for(var i = 0; i < expected.Tokens.Count; i++)
+        {
+            var left = expected.Tokens[i];
+            var right = actual.Tokens[i];
+            Assert.Equal(left.Name, right.Name);
+            Assert.Equal(left.DisplayName, right.DisplayName);
+            Assert.Equal(left.DeclarationIndex, right.DeclarationIndex);
+            Assert.Equal(left.IsHidden, right.IsHidden);
+            Assert.Equal(left.IsSynthetic, right.IsSynthetic);
+            Assert.Equal(left.Mode, right.Mode);
+            Assert.Equal(Action(left.ModeAction), Action(right.ModeAction));
+            Expression(left.Expression, right.Expression);
+        }
+        Assert.Equal(expected.Rules.Count, actual.Rules.Count);
+        for(var i = 0; i < expected.Rules.Count; i++)
+        {
+            var left = expected.Rules[i];
+            var right = actual.Rules[i];
+            Assert.Equal(left.Name, right.Name);
+            Assert.Equal(left.DisplayName, right.DisplayName);
+            Assert.Equal(left.IsMemo, right.IsMemo);
+            Assert.Equal(left.Alternatives.Count, right.Alternatives.Count);
+            for(var a = 0; a < left.Alternatives.Count; a++)
+            {
+                var leftAlternative = left.Alternatives[a];
+                var rightAlternative = right.Alternatives[a];
+                Assert.Equal(leftAlternative.AlternativeName ?? "", rightAlternative.AlternativeName ?? "");
+                Expression(leftAlternative.Expression, rightAlternative.Expression);
+                Labels(leftAlternative.FieldLabels, rightAlternative.FieldLabels);
+            }
+        }
+    }
+
+    private static string Action(ModeActionIR action)
+    {
+        if(action is PushModeIR push) { return "push " + push.ModeName; }
+        if(action is PopModeIR) { return "pop"; }
+        return "none";
+    }
+
+    private static void Contract(TraitIR left, TraitIR right)
+    {
+        Assert.Equal(left.Name, right.Name);
+        Assert.Equal(left.Fields.Count, right.Fields.Count);
+        for(var i = 0; i < left.Fields.Count; i++)
+        {
+            var a = left.Fields[i];
+            var b = right.Fields[i];
+            Assert.Equal(a.FieldName, b.FieldName);
+            Assert.Equal(a.TypeName, b.TypeName);
+            Assert.Equal(a.IsToken, b.IsToken);
+            Assert.Equal(a.Cardinality, b.Cardinality);
+        }
+        Assert.Equal(left.ComposedTraits.Count, right.ComposedTraits.Count);
+        for(var i = 0; i < left.ComposedTraits.Count; i++) { Contract(left.ComposedTraits[i], right.ComposedTraits[i]); }
+    }
+
+    private void Labels(List<FieldLabelIR> left, List<FieldLabelIR> right)
+    {
+        Assert.Equal(left.Count, right.Count);
+        for(var i = 0; i < left.Count; i++)
+        {
+            Assert.Equal(left[i].Label, right[i].Label);
+            Expression(left[i].Expression, right[i].Expression);
+        }
+    }
+
+    private void Elements(List<ExpressionIR> left, List<ExpressionIR> right)
+    {
+        Assert.Equal(left.Count, right.Count);
+        for(var i = 0; i < left.Count; i++) { Expression(left[i], right[i]); }
+    }
+
+    private void Expression(ExpressionIR left, ExpressionIR right)
+    {
+        if(expressions.ContainsKey(left)) { Assert.Same(expressions[left], right); }
+        else
+        {
+            Assert.True(mapped.Add(right), "Distinct reference expressions must keep distinct identities");
+            expressions[left] = right;
+            if(left is SequenceIR sequence) { Elements(sequence.Elements, Assert.IsType<SequenceIR>(right).Elements); }
+            else if(left is AlternationIR alternation) { Elements(alternation.Alternatives, Assert.IsType<AlternationIR>(right).Alternatives); }
+            else if(left is OptionalIR optional) { Expression(optional.Inner, Assert.IsType<OptionalIR>(right).Inner); }
+            else if(left is ZeroOrMoreIR zero) { Expression(zero.Inner, Assert.IsType<ZeroOrMoreIR>(right).Inner); }
+            else if(left is OneOrMoreIR one) { Expression(one.Inner, Assert.IsType<OneOrMoreIR>(right).Inner); }
+            else if(left is PredicateIR predicate)
+            {
+                var counterpart = Assert.IsType<PredicateIR>(right);
+                Assert.Equal(predicate.IsNegated, counterpart.IsNegated);
+                Expression(predicate.Inner, counterpart.Inner);
+            }
+            else if(left is StringLiteralIR text) { Assert.Equal(text.Value, Assert.IsType<StringLiteralIR>(right).Value); }
+            else if(left is CharClassIR characterClass) { Assert.Equal(characterClass.Text, Assert.IsType<CharClassIR>(right).Text); }
+            else if(left is RegexLiteralIR regexLiteral) { Assert.Equal(regexLiteral.Pattern, Assert.IsType<RegexLiteralIR>(right).Pattern); }
+            else if(left is InlineFragmentIR fragment)
+            {
+                var counterpart = Assert.IsType<InlineFragmentIR>(right);
+                Assert.Equal(fragment.FragmentName, counterpart.FragmentName);
+                Expression(fragment.Body, counterpart.Body);
+            }
+            else if(left is TokenRefIR token)
+            {
+                var counterpart = Assert.IsType<TokenRefIR>(right);
+                var index = expected.Tokens.IndexOf(token.Token);
+                Assert.True(index >= 0);
+                Assert.Equal(index, actual.Tokens.IndexOf(counterpart.Token));
+                Assert.Equal(token.Text is void, counterpart.Text is void);
+                Assert.Equal(token.Text ?? "", counterpart.Text ?? "");
+            }
+            else if(left is RuleRefIR rule)
+            {
+                var index = expected.Rules.IndexOf(rule.Rule);
+                Assert.True(index >= 0);
+                Assert.Equal(index, actual.Rules.IndexOf(Assert.IsType<RuleRefIR>(right).Rule));
+            }
+            else if(left is InlineBlockIR block) { Inline(block, Assert.IsType<InlineBlockIR>(right)); }
+            else { Assert.Fail("Unrecognized IR expression"); }
+        }
+    }
+
+    private void Inline(InlineBlockIR left, InlineBlockIR right)
+    {
+        Assert.Equal(expected.Rules.IndexOf(left.PrefixRule), actual.Rules.IndexOf(right.PrefixRule));
+        Elements(left.PrefixElements, right.PrefixElements);
+        Labels(left.PrefixLabels, right.PrefixLabels);
+        Assert.Equal(left.Arms.Count, right.Arms.Count);
+        for(var i = 0; i < left.Arms.Count; i++)
+        {
+            var a = left.Arms[i];
+            var b = right.Arms[i];
+            Assert.Equal(a.AlternativeName, b.AlternativeName);
+            Assert.Equal(a.Label ?? "", b.Label ?? "");
+            Assert.Equal(expected.Rules.IndexOf(a.TargetRule), actual.Rules.IndexOf(b.TargetRule));
+            Expression(a.TailExpression, b.TailExpression);
+            Labels(a.TailLabels, b.TailLabels);
+        }
+    }
+}

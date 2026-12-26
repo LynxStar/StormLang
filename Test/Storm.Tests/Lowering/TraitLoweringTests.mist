@@ -1,0 +1,150 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Diagnostics;
+using Storm.Emit;
+using Storm.Frontend;
+using Storm.IR;
+using Storm.Validate;
+using Xunit;
+
+namespace Storm.Tests.Lowering;
+
+[Trait("Tier", "2")]
+public class TraitLoweringTests
+{
+    [Theory]
+    [InlineData(StormFieldCardinality.One)]
+    [InlineData(StormFieldCardinality.Optional)]
+    [InlineData(StormFieldCardinality.ZeroOrMore)]
+    [InlineData(StormFieldCardinality.OneOrMore)]
+    public void TokenAndRuleFieldsPreserveTypesAndCardinality(StormFieldCardinality cardinality)
+    {
+        for(var count = 1; count <= 12; count++)
+        {
+            var declarations = new List<StormDeclaration>();
+            var members = new List<StormTraitField>();
+            for(var i = 0; i < count; i++)
+            {
+                declarations.Add(LoweringInput.Token($"T{i}", LoweringInput.Text($"t{i}")));
+                declarations.Add(LoweringInput.Rule($"R{i}", LoweringInput.Ref($"T{i}")));
+                members.Add(new StormTraitField($"token{i}", $"T{i}", cardinality));
+                members.Add(new StormTraitField($"rule{i}", $"R{i}", cardinality));
+            }
+            declarations.Add(new StormTraitDecl("Contract", members, new List<string>(), 0, 1, 1));
+            var grammar = LoweringInput.Effective(declarations);
+            var built = TraitIRBuilder.Build(grammar);
+            _ = Assert.Single<TraitIR>(built.Traits);
+            for(var i = 0; i < count; i++)
+            {
+                var token = built.Traits[0].Fields[i * 2];
+                var rule = built.Traits[0].Fields[i * 2 + 1];
+                Assert.True(token.IsToken);
+                Assert.False(rule.IsToken);
+                Assert.Equal($"T{i}", token.TypeName);
+                Assert.Equal($"R{i}", rule.TypeName);
+                Assert.Equal(cardinality, token.Cardinality);
+                Assert.Equal(cardinality, rule.Cardinality);
+            }
+        }
+    }
+
+    [Fact]
+    public void UndefinedAndFragmentFieldTypesAreTheOnlyUnresolvedFields()
+    {
+        for(var count = 1; count <= 20; count++)
+        {
+            var declarations = new List<StormDeclaration>
+            {
+                LoweringInput.Token("T", LoweringInput.Text("t")), LoweringInput.Rule("R", LoweringInput.Ref("T")),
+                new StormFragmentDecl("F", LoweringInput.Text("f"), 0, 1, 1),
+            };
+            var members = new List<StormTraitField>
+            {
+                new StormTraitField("token", "T", StormFieldCardinality.One),
+                new StormTraitField("rule", "R", StormFieldCardinality.One),
+                new StormTraitField("fragment", "F", StormFieldCardinality.One),
+            };
+            for(var i = 0; i < count; i++) { members.Add(new StormTraitField($"missing{i}", $"Missing{i}", StormFieldCardinality.One)); }
+            declarations.Add(new StormTraitDecl("Contract", members, new List<string>(), 0, 30, 2));
+            var diagnostics = TraitValidationPass.Run(LoweringInput.Effective(declarations));
+            Assert.Equal(count + 1, diagnostics.Count);
+            foreach(var diagnostic in diagnostics)
+            {
+                Assert.Equal(StormDiagnosticIds.STORM_TRAIT_FIELD_UNRESOLVED, diagnostic.Id);
+                Assert.Equal(30, diagnostic.Line);
+                Assert.Equal(2, diagnostic.Column);
+            }
+        }
+    }
+
+    [Fact]
+    public void ComposedFieldsShareAlreadyResolvedParents()
+    {
+        var built = TraitIRBuilder.Build(LoweringInput.Effective(new List<StormDeclaration>
+        {
+            LoweringInput.Token("T", LoweringInput.Text("t")),
+            Contract("Base", new List<StormTraitField> { new StormTraitField("value", "T", StormFieldCardinality.One) }, new List<string>()),
+            Contract("Middle", new List<StormTraitField>(), new List<string> { "Base" }),
+            Contract("Outer", new List<StormTraitField>(), new List<string> { "Middle" }),
+        }));
+        Assert.Equal("Base Middle Outer", TextOps.Join(" ", built.Traits.Select(t => t.Name)));
+        Assert.Same(built.Traits[0], built.Traits[1].ComposedTraits[0]);
+        Assert.Same(built.Traits[1], built.Traits[2].ComposedTraits[0]);
+        Assert.Equal("value", built.Traits[2].AllFields()[0].FieldName);
+    }
+
+    [Fact]
+    public void InlineBindingsPropagateToLeavesAndDeduplicateWithDirectBindings()
+    {
+        var contract = new List<string> { "Contract" };
+        var declarations = new List<StormDeclaration>
+        {
+            Contract("Contract", new List<StormTraitField>(), new List<string>()),
+            LoweringInput.Rule("Prefix", new StormSequenceExpr(new List<StormExpression>())),
+            new StormRuleDecl("Arm", LoweringInput.Ref("Prefix"), 0, 1, 1, false, contract),
+            LoweringInput.Rule("Other", LoweringInput.Ref("Prefix")),
+            new StormRuleDecl("R", LoweringInput.Block("Prefix", new List<StormInlineArm>
+            {
+                new StormInlineArm(LoweringInput.Ref("Arm"), "First", void),
+                new StormInlineArm(LoweringInput.Block("Prefix", new List<StormInlineArm> { new StormInlineArm(LoweringInput.Ref("Other"), "Second", void) }), "Nested", void),
+            }), 0, 1, 1, false, contract),
+            LoweringInput.Rule("Choice", new StormAlternationExpr(new List<StormExpression>
+            {
+                new StormNamedAlternative(LoweringInput.Ref("Arm"), "Yes", contract), LoweringInput.Ref("Other"),
+            })),
+        };
+        var built = TraitIRBuilder.Build(LoweringInput.Effective(declarations));
+        Assert.Equal(4, built.RuleTraitBindings.Count);
+        foreach(var key in new List<string> { "Arm", "Other", "R", "Choice.Yes" })
+        {
+            _ = Assert.Single<TraitIR>(built.RuleTraitBindings[key]);
+            Assert.Same(built.Traits[0], built.RuleTraitBindings[key][0]);
+        }
+    }
+
+    [Fact]
+    public void QualifiedNamesAvoidRootIdentifiersAndGeneratedTypeNames()
+    {
+        var built = TraitIRBuilder.Build(LoweringInput.Effective(new List<StormDeclaration>
+        {
+            LoweringInput.Token("L_T", LoweringInput.Text("root")),
+            LoweringInput.Token("L.T", LoweringInput.Text("import")),
+            new StormHiddenTokenDecl("L.Hidden", LoweringInput.Text(" "), 0, 1, 1, void),
+            Contract("L.Contract", new List<StormTraitField>
+            {
+                new StormTraitField("token", "L.T", StormFieldCardinality.One),
+                new StormTraitField("hidden", "L.Hidden", StormFieldCardinality.Optional),
+            }, new List<string>()),
+            new StormRuleDecl("L.R", LoweringInput.Ref("L.T"), 0, 1, 1, false, new List<string> { "L.Contract" }),
+        }));
+        Assert.Equal("L_Contract", built.Traits[0].Name);
+        Assert.Equal("L_T2", built.Traits[0].Fields[0].TypeName);
+        Assert.True(built.Traits[0].Fields[1].IsToken);
+        Assert.Same(built.Traits[0], built.RuleTraitBindings["L_R"][0]);
+    }
+
+    private static StormTraitDecl Contract(string name, List<StormTraitField> members, List<string> composed)
+    {
+        return new StormTraitDecl(name, members, composed, 0, 1, 1);
+    }
+}

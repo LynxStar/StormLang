@@ -1,0 +1,544 @@
+using System;
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.Emit;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.IR;
+
+public static class GrammarIRLowering
+{
+    public sealed class LoweringResult
+    {
+        public GrammarIR? Grammar { get; }
+        public List<StormDiagnostic> Diagnostics { get; }
+        public bool Succeeded => (Grammar is GrammarIR) && !GrammarIRLowering.HasErrors(Diagnostics);
+
+        public LoweringResult(GrammarIR? grammar, List<StormDiagnostic> diagnostics)
+        {
+            Grammar = grammar;
+            Diagnostics = diagnostics;
+        }
+    }
+
+    public static LoweringResult Lower(StormGrammar grammar)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        var identifiers = EmittedNames.Of(grammar);
+        var modeNames = new List<string>();
+        foreach(var mode in grammar.ModeNames) { modeNames.Add(EmittedNames.Of(identifiers, mode)); }
+        var declNameToMode = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach(var decl in grammar.Declarations)
+        {
+            if(decl is StormModeDecl modeDecl)
+            {
+                foreach(var innerDecl in modeDecl.Declarations)
+                {
+                    declNameToMode[innerDecl.Name] = modeDecl.Name;
+                }
+            }
+        }
+        var patternsByName = new Dictionary<string, StormDeclaration>();
+        foreach(var decl in grammar.Declarations)
+        {
+            if(decl is StormFragmentDecl or StormTokenDecl or StormHiddenTokenDecl)
+            {
+                var mode = "default";
+                if(declNameToMode.ContainsKey(decl.Name)) { mode = declNameToMode[decl.Name]; }
+                patternsByName[mode + ":" + decl.Name] = decl;
+            }
+        }
+        var tokenIRs = new List<TokenIR>();
+        var tokensByName = new Dictionary<string, TokenIR>(StringComparer.Ordinal);
+        var tokenIndex = 0;
+
+        foreach(var decl in grammar.Declarations)
+        {
+            if(decl is StormTokenDecl or StormHiddenTokenDecl)
+            {
+                var isHidden = decl is StormHiddenTokenDecl;
+                var mode = "default";
+                if(declNameToMode.ContainsKey(decl.Name)) { mode = declNameToMode[decl.Name]; }
+                var modeAction = PatternLowering.Action(decl, identifiers);
+                var inlinedExpr = PatternLowering.Inline(decl.Body, patternsByName, mode, new HashSet<string>(StringComparer.Ordinal), diagnostics);
+                var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIndex, false, EmittedNames.Of(identifiers, mode), modeAction, decl.Name);
+                tokenIRs.Add(tokenIR);
+                tokensByName[decl.Name] = tokenIR;
+                tokenIndex++;
+            }
+        }
+        // Populate shells in place so forward and recursive edges see their final alternatives.
+        var ruleShells = new Dictionary<string, RuleIR>(StringComparer.Ordinal);
+        var ruleOrder = new List<StormRuleDecl>();
+
+        foreach(var decl in grammar.Declarations)
+        {
+            if(decl is StormRuleDecl ruleDecl)
+            {
+                var isMemo = ruleDecl.IsMemo;
+                var shell = new RuleIR(EmittedNames.Of(identifiers, decl.Name), new List<RuleAlternativeIR>(), isMemo, decl.Name);
+                ruleShells[decl.Name] = shell;
+                ruleOrder.Add(ruleDecl);
+            }
+        }
+        if(HasErrors(diagnostics)) { return new LoweringResult(void, diagnostics); }
+        var literals = new LiteralTokens(tokenIRs);
+
+        foreach(var decl in ruleOrder)
+        {
+            CollectAnonymousStringLiterals(decl.Body, literals, tokensByName, diagnostics);
+        }
+        if(HasErrors(diagnostics)) { return new LoweringResult(void, diagnostics); }
+        foreach(var synth in literals.Synthetic.Values)
+        {
+            tokenIRs.Add(synth);
+            tokensByName[synth.Name] = synth;
+        }
+        var ruleIRs = new List<RuleIR>();
+        var ruleDeclarations = new Dictionary<string, StormDeclaration>(StringComparer.Ordinal);
+        foreach(var decl in ruleOrder)
+        {
+            ruleDeclarations[decl.Name] = decl;
+        }
+
+        foreach(var decl in ruleOrder)
+        {
+            var alternatives = LowerRuleAlternatives(decl.Body, tokensByName, ruleShells, literals, ruleDeclarations, diagnostics);
+            foreach(var alternative in alternatives)
+            {
+                foreach(var shape in UnemittableShapes.Find(decl.Name, alternative))
+                {
+                    diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+                        StormDiagnosticSeverity.Error, shape, void, decl.Line, decl.Column));
+                }
+            }
+
+            var shell = ruleShells[decl.Name];
+            shell.Alternatives.AddRange(alternatives);
+            ruleIRs.Add(shell);
+        }
+
+        if(HasErrors(diagnostics))
+        {
+            return new LoweringResult(void, diagnostics);
+        }
+
+        var grammarIR = new GrammarIR(tokenIRs, ruleIRs, modeNames);
+        return new LoweringResult(grammarIR, diagnostics);
+    }
+
+    private static bool HasErrors(List<StormDiagnostic> diagnostics)
+    {
+        foreach(var diagnostic in diagnostics) { if(diagnostic.Severity == StormDiagnosticSeverity.Error) { return true; } }
+        return false;
+    }
+
+    private static void CollectAnonymousStringLiterals(
+        StormExpression expr,
+        LiteralTokens literals,
+        Dictionary<string, TokenIR> existingTokens,
+        List<StormDiagnostic> diagnostics)
+    {
+        if(expr is StormStringLiteralExpr strExpr)
+        {
+            var synthName = SyntheticTokenName(strExpr.Value);
+            var lexed = literals.Lexed(strExpr.Value);
+            if(lexed is EmissionError error)
+            {
+                diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, StormDiagnosticSeverity.Error, error.Message, void, 0, 0));
+                return;
+            }
+            if(lexed is void && !literals.Synthetic.ContainsKey(synthName) && !existingTokens.ContainsKey(synthName))
+            {
+                var synthToken = new TokenIR(
+                    synthName,
+                    new StringLiteralIR(strExpr.Value),
+                    false,
+                    existingTokens.Count + literals.Synthetic.Count,
+                    true, "default", new NoModeActionIR(), void);
+                literals.Synthetic[synthName] = synthToken;
+            }
+        }
+        else if(expr is StormSequenceExpr seqExpr)
+        {
+            foreach(var element in seqExpr.Elements)
+            {
+                CollectAnonymousStringLiterals(element, literals, existingTokens, diagnostics);
+            }
+        }
+        else if(expr is StormAlternationExpr altExpr)
+        {
+            foreach(var alt in altExpr.Alternatives)
+            {
+                CollectAnonymousStringLiterals(alt, literals, existingTokens, diagnostics);
+            }
+        }
+        else if(expr is StormOptionalExpr optExpr)
+        {
+            CollectAnonymousStringLiterals(optExpr.Inner, literals, existingTokens, diagnostics);
+        }
+        else if(expr is StormZeroOrMoreExpr zomExpr)
+        {
+            CollectAnonymousStringLiterals(zomExpr.Inner, literals, existingTokens, diagnostics);
+        }
+        else if(expr is StormOneOrMoreExpr oomExpr)
+        {
+            CollectAnonymousStringLiterals(oomExpr.Inner, literals, existingTokens, diagnostics);
+        }
+        else if(expr is StormGroupExpr groupExpr)
+        {
+            CollectAnonymousStringLiterals(groupExpr.Inner, literals, existingTokens, diagnostics);
+        }
+        else if(expr is StormPredicateExpr predicateExpr)
+        {
+            CollectAnonymousStringLiterals(predicateExpr.Inner, literals, existingTokens, diagnostics);
+        }
+        else if(expr is StormLabeledExpr labeledExpr)
+        {
+            CollectAnonymousStringLiterals(labeledExpr.Element, literals, existingTokens, diagnostics);
+        }
+        else if(expr is StormNamedAlternative namedAlt)
+        {
+            CollectAnonymousStringLiterals(namedAlt.Expression, literals, existingTokens, diagnostics);
+        }
+        else if(expr is StormInlineBlockExpr inlineBlock)
+        {
+            if(inlineBlock.Prefix is StormReferenceExpr)
+            {
+                foreach(var arm in inlineBlock.Arms)
+                {
+                    if(arm.Expression is StormInlineBlockExpr nestedBlock)
+                    {
+                        CollectAnonymousStringLiterals(nestedBlock, literals, existingTokens, diagnostics);
+                    }
+                }
+            }
+        }
+    }
+
+    internal static string SyntheticTokenName(string literalValue)
+    {
+        var safeName = new System.Text.StringBuilder("__SYNTH_");
+        foreach(char c in literalValue)
+        {
+            if(TextOps.IsLetterOrDigit(c) || c == '_')
+            {
+                _ = safeName.Append(c);
+            }
+            else
+            {
+                _ = c switch
+                {
+                    '+' => safeName.Append("PLUS"),
+                    '-' => safeName.Append("MINUS"),
+                    '*' => safeName.Append("STAR"),
+                    '/' => safeName.Append("SLASH"),
+                    '=' => safeName.Append("EQ"),
+                    '<' => safeName.Append("LT"),
+                    '>' => safeName.Append("GT"),
+                    '!' => safeName.Append("BANG"),
+                    '&' => safeName.Append("AMP"),
+                    '|' => safeName.Append("PIPE"),
+                    '(' => safeName.Append("LPAREN"),
+                    ')' => safeName.Append("RPAREN"),
+                    '{' => safeName.Append("LBRACE"),
+                    '}' => safeName.Append("RBRACE"),
+                    '[' => safeName.Append("LBRACKET"),
+                    ']' => safeName.Append("RBRACKET"),
+                    '.' => safeName.Append("DOT"),
+                    ',' => safeName.Append("COMMA"),
+                    ':' => safeName.Append("COLON"),
+                    ';' => safeName.Append("SEMI"),
+                    '?' => safeName.Append("QUESTION"),
+                    '@' => safeName.Append("AT"),
+                    '#' => safeName.Append("HASH"),
+                    '%' => safeName.Append("PERCENT"),
+                    '^' => safeName.Append("CARET"),
+                    '~' => safeName.Append("TILDE"),
+                    _ => safeName.Append("U" + TextOps.Hex((int)c, 4, true)),
+                };
+            }
+        }
+
+        return safeName.ToString() ?? "";
+    }
+
+    private static List<RuleAlternativeIR> LowerRuleAlternatives(
+        StormExpression body,
+        Dictionary<string, TokenIR> tokensByName,
+        Dictionary<string, RuleIR> rulesByName,
+        LiteralTokens literals,
+        Dictionary<string, StormDeclaration> ruleDeclarations,
+        List<StormDiagnostic> diagnostics)
+    {
+        var alternatives = new List<RuleAlternativeIR>();
+        if(body is StormAlternationExpr altExpr)
+        {
+            foreach(var alt in altExpr.Alternatives)
+            {
+                alternatives.Add(LowerSingleAlternative(alt, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics));
+            }
+        }
+        else
+        {
+            alternatives.Add(LowerSingleAlternative(body, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics));
+        }
+
+        return alternatives;
+    }
+
+    private static RuleAlternativeIR LowerSingleAlternative(
+        StormExpression expr,
+        Dictionary<string, TokenIR> tokensByName,
+        Dictionary<string, RuleIR> rulesByName,
+        LiteralTokens literals,
+        Dictionary<string, StormDeclaration> ruleDeclarations,
+        List<StormDiagnostic> diagnostics)
+    {
+        string? altName = void;
+        var bodyExpr = expr;
+        if(expr is StormNamedAlternative namedAlt)
+        {
+            altName = namedAlt.AlternativeName;
+            bodyExpr = namedAlt.Expression;
+        }
+        if(bodyExpr is StormInlineBlockExpr inlineBlock)
+        {
+            var inlineBlockIR = InlineBlockLowering.Lower(inlineBlock, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics);
+            return new RuleAlternativeIR(void, new List<FieldLabelIR>(), inlineBlockIR);
+        }
+        var fieldLabels = new List<FieldLabelIR>();
+        var loweredExpr = LowerRuleExpression(bodyExpr, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+
+        return new RuleAlternativeIR(altName, fieldLabels, loweredExpr);
+    }
+
+    internal static ExpressionIR LowerRuleExpression(
+        StormExpression expr,
+        Dictionary<string, TokenIR> tokensByName,
+        Dictionary<string, RuleIR> rulesByName,
+        LiteralTokens literals,
+        Dictionary<string, StormDeclaration> ruleDeclarations,
+        List<FieldLabelIR> fieldLabels,
+        List<StormDiagnostic> diagnostics)
+    {
+        if(expr is StormReferenceExpr refExpr)
+        {
+            if(tokensByName.ContainsKey(refExpr.Name))
+            {
+                var tokenRef = tokensByName[refExpr.Name];
+                return new TokenRefIR(tokenRef);
+            }
+
+            if(rulesByName.ContainsKey(refExpr.Name))
+            {
+                var ruleRef = rulesByName[refExpr.Name];
+                return new RuleRefIR(ruleRef);
+            }
+
+            diagnostics.Add(new StormDiagnostic(
+                StormDiagnosticIds.STORM_UNDEFINED_REFERENCE,
+                StormDiagnosticSeverity.Error,
+                $"Cannot resolve reference '{refExpr.Name}' to a token or rule in IR lowering",
+                void, 0, 0));
+            return new StringLiteralIR("");
+        }
+        else if(expr is StormQualifiedReferenceExpr qualRef)
+        {
+            var qualName = qualRef.Qualifier + "." + qualRef.Name;
+            if(tokensByName.ContainsKey(qualName))
+            {
+                var qualTokenRef = tokensByName[qualName];
+                return new TokenRefIR(qualTokenRef);
+            }
+
+            if(rulesByName.ContainsKey(qualName))
+            {
+                var qualRuleRef = rulesByName[qualName];
+                return new RuleRefIR(qualRuleRef);
+            }
+
+            diagnostics.Add(new StormDiagnostic(
+                StormDiagnosticIds.STORM_UNDEFINED_REFERENCE,
+                StormDiagnosticSeverity.Error,
+                $"Cannot resolve qualified reference '{qualName}' to a token or rule in IR lowering",
+                void, 0, 0));
+            return new StringLiteralIR("");
+        }
+        else if(expr is StormStringLiteralExpr strExpr)
+        {
+            if(literals.Lexed(strExpr.Value) is TokenRefIR lexed)
+            {
+                return lexed;
+            }
+            var synthName = SyntheticTokenName(strExpr.Value);
+            if(literals.Synthetic.ContainsKey(synthName))
+            {
+                var synthToken = literals.Synthetic[synthName];
+                return new TokenRefIR(synthToken);
+            }
+
+            if(tokensByName.ContainsKey(synthName))
+            {
+                var existingToken = tokensByName[synthName];
+                return new TokenRefIR(existingToken);
+            }
+            diagnostics.Add(new StormDiagnostic(
+                StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+                StormDiagnosticSeverity.Error,
+                $"Synthetic token for string literal '{strExpr.Value}' not found",
+                void, 0, 0));
+            return new StringLiteralIR(strExpr.Value);
+        }
+        else if(expr is StormSequenceExpr seqExpr)
+        {
+            var seqElements = new List<ExpressionIR>();
+            foreach(var element in seqExpr.Elements)
+            {
+                var loweredElement = LowerRuleExpression(element, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                if(loweredElement is SequenceIR inner && !ExpressionTree.IsLabelled(inner, fieldLabels))
+                {
+                    seqElements.AddRange(inner.Elements);
+                }
+                else
+                {
+                    seqElements.Add(loweredElement);
+                }
+            }
+
+            return new SequenceIR(seqElements);
+        }
+        else if(expr is StormAlternationExpr altExpr)
+        {
+            var altElements = new List<ExpressionIR>();
+            foreach(var alt in altExpr.Alternatives)
+            {
+                altElements.Add(LowerRuleExpression(alt, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+            }
+
+            return new AlternationIR(altElements);
+        }
+        else if(expr is StormOptionalExpr optExpr)
+        {
+            return new OptionalIR(LowerRuleExpression(optExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+        }
+        else if(expr is StormZeroOrMoreExpr zomExpr)
+        {
+            return new ZeroOrMoreIR(LowerRuleExpression(zomExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+        }
+        else if(expr is StormOneOrMoreExpr oomExpr)
+        {
+            return new OneOrMoreIR(LowerRuleExpression(oomExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+        }
+        else if(expr is StormGroupExpr groupExpr)
+        {
+            return LowerRuleExpression(groupExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+        }
+        else if(expr is StormPredicateExpr predicateExpr)
+        {
+            var predicateLabels = new List<FieldLabelIR>();
+            var predicateInner = LowerRuleExpression(predicateExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, predicateLabels, diagnostics);
+            if(predicateLabels.Count > 0)
+            {
+                diagnostics.Add(new StormDiagnostic(
+                    StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+                    StormDiagnosticSeverity.Error,
+                    $"Label '{predicateLabels[0].Label}' inside a predicate: a predicate yields no AST child",
+                    void, 0, 0));
+            }
+
+            if(!(predicateInner is RuleRefIR) && !IsFixedWidthTokenExpression(predicateInner))
+            {
+                diagnostics.Add(new StormDiagnostic(
+                    StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+                    StormDiagnosticSeverity.Error,
+                    "A predicate body must be a rule reference or a fixed-width expression over tokens",
+                    void, 0, 0));
+            }
+
+            return new PredicateIR(predicateInner, predicateExpr.IsNegated);
+        }
+        else if(expr is StormLabeledExpr labeledExpr)
+        {
+            var labeledInner = LowerRuleExpression(labeledExpr.Element, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+            fieldLabels.Add(new FieldLabelIR(labeledExpr.Label, labeledInner));
+            return labeledInner;
+        }
+        else if(expr is StormNamedAlternative namedAlt)
+        {
+            return LowerRuleExpression(namedAlt.Expression, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+        }
+        else if(expr is StormInlineBlockExpr inlineBlock)
+        {
+            return InlineBlockLowering.Lower(inlineBlock, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics);
+        }
+        else if(expr is StormCharClassExpr ccExpr)
+        {
+            return new CharClassIR(ccExpr.Text);
+        }
+        else if(expr is StormRegexLiteralExpr regexExpr)
+        {
+            return new RegexLiteralIR(regexExpr.Pattern);
+        }
+        else
+        {
+            diagnostics.Add(new StormDiagnostic(
+                StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
+                StormDiagnosticSeverity.Error,
+                $"Unsupported expression type in rule expression: {PatternLowering.NameOf(expr)}",
+                void, 0, 0));
+            return new StringLiteralIR("");
+        }
+    }
+
+    private static bool IsFixedWidthTokenExpression(ExpressionIR expr)
+    {
+        return TokenWidth(expr) >= 0;
+    }
+
+    private static int TokenWidth(ExpressionIR expr)
+    {
+        if(expr is TokenRefIR _)
+        {
+            return 1;
+        }
+        else if(expr is SequenceIR sequence)
+        {
+            var total = 0;
+            foreach(var element in sequence.Elements)
+            {
+                var width = TokenWidth(element);
+                if(width < 0)
+                {
+                    return -1;
+                }
+
+                total += width;
+            }
+
+            return total;
+        }
+        else if(expr is AlternationIR alternation)
+        {
+            var shared = -1;
+            foreach(var alternative in alternation.Alternatives)
+            {
+                var width = TokenWidth(alternative);
+                if(width < 0 || (shared >= 0 && width != shared))
+                {
+                    return -1;
+                }
+
+                shared = width;
+            }
+
+            return shared;
+        }
+        else
+        {
+            return -1;
+        }
+    }
+}

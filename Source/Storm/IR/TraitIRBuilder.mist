@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using Storm.Frontend;
+using Storm.Resolve;
+
+namespace Storm.IR;
+
+public static class TraitIRBuilder
+{
+    public sealed class BuildResult
+    {
+        public List<TraitIR> Traits { get; }
+        public Dictionary<string, List<TraitIR>> RuleTraitBindings { get; }
+
+        public BuildResult(List<TraitIR> traits, Dictionary<string, List<TraitIR>> ruleTraitBindings)
+        {
+            Traits = traits;
+            RuleTraitBindings = ruleTraitBindings;
+        }
+    }
+
+    public static BuildResult Build(StormGrammar grammar)
+    {
+        var identifiers = EmittedNames.Of(grammar);
+        var traits = new List<TraitIR>();
+        var byName = new Dictionary<string, TraitIR>();
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormTraitDecl contract)
+            {
+                var fields = new List<TraitFieldIR>();
+                foreach(var member in contract.Fields)
+                {
+                    var resolved = grammar.LookupByName(member.TypeName);
+                    fields.Add(new TraitFieldIR(member.FieldName, EmittedNames.Of(identifiers, member.TypeName),
+                        resolved is StormTokenDecl or StormHiddenTokenDecl, member.Cardinality));
+                }
+                var lowered = new TraitIR(EmittedNames.Of(identifiers, contract.Name), fields, new List<TraitIR>());
+                byName[contract.Name] = lowered;
+            }
+        }
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormTraitDecl contract)
+            {
+                var composedTraits = new List<TraitIR>();
+                foreach(var composed in contract.ComposedTraits)
+                {
+                    if(byName.ContainsKey(composed)) { composedTraits.Add(byName[composed]); }
+                }
+                var existing = byName[contract.Name];
+                var resolved = new TraitIR(existing.Name, existing.Fields, composedTraits);
+                byName[contract.Name] = resolved;
+                traits.Add(resolved);
+            }
+        }
+        var bindings = new Dictionary<string, List<TraitIR>>();
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormRuleDecl rule && rule.TraitBindings is IReadOnlyList<string> names)
+            {
+                var resolved = ResolveBindings(names, byName);
+                if(resolved.Count > 0)
+                {
+                    Add(bindings, EmittedNames.Of(identifiers, rule.Name), resolved);
+                    if(InlineBlock(rule.Body) is StormInlineBlockExpr block)
+                    {
+                        foreach(var arm in block.LeafArms())
+                        {
+                            var target = arm.Expression;
+                            if(target is StormLabeledExpr labeled) { target = labeled.Element; }
+                            if(target is StormReferenceExpr reference && grammar.LookupByName(reference.Name) is StormRuleDecl)
+                            {
+                                Add(bindings, EmittedNames.Of(identifiers, reference.Name), resolved);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        foreach(var declaration in grammar.Declarations)
+        {
+            if(declaration is StormRuleDecl rule && rule.Body is StormAlternationExpr alternation)
+            {
+                foreach(var alternative in alternation.Alternatives)
+                {
+                    if(alternative is StormNamedAlternative named && named.TraitBindings is IReadOnlyList<string> names)
+                    {
+                        var resolved = ResolveBindings(names, byName);
+                        if(resolved.Count > 0) { Add(bindings, EmittedNames.Of(identifiers, rule.Name) + "." + named.AlternativeName, resolved); }
+                    }
+                }
+            }
+        }
+        return new BuildResult(traits, bindings);
+    }
+
+    private static List<TraitIR> ResolveBindings(IReadOnlyList<string> names, Dictionary<string, TraitIR> byName)
+    {
+        var resolved = new List<TraitIR>();
+        foreach(var name in names) { if(byName.ContainsKey(name)) { resolved.Add(byName[name]); } }
+        return resolved;
+    }
+
+    private static StormInlineBlockExpr? InlineBlock(StormExpression body)
+    {
+        if(body is StormInlineBlockExpr block) { return block; }
+        if(body is StormAlternationExpr alternation)
+        {
+            foreach(var alternative in alternation.Alternatives)
+            {
+                var expression = alternative;
+                if(alternative is StormNamedAlternative named) { expression = named.Expression; }
+                if(expression is StormInlineBlockExpr nested) { return nested; }
+            }
+        }
+        return void;
+    }
+
+    private static void Add(Dictionary<string, List<TraitIR>> bindings, string key, List<TraitIR> traits)
+    {
+        if(!bindings.ContainsKey(key)) { bindings[key] = new List<TraitIR>(); }
+        foreach(var contract in traits)
+        {
+            var present = false;
+            foreach(var existing in bindings[key]) { if(existing.Name == contract.Name) { present = true; } }
+            if(!present) { bindings[key].Add(contract); }
+        }
+    }
+}

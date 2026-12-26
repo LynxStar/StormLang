@@ -1,0 +1,92 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Storm.Analyze;
+using Storm.Diagnostics;
+using Storm.Emit;
+using Storm.IR;
+using Storm.Resolve;
+using Storm.Tests.Emit;
+using Storm.Validate;
+using Xunit;
+
+namespace Storm.Tests.Lowering;
+
+[Trait("Tier", "4")]
+public class SourceLoweringTests
+{
+    [Theory]
+    [InlineData("LoweredTraits")]
+    [InlineData("Lists")]
+    [InlineData("Literals")]
+    [InlineData("Mist")]
+    [InlineData("Modes")]
+    [InlineData("Predicates")]
+    [InlineData("Shapes")]
+    [InlineData("Small")]
+    [InlineData("Traits")]
+    [InlineData("Unicode")]
+    public void SourceLoweringFeedsTheEngineAndMatchesTheReferenceGraphAndArtifacts(string name)
+    {
+        var folder = "../../../../../Fixtures/Emit/Grammars/" + name + "/";
+        var root = folder + name + ".storm";
+        if(name == "Small") { root = "../../../../../Fixtures/Parity/Small.storm"; }
+        var resolution = new StormImportResolver(path => Read(path, name == "Small")).Resolve(root);
+        Assert.True(resolution.Succeeded);
+        var storm = StormGrammar.Build(resolution);
+        Assert.True(storm.Succeeded);
+        var diagnostics = new List<StormDiagnostic>();
+        diagnostics.AddRange(NameResolutionPass.Run(storm));
+        diagnostics.AddRange(LeftRecursionPass.Run(storm));
+        diagnostics.AddRange(ReachabilityPass.Run(storm));
+        diagnostics.AddRange(InlinePrefixVerification.Verify(storm));
+        diagnostics.AddRange(ModeValidationPass.Run(storm));
+        var traitDiagnostics = TraitValidationPass.Run(storm);
+        if(name == "Traits")
+        {
+            var refusal = Assert.Single<StormDiagnostic>(traitDiagnostics);
+            Assert.Equal(StormDiagnosticIds.STORM_TRAIT_MULTI_ALT, refusal.Id);
+            Assert.Equal("Rule 'Kind' has named alternatives and cannot bind traits", refusal.Message);
+        }
+        else { diagnostics.AddRange(traitDiagnostics); }
+        Assert.False(diagnostics.Any(d => d.Severity == StormDiagnosticSeverity.Error), TextOps.Join("\n", diagnostics.Select(d => d.Message)));
+        var lowered = GrammarIRLowering.Lower(storm);
+        Assert.True(lowered.Succeeded, TextOps.Join("\n", lowered.Diagnostics.Select(d => d.Message)));
+        var grammar = Assert.IsType<GrammarIR>(lowered.Grammar);
+        var traits = TraitIRBuilder.Build(storm);
+        var context = new EmissionContext(name + ".Generated", name, grammar, MemoizationPlan.Empty(), traits.Traits, traits.RuleTraitBindings, false);
+        var comparison = EmissionSnapshot.Read(Fixtures.Lines("Grammars/" + name + "/grammar.ir")).Context(false, false);
+        IRComparison.Equal(comparison, context);
+        var result = StormEmitter.Emit(context);
+        Assert.True(result is EmittedArtifacts, Failures.Of(result));
+        if(result is EmittedArtifacts emitted)
+        {
+            var recorded = Fixtures.Lines("Grammars/" + name + "/artifacts.txt");
+            Assert.Contains(Fingerprint("runtime", emitted.Runtime), recorded);
+            Assert.Contains(Fingerprint("ast", emitted.Ast), recorded);
+            Assert.Contains(Fingerprint("lexer", emitted.Lexer), recorded);
+            Assert.Contains(Fingerprint("parser-unmemoized", emitted.Parser), recorded);
+            var shims = new EmissionContext(context.ConsumerNamespace, name, grammar, MemoizationPlan.Empty(), traits.Traits, traits.RuleTraitBindings, true);
+            Assert.Contains(Fingerprint("ast-shims", AstEmitter.EmitAstNodes(shims)), recorded);
+        }
+    }
+
+    private static string? Read(string path, bool small)
+    {
+        if(File.Exists(path))
+        {
+            var contents = File.ReadAllText(path);
+            if(small) { return "grammar Small;\n" + contents; }
+            return contents;
+        }
+        return void;
+    }
+
+    private static string Fingerprint(string name, string text)
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        return $"{name} {bytes.Length} {System.Convert.ToHexStringLower(SHA256.HashData(bytes))}";
+    }
+}

@@ -7,8 +7,7 @@ using Storm.IR;
 
 namespace Storm.Tests.Emit;
 
-// A temporary adapter: it reads the lowered grammars C# Storm recorded in Test/Fixtures/Emit, in the format its README
-// describes. Remove it once lowering to the IR exists in Mist.
+// Reads recorded C# graphs for engine tests and expected results in source-lowering comparisons.
 public sealed class EmissionSnapshot
 {
     private readonly List<ExpressionIR> expressions;

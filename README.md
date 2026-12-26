@@ -9,7 +9,7 @@ dotnet build Storm.slnx
 dotnet test Storm.slnx
 ```
 
-`Source/Storm` holds the parts of Storm rewritten in Mist. The [emission engine](Source/Storm/Emit/README.md) builds with `mist build Source/Storm` and is tested with `mist test Test/Storm.Tests` against the same recorded output as the C# engine.
+`Source/Storm` holds the parts of Storm rewritten in Mist. Its [lowering pass](Source/Storm/IR/README.md) builds the existing IR directly from effective Storm grammars and supplies trait bindings to the engine. The [emission engine](Source/Storm/Emit/README.md) builds with `mist build Source/Storm` and is tested with `mist test Test/Storm.Tests` against the same recorded output as the C# engine.
 
 A consumer adds the generator as an analyzer project reference and provides its grammar files as `AdditionalFiles`. The generated `SyntaxNode.Origin` property defaults to `object?`. Consumers that need a strongly typed origin may set the MSBuild property `StormNodeOriginType` to a fully qualified C# type name and expose it through `CompilerVisibleProperty`.
 

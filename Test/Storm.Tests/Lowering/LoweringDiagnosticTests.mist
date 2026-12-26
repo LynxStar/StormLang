@@ -1,0 +1,112 @@
+using System.Collections.Generic;
+using System.Linq;
+using Storm.Diagnostics;
+using Storm.Frontend;
+using Storm.IR;
+using Xunit;
+
+namespace Storm.Tests.Lowering;
+
+[Trait("Tier", "2")]
+public class LoweringDiagnosticTests
+{
+    [Theory]
+    [InlineData(false, "Cannot resolve reference 'Missing' to a token or rule in IR lowering")]
+    [InlineData(true, "Cannot resolve qualified reference 'L.Missing' to a token or rule in IR lowering")]
+    public void UnresolvedRuleReferencesProduceLoweringDiagnostics(bool qualified, string message)
+    {
+        StormExpression body = LoweringInput.Ref("Missing");
+        if(qualified) { body = new StormQualifiedReferenceExpr("L", "Missing"); }
+        Check(new List<StormDeclaration> { LoweringInput.Rule("R", body) }, StormDiagnosticIds.STORM_UNDEFINED_REFERENCE, message, 0, 0);
+    }
+
+    [Theory]
+    [InlineData("missing", "Token pattern 'Missing' cannot be inlined into a token of mode 'default'")]
+    [InlineData("cycle", "Circular pattern reference detected: 'A'")]
+    [InlineData("mode", "Token pattern 'Missing' cannot be inlined into a token of mode 'default'")]
+    public void UninlinablePatternsAreRefused(string shape, string message)
+    {
+        var declarations = new List<StormDeclaration>();
+        if(shape == "cycle") { declarations.Add(LoweringInput.Token("A", LoweringInput.Ref("A"))); }
+        else
+        {
+            declarations.Add(LoweringInput.Token("T", LoweringInput.Ref("Missing")));
+            if(shape == "mode")
+            {
+                var inner = LoweringInput.Token("Missing", LoweringInput.Text("x"));
+                declarations.Add(new StormModeDecl("Inner", new List<StormDeclaration> { inner }, 0, 1, 1));
+                declarations.Add(inner);
+            }
+        }
+        Check(declarations, StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, message, 0, 0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHiddenTokenIsRefusedWhetherNamedOrSelectedByALiteral(bool literal)
+    {
+        StormExpression body = LoweringInput.Ref("HIDDEN");
+        if(literal) { body = LoweringInput.Text(" "); }
+        Check(new List<StormDeclaration>
+        {
+            new StormHiddenTokenDecl("HIDDEN", LoweringInput.Text(" "), 0, 1, 1, void),
+            LoweringInput.Rule("R", body),
+        }, StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, "Rule 'R' names the hidden token 'HIDDEN', which the parser never sees", 7, 3);
+    }
+
+    [Theory]
+    [InlineData("class", "Rule 'R' uses a character class where the parser cannot match it")]
+    [InlineData("regex", "Rule 'R' uses a regular expression where the parser cannot match it")]
+    [InlineData("labelled-group", "The label 'held' in rule 'R' is on a group with no ?, * or +: label an element inside it instead")]
+    public void UnemittableRuleBodiesRetainDeclarationLocations(string shape, string message)
+    {
+        StormExpression body = new StormCharClassExpr("[a]");
+        if(shape == "regex") { body = new StormRegexLiteralExpr("a"); }
+        if(shape == "labelled-group") { body = new StormLabeledExpr("held", LoweringInput.Seq(new List<StormExpression> { LoweringInput.Ref("T"), LoweringInput.Ref("T") })); }
+        Check(new List<StormDeclaration> { LoweringInput.Token("T", LoweringInput.Text("t")), LoweringInput.Rule("R", body) },
+            StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, message, 7, 3);
+    }
+
+    [Fact]
+    public void ALabeledPredicateIsRefusedBecauseItCannotSupplyAChild()
+    {
+        Check(new List<StormDeclaration>
+        {
+            LoweringInput.Token("T", LoweringInput.Text("t")),
+            LoweringInput.Rule("R", new StormPredicateExpr(new StormLabeledExpr("held", LoweringInput.Ref("T")), false)),
+        }, StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, "Label 'held' inside a predicate: a predicate yields no AST child", 0, 0);
+    }
+
+    [Fact]
+    public void AVariableWidthPredicateIsRefused()
+    {
+        Check(new List<StormDeclaration>
+        {
+            LoweringInput.Token("T", LoweringInput.Text("t")),
+            LoweringInput.Rule("R", new StormPredicateExpr(new StormOptionalExpr(LoweringInput.Ref("T")), true)),
+        }, StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, "A predicate body must be a rule reference or a fixed-width expression over tokens", 0, 0);
+    }
+
+    [Fact]
+    public void InvalidRegexAcceptanceReturnsADiagnosticInsteadOfConstructingASyntheticToken()
+    {
+        var result = GrammarIRLowering.Lower(LoweringInput.Effective(new List<StormDeclaration>
+        {
+            LoweringInput.Token("T", new StormRegexLiteralExpr("[")),
+            LoweringInput.Rule("R", LoweringInput.Text("a")),
+        }));
+        Assert.False(result.Succeeded);
+        Assert.True(result.Grammar is void);
+        Assert.Equal(StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, result.Diagnostics[0].Id);
+    }
+
+    private static void Check(List<StormDeclaration> declarations, string id, string message, int line, int column)
+    {
+        var result = GrammarIRLowering.Lower(LoweringInput.Effective(declarations));
+        Assert.False(result.Succeeded);
+        Assert.True(result.Grammar is void);
+        Assert.Contains<StormDiagnostic>(result.Diagnostics, d => d.Id == id && d.Severity == StormDiagnosticSeverity.Error && d.Message == message
+            && d.Line == line && d.Column == column && d.FilePath is void);
+    }
+}
