@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using Storm.IR;
+
+namespace Storm.Analyze;
+
+internal sealed class RuleGraph
+{
+    private readonly Dictionary<string, int> ids;
+    private readonly List<List<int>> edges;
+    private readonly List<bool> backtracks;
+
+    public RuleGraph(List<RuleIR> rules)
+    {
+        ids = new Dictionary<string, int>();
+        edges = new List<List<int>>();
+        backtracks = new List<bool>();
+        foreach (var rule in rules)
+        {
+            if (!ids.ContainsKey(rule.Name))
+            {
+                ids[rule.Name] = edges.Count;
+                edges.Add(new List<int>());
+                backtracks.Add(false);
+            }
+        }
+
+        foreach (var rule in rules)
+        {
+            var id = ids[rule.Name];
+            var targets = new HashSet<int>();
+            var isBacktracking = rule.Alternatives.Count > 1;
+            foreach (var alternative in rule.Alternatives)
+            {
+                targets.UnionWith(References(alternative.Expression));
+                isBacktracking = isBacktracking || HasOptionalOrRepetition(alternative.Expression);
+            }
+
+            edges[id] = new List<int>(targets);
+            backtracks[id] = backtracks[id] || isBacktracking;
+        }
+    }
+
+    public int Count => edges.Count;
+
+    public int IdOf(RuleIR rule)
+    {
+        return ids[rule.Name];
+    }
+
+    public List<int> Edges(int rule)
+    {
+        return edges[rule];
+    }
+
+    public bool Backtracks(int rule)
+    {
+        return backtracks[rule];
+    }
+
+    public HashSet<int> References(ExpressionIR expression)
+    {
+        var found = new HashSet<int>();
+        var pending = new List<ExpressionIR> { expression };
+        while (pending.Count > 0)
+        {
+            var next = Take(pending);
+            if (next is RuleRefIR reference && ids.ContainsKey(reference.Rule.Name))
+            {
+                _ = found.Add(ids[reference.Rule.Name]);
+            }
+            else if (next is OptionalIR optional)
+            {
+                pending.Add(optional.Inner);
+            }
+            else if (next is ZeroOrMoreIR zeroOrMore)
+            {
+                pending.Add(zeroOrMore.Inner);
+            }
+            else if (next is OneOrMoreIR oneOrMore)
+            {
+                pending.Add(oneOrMore.Inner);
+            }
+            else if (next is PredicateIR predicate)
+            {
+                pending.Add(predicate.Inner);
+            }
+            else
+            {
+                AddParts(next, pending);
+            }
+        }
+
+        return found;
+    }
+
+    private static bool HasOptionalOrRepetition(ExpressionIR expression)
+    {
+        var pending = new List<ExpressionIR> { expression };
+        while (pending.Count > 0)
+        {
+            var next = Take(pending);
+            if (next is OptionalIR or ZeroOrMoreIR or OneOrMoreIR)
+            {
+                return true;
+            }
+
+            AddParts(next, pending);
+        }
+
+        return false;
+    }
+
+    private static ExpressionIR Take(List<ExpressionIR> pending)
+    {
+        var last = pending[pending.Count - 1];
+        pending.RemoveAt(pending.Count - 1);
+        return last;
+    }
+
+    // An inline block has no parts here: the reference analysis reads neither its prefix nor its arms, and the plans must agree.
+    private static void AddParts(ExpressionIR expression, List<ExpressionIR> pending)
+    {
+        if (expression is SequenceIR sequence)
+        {
+            pending.AddRange(sequence.Elements);
+        }
+        else if (expression is AlternationIR alternation)
+        {
+            pending.AddRange(alternation.Alternatives);
+        }
+        else if (expression is InlineFragmentIR fragment)
+        {
+            pending.Add(fragment.Body);
+        }
+    }
+}

@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+
+namespace Storm.Analyze;
+
+// Tarjan's strongly connected components. The path is a list of rules with the next edge of each, so a long chain of rules costs no call stack.
+internal sealed class RuleCycles
+{
+    private readonly RuleGraph graph;
+    private readonly List<int> order;
+    private readonly List<int> low;
+    private readonly List<int> nextEdge;
+    private readonly List<bool> isOpen;
+    private readonly List<int> open;
+    private readonly List<int> path;
+    private readonly HashSet<int> found;
+    private int visited;
+
+    public RuleCycles(RuleGraph graph)
+    {
+        this.graph = graph;
+        order = new List<int>();
+        low = new List<int>();
+        nextEdge = new List<int>();
+        isOpen = new List<bool>();
+        open = new List<int>();
+        path = new List<int>();
+        found = new HashSet<int>();
+        visited = 0;
+        for (var i = 0; i < graph.Count; i = i + 1)
+        {
+            order.Add(-1);
+            low.Add(-1);
+            nextEdge.Add(0);
+            isOpen.Add(false);
+        }
+    }
+
+    public HashSet<int> Backtracking()
+    {
+        for (var root = 0; root < graph.Count; root = root + 1)
+        {
+            if (order[root] < 0)
+            {
+                Enter(root);
+                while (path.Count > 0)
+                {
+                    Step(path[path.Count - 1]);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private void Enter(int rule)
+    {
+        order[rule] = visited;
+        low[rule] = visited;
+        visited = visited + 1;
+        isOpen[rule] = true;
+        open.Add(rule);
+        path.Add(rule);
+    }
+
+    private void Step(int rule)
+    {
+        var edges = graph.Edges(rule);
+        if (nextEdge[rule] < edges.Count)
+        {
+            var target = edges[nextEdge[rule]];
+            nextEdge[rule] = nextEdge[rule] + 1;
+            if (order[target] < 0)
+            {
+                Enter(target);
+            }
+            else if (isOpen[target])
+            {
+                Lower(rule, order[target]);
+            }
+
+            return;
+        }
+
+        path.RemoveAt(path.Count - 1);
+        if (path.Count > 0)
+        {
+            Lower(path[path.Count - 1], low[rule]);
+        }
+
+        if (low[rule] == order[rule])
+        {
+            Close(rule);
+        }
+    }
+
+    private void Lower(int rule, int value)
+    {
+        if (value < low[rule])
+        {
+            low[rule] = value;
+        }
+    }
+
+    private void Close(int root)
+    {
+        var start = open.LastIndexOf(root);
+        var members = open.GetRange(start, open.Count - start);
+        open.RemoveRange(start, members.Count);
+        var isBacktracking = false;
+        foreach (var member in members)
+        {
+            isOpen[member] = false;
+            isBacktracking = isBacktracking || graph.Backtracks(member);
+        }
+
+        if (isBacktracking && (members.Count > 1 || graph.Edges(root).Contains(root)))
+        {
+            found.UnionWith(members);
+        }
+    }
+}

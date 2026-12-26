@@ -1,0 +1,69 @@
+using System.Collections.Generic;
+using Storm.Diagnostics;
+using Storm.IR;
+
+namespace Storm.Analyze;
+
+public static class MemoizationAnalysisPass
+{
+    public static MemoizationPlan Run(GrammarIR grammar)
+    {
+        return Run(grammar, new List<StormDiagnostic>());
+    }
+
+    public static MemoizationPlan Run(GrammarIR grammar, List<StormDiagnostic> diagnostics)
+    {
+        var graph = new RuleGraph(grammar.Rules);
+        var candidates = new RuleCycles(graph).Backtracking();
+        foreach (var rule in grammar.Rules)
+        {
+            if (rule.IsMemo)
+            {
+                _ = candidates.Add(graph.IdOf(rule));
+            }
+
+            AddSharedByAlternatives(graph, rule, candidates);
+        }
+
+        var memoized = new List<string>();
+        foreach (var rule in grammar.Rules)
+        {
+            if (candidates.Contains(graph.IdOf(rule)))
+            {
+                if (IsSpeculativeSafe(rule))
+                {
+                    memoized.Add(rule.Name);
+                }
+                else if (rule.IsMemo)
+                {
+                    diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_MEMO_IGNORED, StormDiagnosticSeverity.Warning,
+                        $"'@memo' on rule '{rule.DisplayName}' ignored: rule is not speculative-safe", void, 0, 0));
+                }
+            }
+        }
+
+        return new MemoizationPlan(memoized);
+    }
+
+    private static void AddSharedByAlternatives(RuleGraph graph, RuleIR parent, HashSet<int> candidates)
+    {
+        var seen = new HashSet<int>();
+        foreach (var alternative in parent.Alternatives)
+        {
+            foreach (var reference in graph.References(alternative.Expression))
+            {
+                if (!seen.Add(reference))
+                {
+                    _ = candidates.Add(reference);
+                }
+            }
+        }
+    }
+
+    // The parser emitter matches every token speculatively, so no rule body can latch the error flag on failure.
+    // An emitter that commits to a token must also refuse the single-alternative rules that reach one.
+    private static bool IsSpeculativeSafe(RuleIR rule)
+    {
+        return rule.Alternatives.Count > 0;
+    }
+}

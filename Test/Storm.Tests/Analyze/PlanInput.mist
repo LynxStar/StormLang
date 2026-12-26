@@ -1,0 +1,40 @@
+using System.Collections.Generic;
+using Storm.Analyze;
+using Storm.Emit;
+using Storm.IR;
+using Storm.Tests.Emit;
+
+namespace Storm.Tests.Analyze;
+
+// Reads "Name = body / body", with a leading @ for a @memo rule and the bodies Shape reads.
+public static class PlanInput
+{
+    public static GrammarIR Grammar(List<string> rules)
+    {
+        var built = new List<RuleIR>();
+        foreach (var text in rules)
+        {
+            var isMemo = text[0] == '@';
+            var start = 0;
+            if (isMemo)
+            {
+                start = 1;
+            }
+
+            var sides = Fixtures.Split(text, '=');
+            built.Add(new RuleIR(TextOps.Slice(sides[0], start, sides[0].Length - 1), Shape.Item(sides[1]).Alternatives, isMemo, void));
+        }
+
+        return new GrammarIR(new List<TokenIR>(), built);
+    }
+
+    public static string Plan(List<string> rules)
+    {
+        return Names(MemoizationAnalysisPass.Run(Grammar(rules)));
+    }
+
+    public static string Names(MemoizationPlan plan)
+    {
+        return TextOps.Join(" ", plan.MemoizedRuleNames);
+    }
+}
