@@ -1,0 +1,85 @@
+using System.Text;
+using Storm.IR;
+using Storm.Runtime;
+using Storm.Tests.Emit;
+using Xunit;
+
+public class LexerParityTests
+{
+    [Theory]
+    [Trait("Tier", "4")]
+    [InlineData("Modes")]
+    [InlineData("Mist")]
+    [InlineData("Unicode")]
+    [InlineData("Literals")]
+    public void CompiledLexerAgreesWithSharedObservations(string grammar)
+    {
+        var rows = OutputTests.Rows(grammar + ".lexer.txt");
+        while (rows.Count > 0)
+        {
+            var text = new StringBuilder(rows.Dequeue()).Replace("\\r", "\r").Replace("\\n", "\n").Replace("\\t", "\t").Replace("\\0", "\0").ToString() ?? "";
+            var source = new SourceText("input", text);
+            var bag = new DiagnosticBag();
+            var stream = grammar switch
+            {
+                "Modes" => Modes.Generated.ModesLexer.Lex(source, bag),
+                "Mist" => Mist.Generated.MistLexer.Lex(source, bag),
+                "Unicode" => Unicode.Generated.UnicodeLexer.Lex(source, bag),
+                _ => Literals.Generated.LiteralsLexer.Lex(source, bag),
+            };
+            var trace = "";
+            foreach (Token token in stream.AllTokens)
+            {
+                var kind = token.Kind;
+                var name = grammar switch
+                {
+                    "Modes" => $"{(Modes.Generated.TokenKind)kind}",
+                    "Mist" => $"{(Mist.Generated.TokenKind)kind}",
+                    "Unicode" => $"{(Unicode.Generated.TokenKind)kind}",
+                    _ => $"{(Literals.Generated.TokenKind)kind}",
+                };
+                var mode = -1;
+                if (name != "EndOfFile" && name != "Error")
+                {
+                    mode = grammar switch
+                    {
+                        "Modes" => Modes.Generated.ModesLexer.GetTokenMode(kind),
+                        "Mist" => Mist.Generated.MistLexer.GetTokenMode(kind),
+                        "Unicode" => Unicode.Generated.UnicodeLexer.GetTokenMode(kind),
+                        _ => Literals.Generated.LiteralsLexer.GetTokenMode(kind),
+                    };
+                }
+                trace += $"{name}={kind}/{mode}:{token.Lexeme}@{token.Span.Start}+{token.Span.Length}:{token.Start.Line}:{token.Start.Column}-{token.End.Line}:{token.End.Column}:{token.Channel}|";
+            }
+            foreach (DiagnosticEntry entry in bag.Entries)
+            {
+                trace += $"{entry.FilePath}:{entry.Line}:{entry.Column} {entry.Message}|";
+            }
+            var actual = new StringBuilder(trace).Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t").Replace("\0", "\\0").ToString() ?? "";
+            Assert.Equal(rows.Dequeue(), actual);
+        }
+    }
+
+    [Theory]
+    [Trait("Tier", "4")]
+    [InlineData("if", "if", true)]
+    [InlineData("if", "of", false)]
+    [InlineData("if", "iffy", false)]
+    [InlineData("+", "+=", false)]
+    [InlineData(";", ";", true)]
+    public void LiteralGuardDistinguishesLexemesOfTheWinningKind(string literal, string input, bool matches)
+    {
+        var context = EmissionSnapshot.Read(Fixtures.Lines("Grammars/Literals/grammar.ir")).Context(false, true);
+        var stream = Literals.Generated.LiteralsLexer.Lex(new SourceText("input", input), new DiagnosticBag());
+        var token = stream.AllTokens[0];
+        if (LiteralTokens.Lexed(literal, context.Grammar.Tokens) is TokenRefIR reference)
+        {
+            Assert.Equal(reference.Token.DeclarationIndex, token.Kind);
+            Assert.Equal(matches, reference.Text is void || (reference.Text is string guard && guard == token.Lexeme));
+        }
+        else
+        {
+            Assert.Fail("Literal has no declared winner");
+        }
+    }
+}

@@ -35,17 +35,33 @@ public class MistRenderer
         }
         foreach (Artifact artifact in plan.Manifest())
         {
-            var w = new MistWriter();
-            w.Line("using System.Collections.Immutable;");
-            if (artifact.Role != "Runtime") { w.Line("using Storm.Runtime;"); }
-            w.Line("");
-            w.Line("namespace " + artifact.Scope + ";");
-            w.Line("");
-            if (artifact.Role == "Runtime") { RuntimeRenderer.Write(w, plan); }
-            if (artifact.Role == "Ast") { Ast(w, plan); }
-            if (artifact.Role == "Lexer") { Lexer(w, plan); }
-            if (artifact.Role == "Parser") { Parser(w, plan); }
-            result.Files.Add(artifact.Stem + ".mist", w.Finish());
+            if (artifact.Role == "Lexer")
+            {
+                var lexer = LexerRenderer.RenderList(plan);
+                if (lexer is Storm.Emit.EmissionError error)
+                {
+                    result.Files.Clear();
+                    result.Diagnostics.Add(error.Message);
+                    return result;
+                }
+                if (lexer is string source)
+                {
+                    result.Files.Add(artifact.Stem + ".mist", source);
+                }
+            }
+            else
+            {
+                var w = new MistWriter();
+                w.Line("using System.Collections.Immutable;");
+                if (artifact.Role != "Runtime") { w.Line("using Storm.Runtime;"); }
+                w.Line("");
+                w.Line("namespace " + artifact.Scope + ";");
+                w.Line("");
+                if (artifact.Role == "Runtime") { RuntimeRenderer.Write(w, plan); }
+                if (artifact.Role == "Ast") { Ast(w, plan); }
+                if (artifact.Role == "Parser") { Parser(w, plan); }
+                result.Files.Add(artifact.Stem + ".mist", w.Finish());
+            }
         }
         return result;
     }
@@ -73,81 +89,6 @@ public class MistRenderer
         w.Close();
     }
 
-    private static void Lexer(MistWriter w, ListPlan p)
-    {
-        w.Open("public class TokenKind");
-        w.Line("public static int " + p.Keyword.Name + " { get { return 0; } }");
-        w.Line("public static int " + p.Word.Name + " { get { return 1; } }");
-        w.Line("public static int " + p.Separator.Name + " { get { return 2; } }");
-        w.Line("public static int " + p.Spaces.Name + " { get { return 3; } }");
-        w.Line("public static int EndOfFile { get { return 4; } }");
-        w.Line("public static int Error { get { return 5; } }");
-        w.Line("");
-        w.Open("public static string Name(int kind)");
-        w.Line("if (kind == " + p.Keyword.Name + ") { return \"" + p.Keyword.Name + "\"; }");
-        w.Line("if (kind == " + p.Word.Name + ") { return \"" + p.Word.Name + "\"; }");
-        w.Line("if (kind == " + p.Separator.Name + ") { return \"" + p.Separator.Name + "\"; }");
-        w.Line("if (kind == " + p.Spaces.Name + ") { return \"" + p.Spaces.Name + "\"; }");
-        w.Line("if (kind == EndOfFile) { return \"EndOfFile\"; }");
-        w.Line("return \"Error\";");
-        w.Close();
-        w.Close();
-        w.Line("");
-        w.Open("public class " + p.Grammar + "Lexer");
-        w.Open("public static TokenStream Lex(SourceText source, DiagnosticBag diagnostics)");
-        w.Line("var input = source.Contents;");
-        w.Line("var tokens = ImmutableArray.CreateBuilder<Token>();");
-        w.Line("var pos = 0;");
-        w.Line("var line = 1;");
-        w.Line("var column = 1;");
-        w.Open("while (pos < input.Length)");
-        w.Line("var start = pos;");
-        w.Line("var text = \"\";");
-        w.Line("var kind = TokenKind.Error;");
-        w.Line("var channel = TokenChannel.Default;");
-        w.Open("while (pos < input.Length && input[pos] >= 'a' && input[pos] <= 'z')");
-        w.Line("text += $\"{input[pos]}\";");
-        w.Line("pos += 1;");
-        w.Close();
-        w.Open("if (pos > start)");
-        w.Line("kind = TokenKind." + p.Word.Name + ";");
-        w.Open("if (text == \"" + p.Keyword.Pattern + "\")");
-        w.Line("kind = TokenKind." + p.Keyword.Name + ";");
-        w.Close();
-        w.Close();
-        w.Open("else if (input[pos] == ' ')");
-        w.Open("while (pos < input.Length && input[pos] == ' ')");
-        w.Line("text += \" \";");
-        w.Line("pos += 1;");
-        w.Close();
-        w.Line("kind = TokenKind." + p.Spaces.Name + ";");
-        w.Line("channel = TokenChannel.Hidden;");
-        w.Close();
-        w.Open("else");
-        w.Line("text = $\"{input[pos]}\";");
-        w.Open("if (text == \"" + p.Separator.Pattern + "\")");
-        w.Line("kind = TokenKind." + p.Separator.Name + ";");
-        w.Close();
-        w.Open("else");
-        w.Line("diagnostics.Add(\"Unexpected character '\" + text + \"'\", source.Path, line, column);");
-        w.Close();
-        w.Line("pos += 1;");
-        w.Close();
-        w.Line("var from = new LinePosition(line, column);");
-        w.Line("column += pos - start;");
-        w.Open("if (text == \"\\n\")");
-        w.Line("line += 1;");
-        w.Line("column = 1;");
-        w.Close();
-        w.Line("tokens.Add(new Token(kind, new SourceSpan(start, pos - start), from, new LinePosition(line, column), channel, text));");
-        w.Close();
-        w.Line("var end = new LinePosition(line, column);");
-        w.Line("tokens.Add(new Token(TokenKind.EndOfFile, new SourceSpan(pos, 0), end, end, TokenChannel.Default, \"\"));");
-        w.Line("return new TokenStream(source, tokens.ToImmutable());");
-        w.Close();
-        w.Close();
-    }
-
     private static void Parser(MistWriter w, ListPlan p)
     {
         w.Open("public class " + p.Grammar + "Parser");
@@ -158,17 +99,17 @@ public class MistRenderer
         w.Line("LastPosition = 0;");
         w.Line("FarthestPosition = 0;");
         w.Line("var tokens = stream.DefaultChannelTokens;");
-        w.Open("if (tokens[0].Kind != TokenKind." + p.Word.Name + ")");
+        w.Open("if (tokens[0].Kind != (int)TokenKind." + p.Word.Name + ")");
         w.Line("return void;");
         w.Close();
         w.Line("var first = new " + p.Head.Element + "(tokens[0]);");
         w.Line("var rest = ImmutableArray.CreateBuilder<" + p.Tail.Element + ">();");
         w.Line("LastPosition = 1;");
         w.Line("FarthestPosition = 1;");
-        w.Open("while (tokens[LastPosition].Kind == TokenKind." + p.Separator.Name + ")");
+        w.Open("while (tokens[LastPosition].Kind == (int)TokenKind." + p.Separator.Name + ")");
         w.Line("FarthestPosition = LastPosition + 1;");
         w.Line("var next = tokens[FarthestPosition];");
-        w.Open("if (next.Kind != TokenKind." + p.Word.Name + ")");
+        w.Open("if (next.Kind != (int)TokenKind." + p.Word.Name + ")");
         w.Line("break;");
         w.Close();
         w.Line("rest.Add(new " + p.Tail.Element + "(next));");

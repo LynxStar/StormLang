@@ -13,7 +13,7 @@ public class SmallParser
         LastPosition = 0;
         FarthestPosition = 0;
         var tokens = stream.DefaultChannelTokens;
-        if (tokens[0].Kind != TokenKind.IDENT)
+        if (tokens[0].Kind != (int)TokenKind.IDENT)
         {
             return void;
         }
@@ -21,11 +21,11 @@ public class SmallParser
         var rest = ImmutableArray.CreateBuilder<ElemNode>();
         LastPosition = 1;
         FarthestPosition = 1;
-        while (tokens[LastPosition].Kind == TokenKind.COMMA)
+        while (tokens[LastPosition].Kind == (int)TokenKind.COMMA)
         {
             FarthestPosition = LastPosition + 1;
             var next = tokens[FarthestPosition];
-            if (next.Kind != TokenKind.IDENT)
+            if (next.Kind != (int)TokenKind.IDENT)
             {
                 break;
             }

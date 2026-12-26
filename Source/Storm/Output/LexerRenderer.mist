@@ -1,0 +1,213 @@
+using System.Collections.Generic;
+using System.Text;
+using Storm.Emit;
+using Storm.IR;
+
+namespace Storm.Output;
+
+public static class LexerRenderer
+{
+    public static string | EmissionError Render(EmissionContext context)
+    {
+        var planned = LexerPlan.Build(context.Grammar);
+        if (planned is EmissionError error)
+        {
+            return error;
+        }
+
+        if (planned is LexerPlan plan && plan.Tables.Count > 0)
+        {
+            var w = new MistWriter();
+            w.Line("using System.Collections.Generic;");
+            w.Line("using System.Collections.Immutable;");
+            w.Line("using Storm.Runtime;");
+            w.Line("");
+            w.Line("namespace " + context.ConsumerNamespace + ";");
+            w.Line("");
+            Kinds(w, plan);
+            w.Line("");
+            w.Open("public static class " + context.GrammarName + "Lexer");
+            Tables(w, plan);
+            Scan(w, plan);
+            w.Close();
+            return w.Finish();
+        }
+
+        return new EmissionError(EmissionErrorKind.InvalidStructure, "Lexer needs a default mode");
+    }
+
+    internal static string | EmissionError RenderList(ListPlan p)
+    {
+        var tokens = new List<TokenIR>
+        {
+            new TokenIR(p.Keyword.Name, new StringLiteralIR(p.Keyword.Pattern), false, 0),
+            new TokenIR(p.Word.Name, new RegexLiteralIR(p.Word.Pattern), false, 1),
+            new TokenIR(p.Separator.Name, new StringLiteralIR(p.Separator.Pattern), false, 2),
+            new TokenIR(p.Spaces.Name, new RegexLiteralIR(p.Spaces.Pattern), true, 3),
+        };
+        return Render(new EmissionContext(p.Scope, p.Grammar, new GrammarIR(tokens, new List<RuleIR>())));
+    }
+
+    private static void Kinds(MistWriter w, LexerPlan plan)
+    {
+        w.Open("public enum TokenKind : int");
+        var prefix = "default ";
+        var ordinal = 0;
+        foreach (var token in plan.Tokens)
+        {
+            w.Line(prefix + Names.Identifier(token.Name) + $" = {ordinal},");
+            prefix = "";
+            ordinal += 1;
+        }
+        w.Line(prefix + $"EndOfFile = {ordinal},");
+        w.Line($"Error = {ordinal + 1},");
+        w.Close();
+    }
+
+    // Encode runs as count:value, shifting -1 to zero so every field is unsigned.
+    private static void Table(MistWriter w, string name, List<int> values)
+    {
+        var data = new StringBuilder();
+        var start = 0;
+        while (start < values.Count)
+        {
+            var end = start + 1;
+            while (end < values.Count && values[end] == values[start])
+            {
+                end += 1;
+            }
+            data.Append(end - start).Append(':').Append(values[start] + 1).Append(',');
+            start = end;
+        }
+        w.Line("private static readonly List<int> " + name + " = Decode(\"" + (data.ToString() ?? "") + "\");");
+    }
+
+    private static void Tables(MistWriter w, LexerPlan plan)
+    {
+        Table(w, "Classes", plan.CharToClass);
+        for (var i = 0; i < plan.Tables.Count; i += 1)
+        {
+            Table(w, $"Transitions{i}", plan.Tables[i].Transitions);
+            Table(w, $"Accepting{i}", plan.Tables[i].Accepting);
+        }
+        var modes = new List<int>();
+        foreach (var token in plan.Tokens)
+        {
+            modes.Add(plan.ModeIndexOf(token));
+        }
+        Table(w, "Modes", modes);
+        w.Line("");
+        w.Open("public static int GetTokenMode(int tokenKind)");
+        w.Line("return Modes[tokenKind];");
+        w.Close();
+        w.Line("");
+        w.Open("public static bool IsHidden(int tokenKind)");
+        foreach (var token in plan.Tokens)
+        {
+            if (token.IsHidden)
+            {
+                w.Line($"if (tokenKind == {token.DeclarationIndex})" + " { return true; }");
+            }
+        }
+        w.Line("return false;");
+        w.Close();
+        w.Line("");
+        w.Open("private static List<int> Decode(string data)");
+        w.Line("var values = new List<int>();");
+        w.Line("var count = 0;");
+        w.Line("var number = 0;");
+        w.Open("foreach (char digit in data)");
+        w.Open("if (digit == ':')");
+        w.Line("count = number;");
+        w.Line("number = 0;");
+        w.Close();
+        w.Open("else if (digit == ',')");
+        w.Open("while (count > 0)");
+        w.Line("values.Add(number - 1);");
+        w.Line("count -= 1;");
+        w.Close();
+        w.Line("number = 0;");
+        w.Close();
+        w.Open("else");
+        w.Line("number = number * 10 + (int)digit - 48;");
+        w.Close();
+        w.Close();
+        w.Line("return values;");
+        w.Close();
+    }
+
+    private static void Scan(MistWriter w, LexerPlan plan)
+    {
+        w.Line("");
+        w.Open("private static string Slice(string input, int start, int end)");
+        w.Line("if (0 <= start && start <= end && end <= input.Length) { return input[start..end]; }");
+        w.Line("return \"\";");
+        w.Close();
+        w.Line("");
+        w.Open("public static TokenStream Lex(SourceText source, DiagnosticBag diagnostics)");
+        w.Line("var tokens = ImmutableArray.CreateBuilder<Token>();");
+        w.Line("var input = source.Contents;");
+        w.Line("var stack = new Stack<int>();");
+        w.Line("stack.Push(0);");
+        w.Line("var pos = 0;");
+        w.Line("var line = 1;");
+        w.Line("var column = 1;");
+        w.Open("while (pos < input.Length)");
+        w.Line("var transitions = Transitions0;");
+        w.Line("var accepting = Accepting0;");
+        w.Line($"var state = {plan.Tables[0].StartState};");
+        for (var i = 1; i < plan.Tables.Count; i += 1)
+        {
+            w.Open($"if (stack.Peek() == {i})");
+            w.Line($"transitions = Transitions{i};");
+            w.Line($"accepting = Accepting{i};");
+            w.Line($"state = {plan.Tables[i].StartState};");
+            w.Close();
+        }
+        w.Line("var kind = -1;");
+        w.Line("var end = pos;");
+        w.Line("var scan = pos;");
+        w.Open("while (scan < input.Length)");
+        w.Line("int code = input[scan];");
+        w.Line($"state = transitions[state * {plan.Tables[0].ClassCount} + Classes[code]];");
+        w.Line("if (state < 0) { break; }");
+        w.Line("scan += 1;");
+        w.Open("if (accepting[state] >= 0)");
+        w.Line("kind = accepting[state];");
+        w.Line("end = scan;");
+        w.Close();
+        w.Close();
+        w.Open("if (kind < 0)");
+        w.Line("kind = (int)TokenKind.Error;");
+        w.Line("end = pos + 1;");
+        w.Line("diagnostics.Add($\"Unexpected character '{input[pos]}'\", source.Path, line, column);");
+        w.Close();
+        w.Line("var start = pos;");
+        w.Line("var from = new LinePosition(line, column);");
+        w.Open("while (pos < end)");
+        w.Line("if (input[pos] == '\\n') { line += 1; column = 1; }");
+        w.Line("else { column += 1; }");
+        w.Line("pos += 1;");
+        w.Close();
+        w.Line("var channel = TokenChannel.Default;");
+        w.Line("if (IsHidden(kind)) { channel = TokenChannel.Hidden; }");
+        w.Line("tokens.Add(new Token(kind, new SourceSpan(start, end - start), from, new LinePosition(line, column), channel, Slice(input, start, end)));");
+        foreach (var token in plan.Tokens)
+        {
+            if (token.ModeAction is PushModeIR push)
+            {
+                var target = plan.Modes.LastIndexOf(push.ModeName);
+                w.Line($"if (kind == {token.DeclarationIndex})" + " { stack.Push(" + $"{target}" + "); }");
+            }
+            else if (token.ModeAction is PopModeIR)
+            {
+                w.Line($"if (kind == {token.DeclarationIndex} && stack.Count > 1)" + " { stack.Pop(); }");
+            }
+        }
+        w.Close();
+        w.Line("var eof = new LinePosition(line, column);");
+        w.Line("tokens.Add(new Token((int)TokenKind.EndOfFile, new SourceSpan(pos, 0), eof, eof, TokenChannel.Default, \"\"));");
+        w.Line("return new TokenStream(source, tokens.ToImmutable());");
+        w.Close();
+    }
+}

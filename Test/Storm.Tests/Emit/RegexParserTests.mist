@@ -48,6 +48,7 @@ public sealed class RegexParserTests
         Assert.StartsWith("InvalidPattern ", expected);
         Assert.Equal(expected, Failures.Of(new LiteralTokens(tokens).Lexed("x")));
         Assert.Equal(expected, Failures.Of(LexerEmitter.Emit(context)));
+        Assert.Equal(expected, Failures.Of(Storm.Output.LexerRenderer.Render(context)));
         Assert.Equal(expected, Failures.Of(StormEmitter.Emit(context)));
     }
 

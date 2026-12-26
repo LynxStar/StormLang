@@ -1,0 +1,4 @@
+Ωα😀\0K＀￿éΩ
+GREEK=4/0:Ωα@0+2:1:1-1:3:Default|EMOJI=2/0:😀@2+2:1:3-1:5:Default|NUL=3/0:\0@4+1:1:5-1:6:Default|KELVIN=5/0:K@5+1:1:6-1:7:Default|HIGH=0/0:＀￿@6+2:1:7-1:9:Default|OTHER=8/0:é@8+1:1:9-1:10:Default|GREEK=4/0:Ω@9+1:1:10-1:11:Default|EndOfFile=9/-1:@10+0:1:11-1:11:Default|
+abc!!\r\n
+Error=10/-1:a@0+1:1:1-1:2:Default|Error=10/-1:b@1+1:1:2-1:3:Default|Error=10/-1:c@2+1:1:3-1:4:Default|OTHER=8/0:!@3+1:1:4-1:5:Default|OTHER=8/0:!@4+1:1:5-1:6:Default|OTHER=8/0:\r@5+1:1:6-1:7:Default|OTHER=8/0:\n@6+1:1:7-2:1:Default|EndOfFile=9/-1:@7+0:2:1-2:1:Default|input:1:1 Unexpected character 'a'|input:1:2 Unexpected character 'b'|input:1:3 Unexpected character 'c'|

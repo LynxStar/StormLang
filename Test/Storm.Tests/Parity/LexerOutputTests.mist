@@ -1,0 +1,64 @@
+using System.Collections.Generic;
+using System.Reflection;
+using System.IO;
+using Storm.Emit;
+using Storm.Output;
+using Storm.Tests.Emit;
+using Xunit;
+
+public class LexerOutputTests
+{
+    [Theory]
+    [Trait("Tier", "3")]
+    [InlineData("Mist")]
+    [InlineData("Modes")]
+    [InlineData("Literals")]
+    [InlineData("Unicode")]
+    public void CompiledLexerIsTheRenderedSource(string grammar)
+    {
+        var context = EmissionSnapshot.Read(Fixtures.Lines($"Grammars/{grammar}/grammar.ir")).Context(false, true);
+        var result = LexerRenderer.Render(context);
+        if (result is string source)
+        {
+            var file = $"../../../../Parity/Generated/{grammar}.Lexer.mist";
+            Assert.Equal(File.ReadAllText(file), source);
+        }
+        else
+        {
+            Assert.Fail(Failures.Of(result));
+        }
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void CompiledMistTablesPreserveEveryPlannedEntry()
+    {
+        var context = EmissionSnapshot.Read(Fixtures.Lines("Grammars/Mist/grammar.ir")).Context(false, true);
+        var expected = new Dictionary<string, List<int>>();
+        if (LexerPlan.Build(context.Grammar) is LexerPlan plan)
+        {
+            expected.Add("Classes", plan.CharToClass);
+            for (var i = 0; i < plan.Tables.Count; i += 1)
+            {
+                expected.Add($"Transitions{i}", plan.Tables[i].Transitions);
+                expected.Add($"Accepting{i}", plan.Tables[i].Accepting);
+            }
+        }
+        Assert.NotEmpty(expected);
+        foreach (System.Type declared in Assembly.GetExecutingAssembly().GetTypes())
+        {
+            if ((declared.FullName ?? "") == "Mist.Generated.MistLexer")
+            {
+                foreach (FieldInfo member in declared.GetFields(BindingFlags.NonPublic | BindingFlags.Static))
+                {
+                    if (expected.ContainsKey(member.Name) && member.GetValue(void) is List<int> values)
+                    {
+                        Assert.Equal(expected[member.Name], values);
+                        expected.Remove(member.Name);
+                    }
+                }
+            }
+        }
+        Assert.Empty(expected);
+    }
+}
