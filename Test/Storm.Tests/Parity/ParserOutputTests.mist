@@ -50,6 +50,26 @@ public class ParserOutputTests
         Check(root + "Rounds.Parser.mist", ParserRenderer.Render(context));
     }
 
+    [Fact]
+    [Trait("Tier", "4")]
+    public void InlineSiblingFixtureCompilesFromFreshlyLoweredSlots()
+    {
+        var context = ParserFixture.Siblings();
+        var root = "../../../../Parity/Generated/";
+        var ast = AstRenderer.Render(new List<EmissionContext> { context }, "object");
+        Assert.Equal(File.ReadAllText(root + "Siblings.Ast.mist"), ast.Files["Siblings.Ast.mist"]);
+        Check(root + "Siblings.Lexer.mist", LexerRenderer.Render(context));
+        Check(root + "Siblings.Parser.mist", ParserRenderer.Render(context));
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void FreshMistAnalysisReproducesTheCompiledParser()
+    {
+        var context = ParserFixture.Mist();
+        Check("../../../../Parity/Generated/Mist.Parser.mist", ParserRenderer.Render(context));
+    }
+
     [Theory]
     [Trait("Tier", "3")]
     [InlineData("Mist", true)]

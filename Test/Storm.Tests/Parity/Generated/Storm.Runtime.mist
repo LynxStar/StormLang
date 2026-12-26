@@ -3349,6 +3349,26 @@ public class SyntaxNode
             children.Add(node.Ending);
             return children;
         }
+        if (this is Siblings.Generated.Arm1Node node)
+        {
+            children.Add(node.Prefix);
+            return children;
+        }
+        if (this is Siblings.Generated.Arm2Node node)
+        {
+            children.Add(node.Prefix);
+            return children;
+        }
+        if (this is Siblings.Generated.FirstParentNode node)
+        {
+            children.Add(node.Arm1);
+            return children;
+        }
+        if (this is Siblings.Generated.SecondParentNode node)
+        {
+            children.Add(node.Arm2);
+            return children;
+        }
         return children;
     }
 

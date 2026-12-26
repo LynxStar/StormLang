@@ -1,0 +1,41 @@
+using Siblings.Generated;
+using Storm.Runtime;
+using Xunit;
+
+[Trait("Tier", "4")]
+public class ParserSiblingTests
+{
+    private static ParentNode? Parse(string input)
+    {
+        var bag = new DiagnosticBag();
+        var stream = SiblingsLexer.Lex(new SourceText("siblings", input), bag);
+        var node = SiblingsParser.ParseParent(stream, bag);
+        Assert.Equal(0, bag.Count);
+        Assert.Equal(input.Length, SiblingsParser.LastPosition);
+        Assert.Equal(input.Length, SiblingsParser.FarthestPosition);
+        return node;
+    }
+
+    [Fact]
+    public void OrdinarySiblingCapturesItsTokenOnTheDefaultSubtype()
+    {
+        var node = Assert.IsType<DefaultParentNode>(Parse("e"));
+        Assert.Equal("e", node.E.Lexeme);
+    }
+
+    [Fact]
+    public void FirstInlineArmRetainsPrefixAndTail()
+    {
+        var node = Assert.IsType<FirstParentNode>(Parse("abc"));
+        Assert.Equal("a", node.Arm1.Prefix.A.Lexeme);
+        Assert.Equal("c", node.Arm1.C.Lexeme);
+    }
+
+    [Fact]
+    public void SecondInlineArmRetainsPrefixAndTail()
+    {
+        var node = Assert.IsType<SecondParentNode>(Parse("abd"));
+        Assert.Equal("b", node.Arm2.Prefix.B.Lexeme);
+        Assert.Equal("d", node.Arm2.D.Lexeme);
+    }
+}

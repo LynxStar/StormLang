@@ -109,8 +109,8 @@ public sealed class ParserRenderer
             method = $"Body{rule.Name}";
         }
 
-        var named = rule.Alternatives.Any(arm => arm.AlternativeName is string);
-        var ordered = named || rule.Alternatives.Count != 1;
+        var shared = NodePlanner.HasSharedNode(rule);
+        var ordered = rule.Alternatives.Count != 1 || rule.Alternatives.Any(arm => arm.AlternativeName is string);
         if (ordered)
         {
             writer.WriteBlock($"private {node}? {method}()", () =>
@@ -130,7 +130,7 @@ public sealed class ParserRenderer
         {
             var alternative = rule.Alternatives[i];
             var typeName = node;
-            if (named)
+            if (!shared)
             {
                 typeName = (alternative.AlternativeName ?? "Default") + node;
             }
@@ -158,7 +158,7 @@ public sealed class ParserRenderer
                     writer.WriteBlock("if (ok)", () =>
                     {
                         elements.Construct("node", typeName, frame.Slots.Select(slot => slot.Target).ToList(), frame.Slots.Select(slot => slot.Value()).ToList());
-                        if (ordered && NodePlanner.HasSharedNode(rule))
+                        if (ordered && shared)
                         {
                             writer.WriteLine($"node.__StormAlternative = {index};");
                         }

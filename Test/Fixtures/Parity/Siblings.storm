@@ -1,0 +1,10 @@
+grammar Siblings;
+token A = "a";
+token B = "b";
+token C = "c";
+token D = "d";
+token E = "e";
+rule Prefix = A B;
+rule Arm1 = Prefix C;
+rule Arm2 = Prefix D;
+rule Parent = E | inline Prefix: { Arm1 as First, Arm2 as Second };

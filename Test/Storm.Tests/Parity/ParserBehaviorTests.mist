@@ -39,6 +39,14 @@ public class ParserBehaviorTests
     }
 
     [Fact]
+    public void SingleInlineBlockKeepsThePrefixPositionWhenNoTailMatches()
+    {
+        Assert.True(RoundsParser.ParsePick(Lex("a;"), new DiagnosticBag()) is void);
+        Assert.Equal(1, RoundsParser.LastPosition);
+        Assert.Equal(1, RoundsParser.FarthestPosition);
+    }
+
+    [Fact]
     public void SameOpeningInlineArmsRetryAfterThePrefix()
     {
         var pick = Assert.IsType<ShortPickNode>(RoundsParser.ParsePick(Lex(" a,; "), new DiagnosticBag()));

@@ -1,0 +1,61 @@
+using System.Collections.Immutable;
+using Storm.Runtime;
+
+namespace Siblings.Generated;
+
+public sealed class PrefixNode : SyntaxNode
+{
+    public Token A { get; set; }
+    public Token B { get; set; }
+}
+
+public sealed class Arm1Node : SyntaxNode
+{
+    public PrefixNode Prefix { get; set; }
+    public Token C { get; set; }
+
+    public Arm1Node(PrefixNode prefixValue)
+    {
+        Prefix = prefixValue;
+    }
+}
+
+public sealed class Arm2Node : SyntaxNode
+{
+    public PrefixNode Prefix { get; set; }
+    public Token D { get; set; }
+
+    public Arm2Node(PrefixNode prefixValue)
+    {
+        Prefix = prefixValue;
+    }
+}
+
+public class ParentNode : SyntaxNode
+{
+}
+
+public sealed class DefaultParentNode : ParentNode
+{
+    public Token E { get; set; }
+}
+
+public sealed class FirstParentNode : ParentNode
+{
+    public Arm1Node Arm1 { get; set; }
+
+    public FirstParentNode(Arm1Node arm1Value)
+    {
+        Arm1 = arm1Value;
+    }
+}
+
+public sealed class SecondParentNode : ParentNode
+{
+    public Arm2Node Arm2 { get; set; }
+
+    public SecondParentNode(Arm2Node arm2Value)
+    {
+        Arm2 = arm2Value;
+    }
+}

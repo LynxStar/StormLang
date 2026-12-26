@@ -8,13 +8,37 @@ using Xunit;
 
 public static class ParserFixture
 {
-    public static EmissionContext Rounds(string folder)
+    private static StormGrammar Resolve(string path)
     {
-        var resolution = new StormImportResolver(path => File.ReadAllText(path)).Resolve(folder + "Rounds.storm");
-        var storm = StormGrammar.Build(resolution);
+        var resolution = new StormImportResolver(file => File.ReadAllText(file)).Resolve(path);
+        Assert.True(resolution.Succeeded);
+        return StormGrammar.Build(resolution);
+    }
+
+    private static GrammarIR Lower(StormGrammar storm)
+    {
         var lowered = GrammarIRLowering.Lower(storm);
         Assert.True(lowered.Succeeded);
-        var grammar = Assert.IsType<GrammarIR>(lowered.Grammar);
+        return Assert.IsType<GrammarIR>(lowered.Grammar);
+    }
+
+    public static EmissionContext Mist()
+    {
+        var storm = Resolve("../../../../../Fixtures/Emit/Grammars/Mist/Mist.storm");
+        var grammar = Lower(storm);
+        var traits = TraitIRBuilder.Build(storm);
+        var plan = MemoizationAnalysisPass.Run(grammar);
+        return new EmissionContext("Mist.Generated", "Mist", grammar, plan, traits.Traits, traits.RuleTraitBindings, true);
+    }
+
+    public static EmissionContext Siblings()
+    {
+        return new EmissionContext("Siblings.Generated", "Siblings", Lower(Resolve("../../../../../Fixtures/Parity/Siblings.storm")));
+    }
+
+    public static EmissionContext Rounds(string folder)
+    {
+        var grammar = Lower(Resolve(folder + "Rounds.storm"));
         var memo = new MemoizationPlan(new List<string> { "Pair" });
         return new EmissionContext("Rounds.Generated", "Rounds", grammar, memo, new List<TraitIR>(), new Dictionary<string, List<TraitIR>>(), false);
     }

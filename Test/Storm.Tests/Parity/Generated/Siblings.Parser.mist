@@ -1,0 +1,336 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Threading;
+using Storm.Runtime;
+
+namespace Siblings.Generated;
+
+public sealed class SiblingsParser
+{
+    private static readonly ThreadLocal<int> last = new ThreadLocal<int>();
+    private static readonly ThreadLocal<int> farthest = new ThreadLocal<int>();
+    public static int LastPosition => last.Value;
+    public static int FarthestPosition => farthest.Value;
+
+    private readonly ImmutableArray<Token> _tokens;
+    private readonly ImmutableArray<Token> all;
+    private readonly List<int> indices;
+    private readonly DiagnosticBag diagnostics;
+    private readonly string path;
+    private bool failed;
+    private int _pos;
+    private int maximum;
+
+    private SiblingsParser(TokenStream stream, DiagnosticBag bag)
+    {
+        diagnostics = bag;
+        path = stream.Source.Path;
+        failed = false;
+        _tokens = stream.DefaultChannelTokens;
+        all = stream.AllTokens;
+        indices = new List<int>();
+        for (var i = 0; i < all.Length; i += 1)
+        {
+            if (all[i].Channel == TokenChannel.Default) { indices.Add(i); }
+        }
+        _pos = 0;
+        maximum = 0;
+    }
+
+    private int Peek(int offset)
+    {
+        if (_pos + offset < _tokens.Length) { return _tokens[_pos + offset].Kind; }
+        return (int)TokenKind.EndOfFile;
+    }
+
+    private Token? Match(bool matches)
+    {
+        if (failed || !matches || _pos >= _tokens.Length) { return void; }
+        var token = _tokens[_pos];
+        _pos += 1;
+        if (_pos > maximum) { maximum = _pos; }
+        return token;
+    }
+
+    private Token Current()
+    {
+        if (_pos < _tokens.Length) { return _tokens[_pos]; }
+        return _tokens[_tokens.Length - 1];
+    }
+
+    private void Error(string message)
+    {
+        if (!failed)
+        {
+            failed = true;
+            var token = Current();
+            diagnostics.Add(message, path, token.Start.Line, token.Start.Column);
+        }
+    }
+
+    private Token Require(int kind)
+    {
+        if (Match(Peek(0) == kind) is Token token) { return token; }
+        var current = Current();
+        Error($"Expected token kind {kind} but found '{current.Lexeme}'");
+        return current;
+    }
+
+    private void Restore(int position, int count)
+    {
+        _pos = position;
+        failed = false;
+        diagnostics.TruncateTo(count);
+    }
+
+    private SourceSpan Span(int start, int end)
+    {
+        if (start >= _tokens.Length) { return new SourceSpan(0, 0); }
+        var first = _tokens[start].Span;
+        if (end == 0) { return first; }
+        var length = _tokens[end - 1].Span.End - first.Start;
+        if (length < 0) { length = 0; }
+        return new SourceSpan(first.Start, length);
+    }
+
+    private void Attach(SyntaxNode node, int start, int end)
+    {
+        node.Span = Span(start, end);
+        var before = all.Length;
+        if (start < indices.Count) { before = indices[start]; }
+        var first = before;
+        while (first > 0 && all[first - 1].Channel == TokenChannel.Hidden) { first -= 1; }
+        if (first < before)
+        {
+            var leading = ImmutableArray.CreateBuilder<Token>();
+            while (first < before)
+            {
+                leading.Add(all[first]);
+                first += 1;
+            }
+            node.LeadingHiddenTokens = leading.ToImmutable();
+        }
+        if (end > 0 && end <= indices.Count)
+        {
+            var after = indices[end - 1] + 1;
+            var trailing = ImmutableArray.CreateBuilder<Token>();
+            while (after < all.Length && all[after].Channel == TokenChannel.Hidden)
+            {
+                trailing.Add(all[after]);
+                after += 1;
+            }
+            if (trailing.Count > 0) { node.TrailingHiddenTokens = trailing.ToImmutable(); }
+        }
+    }
+
+    public static PrefixNode? ParsePrefix(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new SiblingsParser(tokens, diagnostics);
+        var result = state.ReadPrefix();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private PrefixNode? ReadPrefix()
+    {
+        var start = _pos;
+        Token _A = default;
+        Token _B = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.A) is Token matched1)
+        {
+            _A = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.B) is Token matched2)
+        {
+            _B = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new PrefixNode() { A = _A, B = _B };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+
+    public static Arm1Node? ParseArm1(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new SiblingsParser(tokens, diagnostics);
+        var result = state.ReadArm1();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private Arm1Node? ReadArm1()
+    {
+        var start = _pos;
+        PrefixNode? _Prefix = void;
+        Token _C = default;
+        var ok = true;
+        if (ok && ReadPrefix() is PrefixNode matched1)
+        {
+            _Prefix = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.C) is Token matched2)
+        {
+            _C = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Prefix is PrefixNode required3)
+            {
+                var node = new Arm1Node(required3) { C = _C };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static Arm2Node? ParseArm2(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new SiblingsParser(tokens, diagnostics);
+        var result = state.ReadArm2();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private Arm2Node? ReadArm2()
+    {
+        var start = _pos;
+        PrefixNode? _Prefix = void;
+        Token _D = default;
+        var ok = true;
+        if (ok && ReadPrefix() is PrefixNode matched1)
+        {
+            _Prefix = matched1;
+        }
+        else { ok = false; }
+        if (ok && Match(Peek(0) == (int)TokenKind.D) is Token matched2)
+        {
+            _D = matched2;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            if (_Prefix is PrefixNode required3)
+            {
+                var node = new Arm2Node(required3) { D = _D };
+                Attach(node, start, _pos);
+                return node;
+            }
+        }
+        return void;
+    }
+
+    public static ParentNode? ParseParent(TokenStream tokens, DiagnosticBag diagnostics)
+    {
+        var state = new SiblingsParser(tokens, diagnostics);
+        var result = state.ReadParent();
+        last.Value = state._pos;
+        farthest.Value = state.maximum;
+        return result;
+    }
+    private ParentNode? ReadParent()
+    {
+        var start = _pos;
+        var count = diagnostics.Count;
+        if (Try0_Parent() is ParentNode result0) { return result0; }
+        Restore(start, count);
+        if (Try1_Parent() is ParentNode result1) { return result1; }
+        Restore(start, count);
+        return void;
+    }
+    private ParentNode? Try0_Parent()
+    {
+        var start = _pos;
+        Token _E = default;
+        var ok = true;
+        if (ok && Match(Peek(0) == (int)TokenKind.E) is Token matched1)
+        {
+            _E = matched1;
+        }
+        else { ok = false; }
+        if (ok)
+        {
+            var node = new DefaultParentNode() { E = _E };
+            Attach(node, start, _pos);
+            return node;
+        }
+        return void;
+    }
+    private ParentNode? Try1_Parent()
+    {
+        var start = _pos;
+        Token _A = default;
+        Token _B = default;
+        var _inlineOk = true;
+        if (_inlineOk && Match(Peek(0) == (int)TokenKind.A) is Token matched1)
+        {
+            _A = matched1;
+        }
+        else { _inlineOk = false; }
+        if (_inlineOk && Match(Peek(0) == (int)TokenKind.B) is Token matched2)
+        {
+            _B = matched2;
+        }
+        else { _inlineOk = false; }
+        var _inlinePrefixEnd = _pos;
+        if (_inlineOk)
+        {
+            var _peek = Peek(0);
+            if (_peek == (int)TokenKind.C)
+            {
+                var _tailOk = true;
+                Token _C = default;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.C) is Token matched3)
+                {
+                    _C = matched3;
+                }
+                else { _tailOk = false; }
+                if (_tailOk)
+                {
+                    var _prefixNode = new PrefixNode() { A = _A, B = _B };
+                    Attach(_prefixNode, start, _inlinePrefixEnd);
+                    if (_prefixNode is PrefixNode required4)
+                    {
+                        var _inner = new Arm1Node(required4) { C = _C };
+                        _inner.Span = Span(start, _pos);
+                        var node = new FirstParentNode(_inner);
+                        Attach(node, start, _pos);
+                        return node;
+                    }
+                }
+            }
+            else if (_peek == (int)TokenKind.D)
+            {
+                var _tailOk = true;
+                Token _D = default;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.D) is Token matched5)
+                {
+                    _D = matched5;
+                }
+                else { _tailOk = false; }
+                if (_tailOk)
+                {
+                    var _prefixNode = new PrefixNode() { A = _A, B = _B };
+                    Attach(_prefixNode, start, _inlinePrefixEnd);
+                    if (_prefixNode is PrefixNode required6)
+                    {
+                        var _inner = new Arm2Node(required6) { D = _D };
+                        _inner.Span = Span(start, _pos);
+                        var node = new SecondParentNode(_inner);
+                        Attach(node, start, _pos);
+                        return node;
+                    }
+                }
+            }
+        }
+        return void;
+    }
+}
