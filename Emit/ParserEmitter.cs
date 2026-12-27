@@ -30,50 +30,53 @@ public static partial class ParserEmitter
     {
         var className = context.GrammarName + "Parser";
 
-        writer.WriteBlock($"public static class {className}", () =>
+        var classModifier = context.InstanceParser ? "sealed" : "static";
+        var memberModifier = context.InstanceParser ? "" : "static ";
+        writer.WriteBlock($"public {classModifier} class {className}", () =>
         {
-            EmitParserState(writer, context);
+            EmitParserState(writer, context, memberModifier);
             writer.WriteEmptyLine();
-            EmitHelpers(writer, context);
+            EmitHelpers(writer, context, memberModifier);
 
             foreach(var rule in context.Grammar.Rules)
             {
                 writer.WriteEmptyLine();
-                EmitPublicParseMethod(writer, rule);
+                EmitPublicParseMethod(writer, rule, memberModifier);
             }
 
             foreach(var rule in context.Grammar.Rules)
             {
                 writer.WriteEmptyLine();
-                EmitInternalParseMethod(writer, context, rule);
+                EmitInternalParseMethod(writer, context, rule, memberModifier);
             }
         });
     }
 
-    private static void EmitParserState(CodeWriter writer, EmissionContext context)
+    private static void EmitParserState(CodeWriter writer, EmissionContext context, string memberModifier)
     {
-        writer.WriteLine("[ThreadStatic] private static ImmutableArray<Token> _tokens;");
-        writer.WriteLine("[ThreadStatic] private static ImmutableArray<Token> _allTokens;");
-        writer.WriteLine("[ThreadStatic] private static int _pos;");
-        writer.WriteLine("[ThreadStatic] private static int _farthest;");
-        writer.WriteLine("[ThreadStatic] private static bool _hasError;");
-        writer.WriteLine("[ThreadStatic] private static DiagnosticBag? _diagnostics;");
-        writer.WriteLine("[ThreadStatic] private static string? _sourcePath;");
-        writer.WriteLine("[ThreadStatic] private static int[]? _defaultToAllIndex;");
+        var fieldAttribute = context.InstanceParser ? "" : "[ThreadStatic] ";
+        writer.WriteLine($"{fieldAttribute}private {memberModifier}ImmutableArray<Token> _tokens;");
+        writer.WriteLine($"{fieldAttribute}private {memberModifier}ImmutableArray<Token> _allTokens;");
+        writer.WriteLine($"{fieldAttribute}private {memberModifier}int _pos;");
+        writer.WriteLine($"{fieldAttribute}private {memberModifier}int _farthest;");
+        writer.WriteLine($"{fieldAttribute}private {memberModifier}bool _hasError;");
+        writer.WriteLine($"{fieldAttribute}private {memberModifier}DiagnosticBag? _diagnostics;");
+        writer.WriteLine($"{fieldAttribute}private {memberModifier}string? _sourcePath;");
+        writer.WriteLine($"{fieldAttribute}private {memberModifier}int[]? _defaultToAllIndex;");
 
         if(context.Memoization.Count > 0)
         {
-            writer.WriteLine("[ThreadStatic] private static Dictionary<long, (SyntaxNode? Node, int End)>? _memo;");
+            writer.WriteLine($"{fieldAttribute}private {memberModifier}Dictionary<long, (SyntaxNode? Node, int End)>? _memo;");
         }
 
         writer.WriteEmptyLine();
-        writer.WriteLine("public static int FarthestPosition => _farthest;");
-        writer.WriteLine("public static int LastPosition => _pos;");
+        writer.WriteLine($"public {memberModifier}int FarthestPosition => _farthest;");
+        writer.WriteLine($"public {memberModifier}int LastPosition => _pos;");
     }
 
-    private static void EmitHelpers(CodeWriter writer, EmissionContext context)
+    private static void EmitHelpers(CodeWriter writer, EmissionContext context, string memberModifier)
     {
-        writer.WriteBlock("private static void Init(TokenStream ts, DiagnosticBag diag)", () =>
+        writer.WriteBlock($"private {memberModifier}void Init(TokenStream ts, DiagnosticBag diag)", () =>
         {
             writer.WriteLine("_tokens = ts.DefaultChannelTokens;");
             writer.WriteLine("_allTokens = ts.AllTokens;");
@@ -100,17 +103,17 @@ public static partial class ParserEmitter
         });
         writer.WriteEmptyLine();
 
-        writer.WriteBlock("private static int Peek(int offset = 0)", () =>
+        writer.WriteBlock($"private {memberModifier}int Peek(int offset = 0)", () =>
         {
             writer.WriteLine("var i = _pos + offset;");
             writer.WriteLine($"return i < _tokens.Length ? _tokens[i].Kind : (int)TokenKind.EndOfFile;");
         });
         writer.WriteEmptyLine();
 
-        writer.WriteBlock("private static Token Cur()", () => writer.WriteLine("return _pos < _tokens.Length ? _tokens[_pos] : _tokens[_tokens.Length - 1];"));
+        writer.WriteBlock($"private {memberModifier}Token Cur()", () => writer.WriteLine("return _pos < _tokens.Length ? _tokens[_pos] : _tokens[_tokens.Length - 1];"));
         writer.WriteEmptyLine();
 
-        writer.WriteBlock("private static Token Eat()", () =>
+        writer.WriteBlock($"private {memberModifier}Token Eat()", () =>
         {
             writer.WriteLine("var t = Cur();");
             writer.WriteLine("if (_pos < _tokens.Length) _pos++;");
@@ -119,14 +122,14 @@ public static partial class ParserEmitter
         });
         writer.WriteEmptyLine();
 
-        writer.WriteBlock("private static Token? Match(int kind)", () =>
+        writer.WriteBlock($"private {memberModifier}Token? Match(int kind)", () =>
         {
             writer.WriteLine("if (_hasError) return null;");
             writer.WriteLine("return Peek() == kind ? Eat() : (Token?)null;");
         });
         writer.WriteEmptyLine();
 
-        writer.WriteBlock("private static Token Require(int kind)", () =>
+        writer.WriteBlock($"private {memberModifier}Token Require(int kind)", () =>
         {
             writer.WriteLine("if (_hasError) return Cur();");
             writer.WriteLine("var t = Match(kind);");
@@ -141,7 +144,7 @@ public static partial class ParserEmitter
         });
         writer.WriteEmptyLine();
 
-        writer.WriteBlock("private static void Error(string message)", () => writer.WriteBlock("if (!_hasError)", () =>
+        writer.WriteBlock($"private {memberModifier}void Error(string message)", () => writer.WriteBlock("if (!_hasError)", () =>
             {
                 writer.WriteLine("_hasError = true;");
                 writer.WriteLine("var cur = Cur();");
@@ -149,7 +152,7 @@ public static partial class ParserEmitter
             }));
         writer.WriteEmptyLine();
 
-        writer.WriteBlock("private static SourceSpan Span(int startPos)", () =>
+        writer.WriteBlock($"private {memberModifier}SourceSpan Span(int startPos)", () =>
         {
             writer.WriteLine("if (startPos >= _tokens.Length) return new SourceSpan(0, 0);");
             writer.WriteLine("var s = _tokens[startPos].Span;");
@@ -158,7 +161,7 @@ public static partial class ParserEmitter
         });
         writer.WriteEmptyLine();
 
-        EmitHiddenTokenHelpers(writer);
+        EmitHiddenTokenHelpers(writer, memberModifier);
 
         if(context.Memoization.Count > 0)
         {
@@ -167,9 +170,9 @@ public static partial class ParserEmitter
         }
     }
 
-    private static void EmitHiddenTokenHelpers(CodeWriter writer)
+    private static void EmitHiddenTokenHelpers(CodeWriter writer, string memberModifier)
     {
-        writer.WriteBlock("private static T AttachHidden<T>(T node, int startDefaultIdx, int endDefaultIdx) where T : SyntaxNode", () =>
+        writer.WriteBlock($"private {memberModifier}T AttachHidden<T>(T node, int startDefaultIdx, int endDefaultIdx) where T : SyntaxNode", () =>
         {
             writer.WriteBlock("if (_allTokens.Length == 0)", () => writer.WriteLine("return node;"));
             writer.WriteEmptyLine();
@@ -205,12 +208,12 @@ public static partial class ParserEmitter
         });
     }
 
-    private static void EmitPublicParseMethod(CodeWriter writer, RuleIR rule)
+    private static void EmitPublicParseMethod(CodeWriter writer, RuleIR rule, string memberModifier)
     {
         var nodeName = rule.Name + "Node";
         var methodName = "Parse" + rule.Name;
 
-        writer.WriteBlock($"public static {nodeName}? {methodName}(TokenStream tokens, DiagnosticBag diagnostics)", () =>
+        writer.WriteBlock($"public {memberModifier}{nodeName}? {methodName}(TokenStream tokens, DiagnosticBag diagnostics)", () =>
         {
             writer.WriteLine("Init(tokens, diagnostics);");
             writer.WriteLine($"var result = _{methodName}();");
@@ -220,20 +223,20 @@ public static partial class ParserEmitter
         });
     }
 
-    private static void EmitInternalParseMethod(CodeWriter writer, EmissionContext context, RuleIR rule)
+    private static void EmitInternalParseMethod(CodeWriter writer, EmissionContext context, RuleIR rule, string memberModifier)
     {
         var nodeName = rule.Name + "Node";
         var hasNamedAlts = rule.Alternatives.Any(a => a.AlternativeName != null);
 
         if(context.Memoization.IsMemoized(rule.Name))
         {
-            EmitMemoizedInternalParseMethod(writer, context, rule, nodeName, hasNamedAlts);
+            EmitMemoizedInternalParseMethod(writer, context, rule, nodeName, hasNamedAlts, memberModifier);
             return;
         }
 
         var methodName = "_Parse" + rule.Name;
 
-        writer.WriteBlock($"private static {nodeName}? {methodName}()", () =>
+        writer.WriteBlock($"private {memberModifier}{nodeName}? {methodName}()", () =>
         {
             writer.WriteLine("if (_hasError) return null;");
             if(rule.Alternatives.Count == 1 && !hasNamedAlts)
@@ -247,13 +250,13 @@ public static partial class ParserEmitter
         });
     }
 
-    private static void EmitMemoizedInternalParseMethod(CodeWriter writer, EmissionContext context, RuleIR rule, string nodeName, bool hasNamedAlts)
+    private static void EmitMemoizedInternalParseMethod(CodeWriter writer, EmissionContext context, RuleIR rule, string nodeName, bool hasNamedAlts, string memberModifier)
     {
         var ruleId = context.Memoization.RuleIds[rule.Name];
         var wrapperName = "_Parse" + rule.Name;
         var bodyName = "_Parse" + rule.Name + "_Body";
 
-        writer.WriteBlock($"private static {nodeName}? {wrapperName}()", () =>
+        writer.WriteBlock($"private {memberModifier}{nodeName}? {wrapperName}()", () =>
         {
             writer.WriteLine("if (_hasError) return null;");
             writer.WriteEmptyLine();
@@ -273,7 +276,7 @@ public static partial class ParserEmitter
 
         writer.WriteEmptyLine();
 
-        writer.WriteBlock($"private static {nodeName}? {bodyName}()", () =>
+        writer.WriteBlock($"private {memberModifier}{nodeName}? {bodyName}()", () =>
         {
             writer.WriteLine("if (_hasError) return null;");
             if(rule.Alternatives.Count == 1 && !hasNamedAlts)

@@ -54,6 +54,8 @@ public sealed class EmissionContext
     /// </summary>
     public bool EmitObsoleteShims { get; }
 
+    public bool InstanceParser { get; }
+
     public EmissionContext(
         string consumerNamespace,
         string grammarName,
@@ -61,7 +63,8 @@ public sealed class EmissionContext
         MemoizationPlan? memoization = null,
         IReadOnlyList<TraitIR>? traits = null,
         IReadOnlyDictionary<string, IReadOnlyList<TraitIR>>? ruleTraitBindings = null,
-        bool emitObsoleteShims = true)
+        bool emitObsoleteShims = true,
+        bool instanceParser = false)
     {
         ConsumerNamespace = consumerNamespace;
         GrammarName = grammarName;
@@ -71,5 +74,6 @@ public sealed class EmissionContext
         RuleTraitBindings = ruleTraitBindings
             ?? new Dictionary<string, IReadOnlyList<TraitIR>>();
         EmitObsoleteShims = emitObsoleteShims;
+        InstanceParser = instanceParser;
     }
 }

@@ -32,19 +32,25 @@ public sealed class StormIncrementalGenerator : IIncrementalGenerator
         var collectedFiles = stormFiles.Collect();
 
         // Register the source output
-        var originType = context.AnalyzerConfigOptionsProvider.Select(
-            static (options, _) => options.GlobalOptions.TryGetValue(
+        var settings = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
+        {
+            var originType = options.GlobalOptions.TryGetValue(
                 "build_property.StormNodeOriginType", out var type) && !string.IsNullOrWhiteSpace(type)
-                ? type : "object");
+                ? type : "object";
+            var instanceParser = options.GlobalOptions.TryGetValue("build_property.StormInstanceParser", out var instance)
+                && bool.TryParse(instance, out var enabled) && enabled;
+            return (OriginType: originType, InstanceParser: instanceParser);
+        });
 
-        context.RegisterSourceOutput(collectedFiles.Combine(originType),
-            static (spc, input) => Execute(spc, input.Left, input.Right));
+        context.RegisterSourceOutput(collectedFiles.Combine(settings),
+            static (spc, input) => Execute(spc, input.Left, input.Right.OriginType, input.Right.InstanceParser));
     }
 
     private static void Execute(
         SourceProductionContext context,
         System.Collections.Immutable.ImmutableArray<AdditionalText> stormTexts,
-        string originType)
+        string originType,
+        bool instanceParser)
     {
         if(stormTexts.IsDefaultOrEmpty)
         {
@@ -226,7 +232,7 @@ public sealed class StormIncrementalGenerator : IIncrementalGenerator
         var emissionContext = new EmissionContext(
             consumerNamespace, grammarName, loweringResult.Grammar, memoizationPlan,
             traitBuildResult.Traits, traitBuildResult.RuleTraitBindings,
-            emitObsoleteShims: EmitObsoleteShims);
+            emitObsoleteShims: EmitObsoleteShims, instanceParser: instanceParser);
 
         // Emit runtime types
         var runtimeSource = AstEmitter.EmitRuntimeTypes(originType);
