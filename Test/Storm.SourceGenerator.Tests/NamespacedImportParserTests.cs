@@ -61,9 +61,7 @@ public sealed class NamespacedImportParserTests
         var source = Activator.CreateInstance(Parser.Value.GetType("Storm.Runtime.SourceText")!, "test.storm", input)!;
         var diagnostics = Activator.CreateInstance(Parser.Value.GetType("Storm.Runtime.DiagnosticBag")!)!;
         var tokens = Parser.Value.GetType("Test.Generated.TestLexer")!.GetMethod("Lex")!.Invoke(null, [source, diagnostics]);
-        var parser = Parser.Value.GetType("Test.Generated.TestParser")!;
-        var parsed = parser.GetMethod("Parse" + rule)!.Invoke(null, [tokens, diagnostics]);
-        var position = (int)parser.GetProperty("LastPosition")!.GetValue(null)!;
+        var (parsed, position, _) = GeneratedRule.ParseWithPositions(Parser.Value, rule, tokens!, diagnostics);
 
         Assert.Equal((node, consumed), (parsed?.GetType().Name, position));
     }

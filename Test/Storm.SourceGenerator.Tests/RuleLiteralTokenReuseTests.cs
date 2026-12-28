@@ -116,9 +116,8 @@ public sealed class RuleLiteralTokenReuseTests
         var diagnostics = Activator.CreateInstance(Parser.Value.GetType("Storm.Runtime.DiagnosticBag")!)!;
         var tokens = Parser.Value.GetType("Test.Generated.TestLexer")!.GetMethod("Lex")!.Invoke(null, [source, diagnostics])!;
         lexed = (IList)tokens.GetType().GetProperty("DefaultChannelTokens")!.GetValue(tokens)!;
-        var parser = Parser.Value.GetType("Test.Generated.TestParser")!;
-        var parsed = parser.GetMethod("Parse" + rule)!.Invoke(null, [tokens, diagnostics]);
-        position = (int)parser.GetProperty("LastPosition")!.GetValue(null)!;
+        var (parsed, end, _) = GeneratedRule.ParseWithPositions(Parser.Value, rule, tokens, diagnostics);
+        position = end;
         return parsed;
     }
 

@@ -104,8 +104,8 @@ public sealed class GeneratedParserFidelityTests
     {
         foreach(var (memoized, parser) in Parsers())
         {
-            _ = Parse(parser, "Outer", input, out var position);
-            var reached = (int)parser.GetType("Test.Generated.TestParser")!.GetProperty("FarthestPosition")!.GetValue(null)!;
+            var (tokens, diagnostics) = Lex(parser, input);
+            var (_, position, reached) = GeneratedRule.ParseWithPositions(parser, "Outer", tokens, diagnostics);
 
             Assert.Equal((memoized, consumed, farthest), (memoized, position, reached));
         }
@@ -127,6 +127,78 @@ public sealed class GeneratedParserFidelityTests
 
             Assert.Equal(3, result.Length);
             Assert.Equal((memoized, node, end, farthest), (memoized, result[0]?.GetType().Name, (int)result[1]!, (int)result[2]!));
+        }
+    }
+
+    [Fact]
+    public void ANodeOnlyCallLeavesThePreviousRulesPositionsIntact()
+    {
+        foreach(var (_, parser) in Parsers())
+        {
+            var (tokens, diagnostics) = Lex(parser, " a<b; ");
+            var item = GeneratedRule.ParseWithPositions(parser, "Item", tokens, diagnostics);
+            var entry = parser.GetType("Test.Generated.TestParser")!.GetMethod("ParseElem")!;
+            var elem = entry.Invoke(null, [tokens, diagnostics]);
+
+            Assert.Equal("ElemNode", elem?.GetType().Name);
+            Assert.Equal(("PlainItemNode", 1, 3), (item.Node?.GetType().Name, item.EndPosition, item.FarthestPosition));
+        }
+    }
+
+    [Fact]
+    public void GeneratedParsersHaveNoAmbientStateOrStaticPositionProperties()
+    {
+        foreach(var (memoized, assembly) in Parsers())
+        {
+            var parser = assembly.GetType("Test.Generated.TestParser")!;
+            Assert.Null(parser.GetProperty("LastPosition"));
+            Assert.Null(parser.GetProperty("FarthestPosition"));
+
+            const BindingFlags visibility = BindingFlags.Public | BindingFlags.NonPublic;
+            var fields = parser.GetNestedTypes(visibility).Append(parser)
+                .SelectMany(type => type.GetFields(visibility | BindingFlags.Static | BindingFlags.Instance)).ToArray();
+
+            Assert.Equal(memoized, fields.Any(field => field.Name == "_memo"));
+            Assert.All(fields, field =>
+            {
+                Assert.False(field.IsStatic, field.Name);
+                Assert.False(field.IsDefined(typeof(ThreadStaticAttribute)), field.Name);
+                if(field.FieldType.IsGenericType)
+                {
+                    var definition = field.FieldType.GetGenericTypeDefinition();
+                    Assert.NotEqual(typeof(ThreadLocal<>), definition);
+                    Assert.NotEqual(typeof(AsyncLocal<>), definition);
+                }
+            });
+        }
+    }
+
+    [Fact]
+    public async Task TwoThreadsParseDifferentInputsIndependently()
+    {
+        foreach(var (_, parser) in Parsers())
+        {
+            using var start = new Barrier(2);
+
+            Task ParseRepeatedly(string input, string node, int end, int farthest)
+            {
+                return Task.Factory.StartNew(() =>
+                {
+                    var (tokens, diagnostics) = Lex(parser, input);
+                    Assert.True(start.SignalAndWait(TimeSpan.FromSeconds(10)));
+                    for(var i = 0; i < 100; i++)
+                    {
+                        var result = GeneratedRule.ParseWithPositions(parser, "Outer", tokens, diagnostics);
+                        Assert.Equal((node, end, farthest), (result.Node?.GetType().Name, result.EndPosition, result.FarthestPosition));
+                    }
+
+                    Assert.Equal(0, diagnostics.GetType().GetProperty("Count")!.GetValue(diagnostics));
+                }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }
+
+            await Task.WhenAll(
+                ParseRepeatedly(" a<b; ", "OpenOuterNode", 1, 3),
+                ParseRepeatedly("x<y>,)", "ClosedOuterNode", 6, 6));
         }
     }
 
@@ -310,9 +382,8 @@ public sealed class GeneratedParserFidelityTests
     private static object? Parse(Assembly parser, string rule, string input, out int position)
     {
         var (tokens, diagnostics) = Lex(parser, input);
-        var parserType = parser.GetType("Test.Generated.TestParser")!;
-        var node = parserType.GetMethod("Parse" + rule)!.Invoke(null, [tokens, diagnostics]);
-        position = (int)parserType.GetProperty("LastPosition")!.GetValue(null)!;
+        var (node, end, _) = GeneratedRule.ParseWithPositions(parser, rule, tokens, diagnostics);
+        position = end;
 
         return node;
     }

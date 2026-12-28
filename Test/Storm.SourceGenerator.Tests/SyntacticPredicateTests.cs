@@ -359,9 +359,7 @@ public class SyntacticPredicateTests
         var source = Activator.CreateInstance(assembly.GetType("Storm.Runtime.SourceText")!, "test.storm", input)!;
         var bag = Activator.CreateInstance(assembly.GetType("Storm.Runtime.DiagnosticBag")!)!;
         var tokens = assembly.GetType("Test.Generated.TestLexer")!.GetMethod("Lex", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, [source, bag])!;
-        var parser = assembly.GetType("Test.Generated.TestParser")!;
-        var node = parser.GetMethod("ParseItem", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, [tokens, bag]);
-        var position = (int)parser.GetProperty("LastPosition", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+        var (node, position, _) = GeneratedRule.ParseWithPositions(assembly, "Item", tokens, bag);
 
         return (node, position);
     }

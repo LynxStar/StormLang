@@ -19,6 +19,8 @@ Inline arms retain the target rule's captures. Structural prefix matching ignore
 
 ## Parsing rules and reading positions
 
+Each parse owns its cursor, token references, and any memoized results for the duration of the call. **Breaking change** — the generated parser no longer exposes the static properties `LastPosition` and `FarthestPosition`. Use `WithPositions` and read `EndPosition` and `FarthestPosition` from the returned tuple. Calls that only need the node can keep using `ParseExpr`.
+
 Each `ExampleParser.ParseExpr(tokens, diagnostics)` has a counterpart `ExampleParser.WithPositions.ParseExpr(tokens, diagnostics)` returning a named tuple `(ExprNode? Node, int EndPosition, int FarthestPosition)`. Deconstruct it with `var (node, end, farthest) = ExampleParser.WithPositions.ParseExpr(tokens, diagnostics);`. The positions count default-channel tokens from the start of the supplied stream. `EndPosition` is where the rule stopped and `FarthestPosition` includes tokens consumed by alternatives that later backtracked. A failed parse returns a null node with both positions. The tuple keeps its values across subsequent parse calls.
 
 ## Tokens and literals

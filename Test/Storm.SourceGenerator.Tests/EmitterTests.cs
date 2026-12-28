@@ -465,12 +465,10 @@ public class EmitterTests
         var output = ParserEmitter.Emit(ctx);
 
         Assert.Contains("public static class TestParser", output);
-        // LastPosition property is always emitted as parser infrastructure
-        Assert.Contains("public static int LastPosition => _pos;", output);
-        // No public parse methods for empty grammar (only LastPosition is public static)
-        var afterClass = output[(output.IndexOf("class TestParser") + 20)..];
-        var afterLastPosition = afterClass[(afterClass.IndexOf("LastPosition => _pos;") + 21)..];
-        Assert.DoesNotContain("public static", afterLastPosition);
+        Assert.DoesNotContain("LastPosition", output);
+        Assert.DoesNotContain("FarthestPosition", output);
+        Assert.DoesNotContain("WithPositions", output);
+        Assert.DoesNotContain("public static ", output[(output.IndexOf("class TestParser") + "class TestParser".Length)..]);
         // No _memo in the emitted parser state
         Assert.DoesNotContain("_memo", output);
     }
