@@ -48,7 +48,6 @@ internal sealed record Capture(string Name, CaptureType Type, ExpressionIR? Sour
     internal bool IsNodeType => Type.Kind == CaptureKind.Rule;
     internal bool IsNullable => Type.IsNullable;
     internal bool IsList => Type.IsList;
-    internal bool Appends => Type.IsList;
 
     internal string DefaultValue => IsList ? $" = {Type.Render()}.Empty;"
         : IsNullable ? "" : IsNodeType ? " = default!;" : " = default;";

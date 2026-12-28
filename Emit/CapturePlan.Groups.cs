@@ -148,23 +148,7 @@ internal static partial class CapturePlan
     /// </summary>
     private static bool IsValueBearingElement(ExpressionIR element, IReadOnlyList<FieldLabelIR> labels)
     {
-        if(FindLabel(element, labels) != null)
-        {
-            return true;
-        }
-
-        if(element is RuleRefIR)
-        {
-            return true;
-        }
-
-        return element switch
-        {
-            ZeroOrMoreIR { Inner: SequenceIR nestedSeq } => HasLabelsInside(nestedSeq, labels),
-            OneOrMoreIR { Inner: SequenceIR nestedSeq } => HasLabelsInside(nestedSeq, labels),
-            OptionalIR { Inner: SequenceIR nestedSeq } => HasLabelsInside(nestedSeq, labels),
-            _ => false,
-        };
+        return element is RuleRefIR || FindLabel(element, labels) != null || TryGetNestedGroup(element, labels) != null;
     }
 
     /// <summary>
@@ -296,5 +280,4 @@ internal static partial class CapturePlan
 
         return null;
     }
-
 }

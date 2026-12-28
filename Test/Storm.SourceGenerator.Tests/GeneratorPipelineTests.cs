@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
@@ -76,6 +77,115 @@ public class GeneratorPipelineTests
         Assert.EndsWith("Test.storm", error.Location.GetLineSpan().Path);
         Assert.Equal(1, error.Location.GetLineSpan().StartLinePosition.Line);
         Assert.Empty(result.GeneratedTrees);
+    }
+
+    [Theory]
+    [InlineData("rule R : Child = (x:A)?;", "STORM0021")]
+    [InlineData("rule R = A (x:A b:B)? as First : Child | B as Other;", "STORM0020")]
+    [InlineData("rule R = (x:A)? as Only : Child;", "STORM0021")]
+    [InlineData("rule R : Child = B (x:A)? | A x:A;", "STORM0021")]
+    [InlineData("rule R : Child = B (x:A)+;", "STORM0021")]
+    [InlineData("rule Elem=A; rule R : Child = B held:(x:A item:Elem)?;", "STORM0020")]
+    [InlineData("rule P=B; rule Target=P (x:A)?; rule R : Child = inline P: { Target as Leaf };", "STORM0024")]
+    [InlineData("rule P=B; rule Q=A; rule Good=P x:A; rule Bad=Q (x:A)?; rule R : Child = inline P: { Good as Left } | inline Q: { Bad as Right };", "STORM0024")]
+    public void InheritedFieldsAreCheckedOnTheConcreteImplementation(string rules, string diagnostic)
+    {
+        var result = RunGenerator("""
+            grammar Test;
+            token A="a"; token B="b";
+            trait Child : Middle;
+            trait Middle : Base;
+            trait Base = x:A;
+
+            """ + rules);
+
+        var error = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(diagnostic, error.Id);
+        Assert.Contains("Child", error.GetMessage());
+        Assert.EndsWith("Test.storm", error.Location.GetLineSpan().Path);
+        Assert.Empty(result.GeneratedTrees);
+    }
+
+    [Theory]
+    [InlineData("trait T=x:A X:A;", "STORM0025")]
+    [InlineData("trait T=iTNode:A;", "STORM0025")]
+    [InlineData("trait T : U; trait U : T;", "STORM0025")]
+    [InlineData("trait T=x:U; trait U;", "STORM0018")]
+    [InlineData("rule R=x:A as Only : Missing;", "STORM0019")]
+    public void InvalidTraitDeclarationsStopBeforeGeneration(string declarations, string diagnostic)
+    {
+        var result = RunGenerator("grammar Test; token A=\"a\"; " + declarations);
+
+        var error = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(diagnostic, error.Id);
+        Assert.EndsWith("Test.storm", error.Location.GetLineSpan().Path);
+        Assert.Empty(result.GeneratedTrees);
+    }
+
+    [Fact]
+    public void SharedNodesImplementInheritedCapturesAndTraverseGroupOwnersAndRepeatedReferencesOnce()
+    {
+        var result = RunGenerator("""
+            grammar Test;
+            token A="a"; token B="b"; token C="c"; token D="d";
+            token SEP=","; token END=";"; rule Elem=A;
+            trait Child : Middle = head:Elem;
+            trait Middle : Base;
+            trait Base = held:Elem? mark:D?;
+            rule R : Child =
+                B head:Elem held:(SEP left:Elem right:Elem)? (END rest:Elem)* (mark:D)?
+              | C held:(SEP inner:Elem)? head:Elem (END rest:Elem)* (mark:D)?;
+            rule Named = head:Elem held:Elem? mark:D? as First : Child | B as Second;
+            rule P=B; rule Good=P head:Elem held:Elem? mark:D?;
+            rule Wrapper : Child = inline P: { Good as Leaf };
+            """);
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        var consumer = CSharpSyntaxTree.ParseText("""
+            using System.Linq;
+            using Test.Generated;
+            using Storm.Runtime;
+            public static class Consumer
+            {
+                public static bool Check(string input)
+                {
+                    var diagnostics = new DiagnosticBag();
+                    var tokens = TestLexer.Lex(new SourceText("test", input), diagnostics);
+                    var node = TestParser.ParseR(tokens, diagnostics);
+                    IChildNode trait = node;
+                    var children = node.Children().ToArray();
+                    if (input == "ba")
+                        return children.Length == 1 && trait.Head == children[0] &&
+                            trait.Held == null && trait.Mark == null && node.Elems.IsEmpty;
+                    if (trait.Mark?.Lexeme != "d" || node.Elems.Length != 2 ||
+                        children[^2] != node.Elems[0] || children[^1] != node.Elems[1])
+                        return false;
+                    if (input[0] == 'b')
+                        return children.Length == 5 && children[0] == trait.Head &&
+                            children[1] == trait.Held && trait.Held == node.Group0.Value.Left &&
+                            children[2] == node.Group0.Value.Right;
+                    return children.Length == 4 && children[0] == trait.Held &&
+                        trait.Held == node.Inner && children[1] == trait.Head;
+                }
+
+                public static IChildNode Named(FirstNamedNode node) => node;
+                public static IChildNode Inline(LeafWrapperNode node) => node.Good;
+            }
+            """);
+        var references = new[] { "System.Runtime", "System.Collections", "System.Collections.Immutable", "System.Linq", "System.Text.RegularExpressions" }
+            .Select(name => MetadataReference.CreateFromFile(Assembly.Load(name).Location))
+            .Append(MetadataReference.CreateFromFile(typeof(object).Assembly.Location));
+        var compilation = CSharpCompilation.Create("TraitCaptures", result.GeneratedTrees.Append(consumer), references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emitted = compilation.Emit(stream);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
+
+        var check = Assembly.Load(stream.ToArray()).GetType("Consumer")!.GetMethod("Check")!;
+        foreach(var input in new[] { "ba", "ba,aa;a;ad", "c,aa;a;ad" })
+        {
+            Assert.Equal(true, check.Invoke(null, [input]));
+        }
     }
 
     [Fact]

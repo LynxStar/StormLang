@@ -9,10 +9,9 @@ namespace Storm.SourceGenerator.IR;
 /// </summary>
 public sealed class TraitIR
 {
-    /// <summary>
-    /// The trait name as declared in the grammar.
-    /// </summary>
+    /// <summary>The generated identifier and its original, possibly qualified, name.</summary>
     public string Name { get; }
+    internal string DisplayName { get; }
 
     /// <summary>
     /// The fields declared directly on this trait.
@@ -26,8 +25,15 @@ public sealed class TraitIR
 
     public TraitIR(string name, IReadOnlyList<TraitFieldIR> fields,
                    IReadOnlyList<TraitIR> composedTraits)
+        : this(name, fields, composedTraits, name)
+    {
+    }
+
+    internal TraitIR(string name, IReadOnlyList<TraitFieldIR> fields,
+        IReadOnlyList<TraitIR> composedTraits, string displayName)
     {
         Name = name;
+        DisplayName = displayName;
         Fields = fields;
         ComposedTraits = composedTraits;
     }
@@ -40,16 +46,21 @@ public sealed class TraitIR
     {
         var seen = new Dictionary<string, TraitFieldIR>();
 
-        CollectAllFieldsRecursive(seen);
+        CollectAllFieldsRecursive(seen, new HashSet<TraitIR>());
 
         return seen.Values;
     }
 
-    private void CollectAllFieldsRecursive(Dictionary<string, TraitFieldIR> seen)
+    private void CollectAllFieldsRecursive(Dictionary<string, TraitFieldIR> seen, HashSet<TraitIR> visited)
     {
+        if(!visited.Add(this))
+        {
+            return;
+        }
+
         foreach(var composed in ComposedTraits)
         {
-            composed.CollectAllFieldsRecursive(seen);
+            composed.CollectAllFieldsRecursive(seen, visited);
         }
 
         foreach(var field in Fields)

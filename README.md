@@ -43,6 +43,8 @@ Use `ExampleLexer.IsDeclaredIn(TokenKind.IF, "tokens/keywords.storm")` to check 
 
 ## Validation
 
+A trait field requires a matching labelled property on the implementing node, including its token or rule and cardinality. Storm checks the final property names on a shared node and follows composed traits and inline arms to their concrete implementations. For example, with `trait T = x:A;` and token `A`, `rule R : T = (x:A)?;` reports STORM0021 because `X` is nullable. Use `x:A?` in the trait to accept that capture. In `rule R : T = (x:A b:B)?;`, the group owns `X`, so the rule reports STORM0020. A forwarding label on the group itself can satisfy a field when its public property matches.
+
 An alternative that an earlier alternative of the same rule wins on every input it can match is unreachable under ordered choice and is reported as error STORM0006, which stops generation. The proof stops at its conservative limits, so an alternative it cannot settle is not reported.
 
 The proof enumerates the token sequences the later alternative can begin with, one token longer at a time, and looks for an earlier alternative that succeeds on each. It gives up, reporting nothing, when it would need sequences longer than 16 tokens or more than 256 distinct sequences of one length. So in `rule R = A A … A as X | A A … A as Y;`, the second alternative is reported with 16 `A`s and not with 17, and in `rule R = P P … P as X | P P … P as Y;` with `rule P = A as PA | B as PB;` it is reported with 8 `P`s (256 sequences) and not with 9 (512).

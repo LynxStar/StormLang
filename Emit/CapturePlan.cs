@@ -20,6 +20,8 @@ internal static partial class CapturePlan
         RuleAlternativeIR Alternative, InlineArmIR? Arm, string TypeName, int? Discriminator,
         List<Capture> Properties)
     {
+        internal string TraitKey(string ruleName) => $"{ruleName}.{Alternative.AlternativeName ?? EmittedNames.DefaultAlternative}";
+
         internal IReadOnlyList<NodeSlot> Slots { get; } = Properties.Where(property => property.Source != null)
             .Select(property => new NodeSlot(property)).ToList();
     }
@@ -424,5 +426,4 @@ internal static partial class CapturePlan
 
         return candidate;
     }
-
 }

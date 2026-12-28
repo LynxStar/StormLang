@@ -29,14 +29,12 @@ public static partial class ParserEmitter
             : $"{Type.Render()} {Local} = {(Type.IsNullable ? "null" : "default")};";
     }
 
-    private readonly record struct Feed(Slot Slot, bool Appends);
-
     private sealed record GroupPlan(string StructName, string Prefix, IReadOnlyList<Capture> Fields);
 
     private sealed class Frame
     {
         private readonly Frame? parent;
-        private readonly Dictionary<ExpressionIR, List<Feed>> feeds = new();
+        private readonly Dictionary<ExpressionIR, List<Slot>> feeds = new();
 
         public Frame(Frame? parent)
         {
@@ -47,20 +45,20 @@ public static partial class ParserEmitter
 
         public Dictionary<SequenceIR, List<GroupPlan>> Groups { get; } = new();
 
-        public void Feed(ExpressionIR source, Slot slot, bool appends)
+        public void Feed(ExpressionIR source, Slot slot)
         {
             if(!feeds.TryGetValue(source, out var list))
             {
-                list = new List<Feed>();
+                list = new List<Slot>();
                 feeds[source] = list;
             }
 
-            list.Add(new Feed(slot, appends));
+            list.Add(slot);
         }
 
-        public IEnumerable<Feed> FeedsOf(ExpressionIR source)
+        public IEnumerable<Slot> FeedsOf(ExpressionIR source)
         {
-            var own = feeds.TryGetValue(source, out var list) ? list : Enumerable.Empty<Feed>();
+            var own = feeds.TryGetValue(source, out var list) ? list : Enumerable.Empty<Slot>();
             return parent == null ? own : own.Concat(parent.FeedsOf(source));
         }
 
@@ -126,7 +124,7 @@ public static partial class ParserEmitter
 
                 writer.WriteLine(slot.Declaration);
                 frame.Slots.Add(slot);
-                frame.Feed(nodeSlot.Source, slot, nodeSlot.Appends);
+                frame.Feed(nodeSlot.Source, slot);
             }
 
             return frame;
@@ -159,7 +157,7 @@ public static partial class ParserEmitter
                     break;
 
                 case TokenRefIR tokenRef:
-                    Leaf(expr, MatchToken(tokenRef), tokenValued: true, ok, frame);
+                    Leaf(expr, MatchToken(tokenRef), ok, frame);
                     break;
 
                 case StringLiteralIR literal:
@@ -170,18 +168,18 @@ public static partial class ParserEmitter
                     }
                     else
                     {
-                        Leaf(expr, $"Match((int){TokenKindRef(token.Name)})", tokenValued: true, ok, frame);
+                        Leaf(expr, $"Match((int){TokenKindRef(token.Name)})", ok, frame);
                     }
 
                     break;
 
                 case AlternationIR alternation:
                     var choice = "(" + string.Join(" ?? ", alternation.Alternatives.Select(alternative => MatchExprForAlternative(context, alternative))) + ")";
-                    Leaf(expr, choice, tokenValued: true, ok, frame);
+                    Leaf(expr, choice, ok, frame);
                     break;
 
                 case RuleRefIR ruleRef:
-                    Leaf(expr, $"_Parse{ruleRef.Rule.Name}()", tokenValued: false, ok, frame);
+                    Leaf(expr, $"_Parse{ruleRef.Rule.Name}()", ok, frame);
                     break;
 
                 case PredicateIR predicate:
@@ -205,7 +203,7 @@ public static partial class ParserEmitter
             }
         }
 
-        private void Leaf(ExpressionIR source, string match, bool tokenValued, string ok, Frame frame)
+        private void Leaf(ExpressionIR source, string match, string ok, Frame frame)
         {
             var feeds = frame.FeedsOf(source).ToList();
             if(feeds.Count == 0)
@@ -219,19 +217,19 @@ public static partial class ParserEmitter
             writer.WriteBlock($"if ({value} == null)", () => writer.WriteLine($"{ok} = false;"));
             writer.WriteBlock("else", () =>
             {
-                foreach(var feed in feeds)
+                foreach(var slot in feeds)
                 {
-                    var unwrap = tokenValued && !feed.Slot.Type.IsNullable;
-                    Store(feed, unwrap ? value + ".Value" : value);
+                    var unwrap = slot.Type.Kind == CaptureKind.Token && !slot.Type.IsNullable;
+                    Store(slot, unwrap ? value + ".Value" : value);
                 }
             });
         }
 
-        private void Store(Feed feed, string value)
+        private void Store(Slot slot, string value)
         {
-            writer.WriteLine(feed.Appends
-                ? $"{feed.Slot.Builder}.Add({value});"
-                : $"{feed.Slot.Local} = {value};");
+            writer.WriteLine(slot.Type.IsList
+                ? $"{slot.Builder}.Add({value});"
+                : $"{slot.Local} = {value};");
         }
 
         private void Optional(ExpressionIR inner, string ok, Frame frame)
@@ -357,7 +355,7 @@ public static partial class ParserEmitter
 
                     if(field.Source != null)
                     {
-                        frame.Feed(field.Source, slot, field.IsList);
+                        frame.Feed(field.Source, slot);
                     }
                 }
             }
@@ -373,11 +371,11 @@ public static partial class ParserEmitter
 
         private void StoreGroup(SequenceIR sequence, IReadOnlyList<(string TypeName, string Value)> values, Frame frame)
         {
-            foreach(var feed in frame.FeedsOf(sequence))
+            foreach(var slot in frame.FeedsOf(sequence))
             {
-                var typeName = feed.Slot.Type.ElementName;
+                var typeName = slot.Type.ElementName;
                 var value = values.First(projection => projection.TypeName == typeName).Value;
-                Store(feed, value);
+                Store(slot, value);
             }
         }
 
@@ -388,11 +386,11 @@ public static partial class ParserEmitter
             while(pending.Count > 0)
             {
                 var expr = pending.Pop();
-                foreach(var feed in frame.FeedsOf(expr))
+                foreach(var slot in frame.FeedsOf(expr))
                 {
-                    if(!slots.Contains(feed.Slot))
+                    if(!slots.Contains(slot))
                     {
-                        slots.Add(feed.Slot);
+                        slots.Add(slot);
                     }
                 }
 

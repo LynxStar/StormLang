@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Storm.SourceGenerator.IR;
 
 namespace Storm.SourceGenerator.Emit;
 
@@ -17,7 +16,7 @@ public static partial class AstEmitter
                     writer.Indent();
                     foreach(var property in shape.Properties.Where(property => property.IsChild))
                     {
-                        _ = EmitYields(writer, property.Name, property.IsNodeType, property.IsList, property.IsNullable || property.MayBeAbsent, property.Group, 0, false);
+                        _ = EmitYields(writer, property.Name, property, 0, false);
                     }
 
                     writer.WriteLine("yield break;");
@@ -33,7 +32,7 @@ public static partial class AstEmitter
             var yields = false;
             foreach(var property in properties.Where(property => property.IsChild))
             {
-                yields |= EmitYields(writer, property.Name, property.IsNodeType, property.IsList, property.IsNullable || property.MayBeAbsent, property.Group, 0, false);
+                yields |= EmitYields(writer, property.Name, property, 0, false);
             }
 
             if(!yields)
@@ -43,16 +42,17 @@ public static partial class AstEmitter
         });
     }
 
-    private static bool EmitYields(CodeWriter writer, string access, bool isNode, bool isList, bool mayBeNull, CaptureGroup? group, int depth, bool inStruct)
+    private static bool EmitYields(CodeWriter writer, string access, Capture capture, int depth, bool inStruct)
     {
-        if(group != null)
+        var mayBeNull = capture.IsNullable || capture.MayBeAbsent;
+        if(capture.Group is { } group)
         {
             if(!HoldsNodes(group))
             {
                 return false;
             }
 
-            if(isList)
+            if(capture.IsList)
             {
                 var item = depth == 0 ? "groupItem" : "groupItem" + depth;
                 EmitLoop(writer, access, item, inStruct, () => EmitFieldYields(writer, item, group, depth + 1));
@@ -69,12 +69,12 @@ public static partial class AstEmitter
             return true;
         }
 
-        if(!isNode)
+        if(!capture.IsNodeType)
         {
             return false;
         }
 
-        if(isList)
+        if(capture.IsList)
         {
             EmitLoop(writer, access, "child", inStruct, () => writer.WriteLine("yield return child;"));
         }
@@ -94,7 +94,7 @@ public static partial class AstEmitter
     {
         foreach(var field in group.Fields)
         {
-            _ = EmitYields(writer, item + "." + field.Name, field.IsNodeType, field.IsList, field.IsNullable, field.Group, depth, true);
+            _ = EmitYields(writer, item + "." + field.Name, field, depth, true);
         }
     }
 

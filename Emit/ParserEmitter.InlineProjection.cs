@@ -118,7 +118,7 @@ public static partial class ParserEmitter
             {
                 foreach(var feed in frame.FeedsOf(source))
                 {
-                    merged.Feed(source, feed.Slot, feed.Appends);
+                    merged.Feed(source, feed);
                 }
             }
         }

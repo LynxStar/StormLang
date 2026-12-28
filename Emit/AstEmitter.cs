@@ -274,7 +274,7 @@ public static partial class AstEmitter
         {
             writer.WriteEmptyLine();
             var implements = row.Arm == null
-                ? BaseWithTraits(nodes.BaseType, $"{rule.Name}.{row.Alternative.AlternativeName ?? EmittedNames.DefaultAlternative}")
+                ? BaseWithTraits(nodes.BaseType, row.TraitKey(rule.Name))
                 : nodes.BaseType;
             EmitSealedNode(writer, row.TypeName, implements, row.Properties, context.EmitObsoleteShims);
         }
@@ -391,5 +391,4 @@ public static partial class AstEmitter
             }
         });
     }
-
 }
