@@ -36,18 +36,18 @@ internal sealed class InlineBlocks
         Diagnostics = diagnostics;
         foreach(var declaration in declarations)
         {
-            Walk(declaration.Body);
+            walk(declaration.Body);
         }
 
-        void Walk(StormExpression expression)
+        void walk(StormExpression expression)
         {
             if(expression is StormInlineBlockExpr block)
             {
-                _ = Resolve(block);
+                _ = resolve(block);
                 return;
             }
 
-            IReadOnlyList<StormExpression> children = expression switch
+            var children = expression switch
             {
                 StormSequenceExpr seq => seq.Elements,
                 StormAlternationExpr alt => alt.Alternatives,
@@ -62,32 +62,32 @@ internal sealed class InlineBlocks
             };
             foreach(var child in children)
             {
-                Walk(child);
+                walk(child);
             }
         }
 
-        void Error(StormInlineBlockExpr block, string message, string? id = null)
+        void error(StormInlineBlockExpr block, string message, string? id = null)
         {
             diagnostics.Add(new StormDiagnostic(id ?? StormDiagnosticIds.STORM_INLINE_PREFIX_MISMATCH, StormDiagnosticSeverity.Error, message, null, block.Line, block.Column));
         }
 
-        ResolvedBlock? Resolve(StormInlineBlockExpr block)
+        ResolvedBlock? resolve(StormInlineBlockExpr block)
         {
             if(block.Prefix is not StormReferenceExpr reference)
             {
-                Error(block, "Inline block prefix must be a rule reference. Anonymous inline prefixes are not supported.");
+                error(block, "Inline block prefix must be a rule reference. Anonymous inline prefixes are not supported.");
                 return null;
             }
 
             if(lookup(reference.Name) is not StormRuleDecl prefix)
             {
-                Error(block, $"Inline block prefix '{reference.Name}' does not resolve to a rule", StormDiagnosticIds.STORM_UNDEFINED_REFERENCE);
+                error(block, $"Inline block prefix '{reference.Name}' does not resolve to a rule", StormDiagnosticIds.STORM_UNDEFINED_REFERENCE);
                 return null;
             }
 
             if(prefix.Body is StormAlternationExpr)
             {
-                Error(block, $"Prefix rule '{reference.Name}' has an alternation body; inline block prefix rules must have a single-sequence body");
+                error(block, $"Prefix rule '{reference.Name}' has an alternation body; inline block prefix rules must have a single-sequence body");
                 return null;
             }
 
@@ -99,7 +99,7 @@ internal sealed class InlineBlocks
                 StormRuleDecl target;
                 if(arm.Expression is StormInlineBlockExpr child)
                 {
-                    nested = Resolve(child);
+                    nested = resolve(child);
                     if(nested == null)
                     {
                         continue;
@@ -111,13 +111,13 @@ internal sealed class InlineBlocks
                 {
                     if(lookup(name.Name) is not StormRuleDecl rule)
                     {
-                        Error(block, $"Arm '{arm.AlternativeName}' in inline block references '{name.Name}', which does not resolve to a rule", StormDiagnosticIds.STORM_UNDEFINED_REFERENCE);
+                        error(block, $"Arm '{arm.AlternativeName}' in inline block references '{name.Name}', which does not resolve to a rule", StormDiagnosticIds.STORM_UNDEFINED_REFERENCE);
                         continue;
                     }
 
                     if(rule.Body is StormAlternationExpr)
                     {
-                        Error(block, $"Arm '{arm.AlternativeName}' in inline block references rule '{name.Name}' which has an alternation body; arm rules must have a single-sequence body");
+                        error(block, $"Arm '{arm.AlternativeName}' in inline block references rule '{name.Name}' which has an alternation body; arm rules must have a single-sequence body");
                         continue;
                     }
 
@@ -125,7 +125,7 @@ internal sealed class InlineBlocks
                 }
                 else
                 {
-                    Error(block, $"Arm '{arm.AlternativeName}' must reference a rule or an inline block.");
+                    error(block, $"Arm '{arm.AlternativeName}' must reference a rule or an inline block.");
                     continue;
                 }
 
@@ -134,11 +134,11 @@ internal sealed class InlineBlocks
                 {
                     if(nested == null)
                     {
-                        Error(block, $"Arm '{arm.AlternativeName}' in inline block references rule '{target.Name}' which does not begin with prefix rule '{reference.Name}'.");
+                        error(block, $"Arm '{arm.AlternativeName}' in inline block references rule '{target.Name}' which does not begin with prefix rule '{reference.Name}'.");
                         continue;
                     }
 
-                    Error(nested.Syntax, $"Arm '{arm.AlternativeName}' is a nested inline block whose prefix rule '{target.Name}' does not begin with the enclosing prefix rule '{reference.Name}'.");
+                    error(nested.Syntax, $"Arm '{arm.AlternativeName}' is a nested inline block whose prefix rule '{target.Name}' does not begin with the enclosing prefix rule '{reference.Name}'.");
                     // The early graph can still walk the entire nested prefix conservatively.
                     binding = default;
                 }

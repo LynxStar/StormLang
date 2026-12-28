@@ -40,13 +40,16 @@ public static partial class ParserEmitter
     private static List<NodeSlot> ProjectSlots(CapturePlan.NodeShape row, Dictionary<ExpressionIR, ExpressionIR> map)
     {
         // Remap only source identities, including those inside group structs.
-        Capture Project(Capture member) => member with
+        Capture project(Capture member)
         {
-            Source = member.Source != null && map.TryGetValue(member.Source, out var parsed) ? parsed : member.Source,
-            Group = member.Group is { } group ? group with { Fields = group.Fields.Select(Project).ToList() } : null,
-        };
+            return member with
+            {
+                Source = member.Source != null && map.TryGetValue(member.Source, out var parsed) ? parsed : member.Source,
+                Group = member.Group is { } group ? group with { Fields = group.Fields.Select(project).ToList() } : null,
+            };
+        }
 
-        return row.Slots.Select(slot => new NodeSlot(Project(slot.Member))).ToList();
+        return row.Slots.Select(slot => new NodeSlot(project(slot.Member))).ToList();
     }
 
     private static void ResolveAll(Dictionary<ExpressionIR, ExpressionIR> map, Func<ExpressionIR, ExpressionIR> resolve)

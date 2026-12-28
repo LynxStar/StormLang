@@ -75,9 +75,15 @@ internal sealed class EmittedNames
         }
     }
 
-    internal static IReadOnlyDictionary<string, string> Of(StormGrammar grammar) => new EmittedNames(grammar).Declarations;
+    internal static IReadOnlyDictionary<string, string> Of(StormGrammar grammar)
+    {
+        return new EmittedNames(grammar).Declarations;
+    }
 
-    private static bool IsToken(StormDeclaration declaration) => declaration is StormTokenDecl or StormHiddenTokenDecl;
+    private static bool IsToken(StormDeclaration declaration)
+    {
+        return declaration is StormTokenDecl or StormHiddenTokenDecl;
+    }
 
     private bool CanReserveTokenKind(string name)
     {
@@ -142,11 +148,17 @@ internal sealed class EmittedNames
         return stem.ToString();
     }
 
-    internal static string BaseNode(string rule) => rule + "Node";
+    internal static string BaseNode(string rule)
+    {
+        return rule + "Node";
+    }
 
     internal const string DefaultAlternative = "Default";
 
-    internal static string Subtype(string rule, string? alternative) => (alternative ?? DefaultAlternative) + BaseNode(rule);
+    internal static string Subtype(string rule, string? alternative)
+    {
+        return (alternative ?? DefaultAlternative) + BaseNode(rule);
+    }
 
     // Alias allocation also reserves historical spellings (including Default for
     // a shared node or an inline block), so existing qualified APIs never move.

@@ -42,7 +42,7 @@ public static class TraitIRBuilder
 
         // Resolve parents before constructing a child, including forward references
         // through multiple levels of composition. Declaration validation rejects cycles.
-        TraitIR Resolve(string name)
+        TraitIR resolve(string name)
         {
             if(resolved.TryGetValue(name, out var trait))
             {
@@ -53,18 +53,18 @@ public static class TraitIRBuilder
             var fields = declaration.Fields.Select(field => new TraitFieldIR(
                 field.FieldName, EmittedNames.Of(identifiers, field.TypeName),
                 grammar.LookupByName(field.TypeName) is StormTokenDecl or StormHiddenTokenDecl, field.Cardinality)).ToList();
-            var parents = declaration.ComposedTraits.Distinct().Select(Resolve).ToList();
+            var parents = declaration.ComposedTraits.Distinct().Select(resolve).ToList();
             return resolved[name] = new TraitIR(EmittedNames.Of(identifiers, name), fields, parents, name);
         }
 
-        var traits = declarations.Select(trait => Resolve(trait.Name)).ToList();
+        var traits = declarations.Select(trait => resolve(trait.Name)).ToList();
         var bindings = new Dictionary<string, List<TraitIR>>();
         var origins = new Dictionary<(string, TraitIR), StormRuleDecl>();
         foreach(var rule in grammar.Declarations.OfType<StormRuleDecl>())
         {
             if(rule.TraitBindings is { Count: > 0 } names)
             {
-                Bind(rule, names, rule);
+                bind(rule, names, rule);
             }
 
             foreach(var alternative in Alternatives(rule))
@@ -75,34 +75,34 @@ public static class TraitIRBuilder
                     var inherited = (rule.TraitBindings ?? []).Concat(named?.TraitBindings ?? []).Distinct().ToList();
                     if(inherited.Count != 0 && grammar.InlineBlocks.Find(block) is { } plan)
                     {
-                        Propagate(plan, inherited, rule);
+                        propagate(plan, inherited, rule);
                     }
                 }
                 else if(named?.TraitBindings is { Count: > 0 } local)
                 {
-                    Bind(rule, local, rule, named.AlternativeName);
+                    bind(rule, local, rule, named.AlternativeName);
                 }
             }
         }
 
         return new BuildResult(traits, bindings.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<TraitIR>)pair.Value), origins);
 
-        void Propagate(ResolvedBlock block, IReadOnlyList<string> names, StormRuleDecl origin)
+        void propagate(ResolvedBlock block, IReadOnlyList<string> names, StormRuleDecl origin)
         {
             foreach(var arm in block.Arms)
             {
                 if(arm.Nested != null)
                 {
-                    Propagate(arm.Nested, names, origin);
+                    propagate(arm.Nested, names, origin);
                 }
                 else
                 {
-                    Bind(arm.Target, names, origin);
+                    bind(arm.Target, names, origin);
                 }
             }
         }
 
-        void Bind(StormRuleDecl target, IReadOnlyList<string> names, StormRuleDecl origin, string? alternative = null)
+        void bind(StormRuleDecl target, IReadOnlyList<string> names, StormRuleDecl origin, string? alternative = null)
         {
             alternative ??= (target.Body as StormNamedAlternative)?.AlternativeName;
             var key = EmittedNames.Of(identifiers, target.Name);
@@ -129,6 +129,8 @@ public static class TraitIRBuilder
         }
     }
 
-    internal static IReadOnlyList<StormExpression> Alternatives(StormRuleDecl rule) =>
-        rule.Body is StormAlternationExpr choice ? choice.Alternatives : [rule.Body];
+    internal static IReadOnlyList<StormExpression> Alternatives(StormRuleDecl rule)
+    {
+        return rule.Body is StormAlternationExpr choice ? choice.Alternatives : [rule.Body];
+    }
 }

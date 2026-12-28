@@ -40,7 +40,7 @@ public static class TraitValidationPass
         var checkedFields = new Dictionary<string, Dictionary<string, StormTraitField>>();
         foreach(var trait in traits.Values)
         {
-            _ = Fields(trait);
+            _ = collectFields(trait);
         }
 
         foreach(var rule in grammar.Declarations.OfType<StormRuleDecl>())
@@ -48,10 +48,10 @@ public static class TraitValidationPass
             var alternatives = TraitIRBuilder.Alternatives(rule);
             if(rule.TraitBindings is { Count: > 0 } bindings)
             {
-                CheckNames(bindings, rule, $"rule '{rule.Name}'");
+                checkNames(bindings, rule, $"rule '{rule.Name}'");
                 if(rule.Body is StormAlternationExpr && alternatives.Any(alt => alt is StormNamedAlternative))
                 {
-                    Error(rule, StormDiagnosticIds.STORM_TRAIT_MULTI_ALT,
+                    error(rule, StormDiagnosticIds.STORM_TRAIT_MULTI_ALT,
                         $"Rule '{rule.Name}' has named alternatives and cannot bind traits");
                 }
             }
@@ -60,32 +60,32 @@ public static class TraitValidationPass
             {
                 if(named.TraitBindings is { Count: > 0 } local)
                 {
-                    CheckNames(local, rule, $"alternative '{named.AlternativeName}' of rule '{rule.Name}'");
+                    checkNames(local, rule, $"alternative '{named.AlternativeName}' of rule '{rule.Name}'");
                 }
             }
         }
 
         return diagnostics;
 
-        void Error(StormDeclaration declaration, string id, string message)
+        void error(StormDeclaration declaration, string id, string message)
         {
             diagnostics.Add(new StormDiagnostic(id, StormDiagnosticSeverity.Error, message,
                 grammar.DeclarationPaths[declaration], declaration.Line, declaration.Column));
         }
 
-        void CheckNames(IReadOnlyList<string> names, StormRuleDecl rule, string site)
+        void checkNames(IReadOnlyList<string> names, StormRuleDecl rule, string site)
         {
             foreach(var name in names)
             {
                 if(!traits.ContainsKey(name))
                 {
-                    Error(rule, StormDiagnosticIds.STORM_TRAIT_BINDING_UNRESOLVED,
+                    error(rule, StormDiagnosticIds.STORM_TRAIT_BINDING_UNRESOLVED,
                         $"Trait binding '{name}' on {site} cannot be resolved to a declared trait");
                 }
             }
         }
 
-        Dictionary<string, StormTraitField> Fields(StormTraitDecl trait)
+        Dictionary<string, StormTraitField> collectFields(StormTraitDecl trait)
         {
             if(checkedFields.TryGetValue(trait.Name, out var cached))
             {
@@ -95,7 +95,7 @@ public static class TraitValidationPass
             var fields = new Dictionary<string, StormTraitField>();
             if(!visiting.Add(trait.Name))
             {
-                Error(trait, StormDiagnosticIds.STORM_TRAIT_FIELD_CONFLICT,
+                error(trait, StormDiagnosticIds.STORM_TRAIT_FIELD_CONFLICT,
                     $"Trait '{trait.Name}' participates in a composition cycle");
                 return fields;
             }
@@ -104,14 +104,14 @@ public static class TraitValidationPass
             {
                 if(!traits.TryGetValue(name, out var parent))
                 {
-                    Error(trait, StormDiagnosticIds.STORM_TRAIT_COMPOSED_UNRESOLVED,
+                    error(trait, StormDiagnosticIds.STORM_TRAIT_COMPOSED_UNRESOLVED,
                         $"Trait '{trait.Name}' composes '{name}' which is not a declared trait");
                     continue;
                 }
 
-                foreach(var field in Fields(parent).Values)
+                foreach(var field in collectFields(parent).Values)
                 {
-                    Merge(field);
+                    merge(field);
                 }
             }
 
@@ -120,29 +120,29 @@ public static class TraitValidationPass
             {
                 if(grammar.LookupByName(field.TypeName) is not (StormRuleDecl or StormTokenDecl or StormHiddenTokenDecl))
                 {
-                    Error(trait, StormDiagnosticIds.STORM_TRAIT_FIELD_UNRESOLVED,
+                    error(trait, StormDiagnosticIds.STORM_TRAIT_FIELD_UNRESOLVED,
                         $"Trait field type '{field.TypeName}' in trait '{trait.Name}' cannot be resolved to a token or rule");
                 }
 
                 var member = CapturePlan.PascalCase(field.FieldName);
                 if(!own.Add(member))
                 {
-                    Error(trait, StormDiagnosticIds.STORM_TRAIT_FIELD_CONFLICT,
+                    error(trait, StormDiagnosticIds.STORM_TRAIT_FIELD_CONFLICT,
                         $"Trait '{trait.Name}' declares the member '{member}' more than once");
                 }
 
-                Merge(field);
+                merge(field);
             }
 
             _ = visiting.Remove(trait.Name);
             return checkedFields[trait.Name] = fields;
 
-            void Merge(StormTraitField field)
+            void merge(StormTraitField field)
             {
                 if(fields.TryGetValue(field.FieldName, out var existing) &&
                     (existing.TypeName != field.TypeName || existing.Cardinality != field.Cardinality))
                 {
-                    Error(trait, StormDiagnosticIds.STORM_TRAIT_FIELD_CONFLICT,
+                    error(trait, StormDiagnosticIds.STORM_TRAIT_FIELD_CONFLICT,
                         $"Trait '{trait.Name}' has conflicting definitions for field '{field.FieldName}' from composed traits");
                 }
 
@@ -171,20 +171,20 @@ public static class TraitValidationPass
             var nodes = context.Nodes[rule];
             if(nodes.Shared)
             {
-                Check(rule, rule.Name, null, nodes.Rows.SelectMany(row => row.Properties));
+                check(rule, rule.Name, null, nodes.Rows.SelectMany(row => row.Properties));
             }
             else
             {
                 foreach(var row in nodes.Rows.Where(row => row.Arm == null))
                 {
-                    Check(rule, row.TraitKey(rule.Name), row.Alternative.AlternativeName, row.Properties);
+                    check(rule, row.TraitKey(rule.Name), row.Alternative.AlternativeName, row.Properties);
                 }
             }
         }
 
         return diagnostics;
 
-        void Check(RuleIR rule, string key, string? alternative, IEnumerable<Capture> members)
+        void check(RuleIR rule, string key, string? alternative, IEnumerable<Capture> members)
         {
             if(!context.RuleTraitBindings.TryGetValue(key, out var bindings))
             {
@@ -211,24 +211,24 @@ public static class TraitValidationPass
 
                     if(origin.Name != rule.DisplayName)
                     {
-                        Report(StormDiagnosticIds.STORM_TRAIT_INLINE_ARM_UNSATISFIED,
+                        report(StormDiagnosticIds.STORM_TRAIT_INLINE_ARM_UNSATISFIED,
                             $"Inline arm target rule '{rule.DisplayName}' does not satisfy trait '{trait.DisplayName}' bound on rule '{origin.Name}'");
                         break;
                     }
 
                     if(candidates.FirstOrDefault() is { } actual)
                     {
-                        Report(StormDiagnosticIds.STORM_TRAIT_FIELD_MISMATCH,
+                        report(StormDiagnosticIds.STORM_TRAIT_FIELD_MISMATCH,
                             $"{site} field '{field.FieldName}' has type '{Signature(actual.Type)}' but trait '{trait.DisplayName}' requires '{Signature(expected)}'");
                     }
                     else
                     {
-                        Report(StormDiagnosticIds.STORM_TRAIT_FIELD_MISSING,
+                        report(StormDiagnosticIds.STORM_TRAIT_FIELD_MISSING,
                             $"{site} binds trait '{trait.DisplayName}' but is missing field '{field.FieldName}'");
                     }
                 }
 
-                void Report(string id, string message)
+                void report(string id, string message)
                 {
                     diagnostics.Add(new StormDiagnostic(id, StormDiagnosticSeverity.Error, message,
                         grammar.DeclarationPaths[origin], origin.Line, origin.Column));
@@ -237,11 +237,16 @@ public static class TraitValidationPass
         }
     }
 
-    private static string Signature(CaptureType type) => (type.Symbol ?? "token choice") + (type.Cardinality switch
+    private static string Signature(CaptureType type)
     {
-        StormFieldCardinality.Optional => "?",
-        StormFieldCardinality.ZeroOrMore => "*",
-        StormFieldCardinality.OneOrMore => "+",
-        _ => "",
-    });
+        var suffix = type.Cardinality switch
+        {
+            StormFieldCardinality.Optional => "?",
+            StormFieldCardinality.ZeroOrMore => "*",
+            StormFieldCardinality.OneOrMore => "+",
+            _ => "",
+        };
+
+        return (type.Symbol ?? "token choice") + suffix;
+    }
 }

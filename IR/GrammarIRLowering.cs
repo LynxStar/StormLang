@@ -127,10 +127,10 @@ public static partial class GrammarIRLowering
 
         foreach(var (_, decl) in ruleOrder)
         {
-            CollectAnonymousStringLiterals(decl.Body, CollectLiteral);
+            CollectAnonymousStringLiterals(decl.Body, collectLiteral);
         }
 
-        void CollectLiteral(string literal)
+        void collectLiteral(string literal)
         {
             literals.Collect(literal, emittedNames, tokenIRs);
         }

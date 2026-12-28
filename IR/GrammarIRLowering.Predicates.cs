@@ -47,7 +47,7 @@ public static partial class GrammarIRLowering
             case TokenRefIR reference:
                 if(reference.Token.IsHidden)
                 {
-                    hidden.Add(reference.Token);
+                    _ = hidden.Add(reference.Token);
                 }
 
                 return new TokenMatchIR(offset++, reference.Token, reference.Text);

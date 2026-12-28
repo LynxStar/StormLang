@@ -151,7 +151,10 @@ public sealed class RuleLiteralTokenReuseTests
         Assert.Equal(Enumerable.Range(0, names.Length), names.Select(name => (int)Enum.Parse(kind, name)));
     }
 
-    private static Type TokenKind(Assembly assembly) => assembly.GetType("Test.Generated.TokenKind")!;
+    private static Type TokenKind(Assembly assembly)
+    {
+        return assembly.GetType("Test.Generated.TokenKind")!;
+    }
 
     private static string Lexeme(object? node, string property)
     {
@@ -233,6 +236,9 @@ public sealed class RuleLiteralTokenReuseTests
     {
         public override string Path => "Test.storm";
 
-        public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(grammar);
+        public override SourceText GetText(CancellationToken cancellationToken = default)
+        {
+            return SourceText.From(grammar);
+        }
     }
 }

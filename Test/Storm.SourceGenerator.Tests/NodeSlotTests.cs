@@ -32,7 +32,7 @@ public sealed class NodeSlotTests
     {
         var (alternative, names) = Alternative(shape);
 
-        var slots = AstEmitter.NodeSlots(new RuleIR("Item", [alternative]), alternative, "ItemNode");
+        var slots = AstEmitter.NodeSlots(new RuleIR("Item", [alternative]), alternative);
 
         Assert.Equal(filled, string.Join(" ", slots.Select(slot => slot.Name + (slot.Appends ? "+=" : "=") + names.GetValueOrDefault(slot.Source, "group"))));
     }
@@ -51,7 +51,7 @@ public sealed class NodeSlotTests
         var (first, _) = Alternative(firstShape);
         var (later, names) = Alternative(laterShape);
 
-        var slots = AstEmitter.NodeSlots(new RuleIR("Item", [first, later]), later, "ItemNode");
+        var slots = AstEmitter.NodeSlots(new RuleIR("Item", [first, later]), later);
 
         Assert.Equal(filled, string.Join(" ", slots.Select(slot => slot.Name + (slot.Appends ? "+=" : "=") + names.GetValueOrDefault(slot.Source, "group"))));
     }
@@ -65,9 +65,9 @@ public sealed class NodeSlotTests
         var secondAlternative = new RuleAlternativeIR(null, [new FieldLabelIR("second", second)], second);
         var rule = new RuleIR("Item", [firstAlternative, secondAlternative]);
 
-        Assert.Collection(AstEmitter.NodeSlots(rule, firstAlternative, "ItemNode"),
+        Assert.Collection(AstEmitter.NodeSlots(rule, firstAlternative),
             slot => Assert.Equal(("First", first, false), (slot.Name, slot.Source, slot.Appends)));
-        Assert.Collection(AstEmitter.NodeSlots(rule, secondAlternative, "ItemNode"),
+        Assert.Collection(AstEmitter.NodeSlots(rule, secondAlternative),
             slot => Assert.Equal(("Second", second, false), (slot.Name, slot.Source, slot.Appends)));
     }
 

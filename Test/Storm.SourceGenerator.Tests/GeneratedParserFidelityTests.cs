@@ -180,7 +180,7 @@ public sealed class GeneratedParserFidelityTests
         {
             using var start = new Barrier(2);
 
-            Task ParseRepeatedly(string input, string node, int end, int farthest)
+            Task parseRepeatedly(string input, string node, int end, int farthest)
             {
                 return Task.Factory.StartNew(() =>
                 {
@@ -197,8 +197,8 @@ public sealed class GeneratedParserFidelityTests
             }
 
             await Task.WhenAll(
-                ParseRepeatedly(" a<b; ", "OpenOuterNode", 1, 3),
-                ParseRepeatedly("x<y>,)", "ClosedOuterNode", 6, 6));
+                parseRepeatedly(" a<b; ", "OpenOuterNode", 1, 3),
+                parseRepeatedly("x<y>,)", "ClosedOuterNode", 6, 6));
         }
     }
 

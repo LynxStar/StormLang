@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Storm.SourceGenerator.IR;
@@ -248,10 +247,12 @@ public static partial class AstEmitter
         return writer.ToString();
     }
 
-    private static bool AstFileUsesLinq(EmissionContext context) =>
-        context.EmitObsoleteShims && context.Nodes.Values.SelectMany(nodes => nodes.Rows)
+    private static bool AstFileUsesLinq(EmissionContext context)
+    {
+        return context.EmitObsoleteShims && context.Nodes.Values.SelectMany(nodes => nodes.Rows)
             .SelectMany(row => row.Properties).Any(property => property.IsList && property.Group != null
                 && property.Group.Fields.Any(field => field.Source is RuleRefIR && !field.IsList && !field.IsNullable));
+    }
 
     /// <summary>
     /// Emits the AST node type(s) for a single rule.
@@ -264,7 +265,7 @@ public static partial class AstEmitter
             var properties = nodes.Rows.SelectMany(row => row.Properties)
                 .GroupBy(property => property.Name).Select(group => group.First()).ToList();
             var first = nodes.Rows.FirstOrDefault();
-            EmitSealedNode(writer, nodes.BaseType, BaseWithTraits("SyntaxNode", rule.Name),
+            EmitSealedNode(writer, nodes.BaseType, baseWithTraits("SyntaxNode", rule.Name),
                 properties, context.EmitObsoleteShims, first?.Discriminator == null ? null : nodes.Rows);
             return;
         }
@@ -274,12 +275,12 @@ public static partial class AstEmitter
         {
             writer.WriteEmptyLine();
             var implements = row.Arm == null
-                ? BaseWithTraits(nodes.BaseType, row.TraitKey(rule.Name))
+                ? baseWithTraits(nodes.BaseType, row.TraitKey(rule.Name))
                 : nodes.BaseType;
             EmitSealedNode(writer, row.TypeName, implements, row.Properties, context.EmitObsoleteShims);
         }
 
-        string BaseWithTraits(string baseType, string key)
+        string baseWithTraits(string baseType, string key)
         {
             return context.RuleTraitBindings.TryGetValue(key, out var traits) && traits.Count > 0
                 ? baseType + ", " + string.Join(", ", traits.Select(trait => $"I{trait.Name}Node").Distinct())

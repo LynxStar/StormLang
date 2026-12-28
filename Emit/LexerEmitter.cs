@@ -188,7 +188,6 @@ public static class LexerEmitter
     {
         var byFile = tokens.Where(token => token.DeclarationFile != null).GroupBy(token => token.DeclarationFile!);
         writer.WriteBlock("public static bool IsDeclaredIn(TokenKind kind, string? grammarFile)", () =>
-        {
             writer.WriteBlock("switch (kind)", () =>
             {
                 foreach(var group in byFile)
@@ -205,8 +204,7 @@ public static class LexerEmitter
                 }
 
                 writer.WriteLine("default: return false;");
-            });
-        });
+            }));
     }
 
     // ── Unified Equivalence Class Computation ───────────────────────

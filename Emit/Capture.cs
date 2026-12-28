@@ -14,15 +14,20 @@ internal enum CaptureKind
 // Preserve grammar identity for trait checks even where two captures share C# storage.
 internal readonly record struct CaptureType(CaptureKind Kind, string? Symbol, StormFieldCardinality Cardinality)
 {
-    internal static CaptureType For(TraitFieldIR field) =>
-        new(field.IsToken ? CaptureKind.Token : CaptureKind.Rule, field.TypeName, field.Cardinality);
-
-    internal static CaptureType For(ExpressionIR? source, StormFieldCardinality cardinality) => source switch
+    internal static CaptureType For(TraitFieldIR field)
     {
-        RuleRefIR rule => new(CaptureKind.Rule, rule.Rule.Name, cardinality),
-        TokenRefIR token => new(CaptureKind.Token, token.Token.Name, cardinality),
-        _ => new(CaptureKind.Token, null, cardinality),
-    };
+        return new(field.IsToken ? CaptureKind.Token : CaptureKind.Rule, field.TypeName, field.Cardinality);
+    }
+
+    internal static CaptureType For(ExpressionIR? source, StormFieldCardinality cardinality)
+    {
+        return source switch
+        {
+            RuleRefIR rule => new(CaptureKind.Rule, rule.Rule.Name, cardinality),
+            TokenRefIR token => new(CaptureKind.Token, token.Token.Name, cardinality),
+            _ => new(CaptureKind.Token, null, cardinality),
+        };
+    }
 
     internal bool IsList => Cardinality is StormFieldCardinality.ZeroOrMore or StormFieldCardinality.OneOrMore;
     internal bool IsNullable => Cardinality == StormFieldCardinality.Optional;
@@ -37,7 +42,10 @@ internal readonly record struct CaptureType(CaptureKind Kind, string? Symbol, St
         _ => "Token",
     };
 
-    internal string Render() => IsList ? $"ImmutableArray<{ElementName}>" : ElementName + (IsNullable ? "?" : "");
+    internal string Render()
+    {
+        return IsList ? $"ImmutableArray<{ElementName}>" : ElementName + (IsNullable ? "?" : "");
+    }
 }
 
 // A row owns the public properties. A group owns its fields. Both lists are in child

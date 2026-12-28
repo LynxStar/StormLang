@@ -24,26 +24,26 @@ internal static class NodeNameValidation
             var nodes = context.Nodes[rule];
             var declaration = declarations[rule.DisplayName];
 
-            void Report(string message)
+            void report(string message)
             {
                 diagnostics.Add(new StormDiagnostic(StormDiagnosticIds.STORM_DUPLICATE_NAME, StormDiagnosticSeverity.Error,
                     message, grammar.DeclarationPaths[declaration], declaration.Line, declaration.Column));
             }
 
-            void Declare(string name)
+            void declare(string name)
             {
                 if(!types.Add(name))
                 {
-                    Report($"Rule '{rule.DisplayName}' would declare the node type '{name}' more than once in this grammar. Give rules and alternatives distinct names.");
+                    report($"Rule '{rule.DisplayName}' would declare the node type '{name}' more than once in this grammar. Give rules and alternatives distinct names.");
                 }
             }
 
-            Declare(nodes.BaseType);
+            declare(nodes.BaseType);
             foreach(var row in nodes.Rows)
             {
                 if(!nodes.Shared)
                 {
-                    Declare(row.TypeName);
+                    declare(row.TypeName);
                 }
 
                 foreach(var property in row.Properties)
@@ -51,7 +51,7 @@ internal static class NodeNameValidation
                     var name = property.Name;
                     if(name == row.TypeName || name is "Children" or "Span" || (row.Discriminator != null && name == "__StormAlternative"))
                     {
-                        Report($"Rule '{rule.DisplayName}' cannot declare a capture named '{name}' on '{row.TypeName}'. Choose a different label.");
+                        report($"Rule '{rule.DisplayName}' cannot declare a capture named '{name}' on '{row.TypeName}'. Choose a different label.");
                     }
                 }
             }

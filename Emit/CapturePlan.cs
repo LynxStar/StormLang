@@ -20,7 +20,10 @@ internal static partial class CapturePlan
         RuleAlternativeIR Alternative, InlineArmIR? Arm, string TypeName, int? Discriminator,
         List<Capture> Properties)
     {
-        internal string TraitKey(string ruleName) => $"{ruleName}.{Alternative.AlternativeName ?? EmittedNames.DefaultAlternative}";
+        internal string TraitKey(string ruleName)
+        {
+            return $"{ruleName}.{Alternative.AlternativeName ?? EmittedNames.DefaultAlternative}";
+        }
 
         internal IReadOnlyList<NodeSlot> Slots { get; } = Properties.Where(property => property.Source != null)
             .Select(property => new NodeSlot(property)).ToList();
@@ -113,18 +116,23 @@ internal static partial class CapturePlan
         return shapes;
     }
 
-    private static string GroupShape(IReadOnlyList<Capture> fields) =>
-        string.Join(";", fields.Select(field => field.Group is { } group
+    private static string GroupShape(IReadOnlyList<Capture> fields)
+    {
+        return string.Join(";", fields.Select(field => field.Group is { } group
             ? $"{field.Name}:{field.Type.Cardinality}({GroupShape(group.Fields)})"
             : $"{field.Name}:{field.Type.Kind}:{field.Type.Storage.Symbol}:{field.Type.Storage.Cardinality}"));
+    }
 
-    private static Cardinality Modifier(ExpressionIR expression) => expression switch
+    private static Cardinality Modifier(ExpressionIR expression)
     {
-        OptionalIR => Cardinality.Optional,
-        ZeroOrMoreIR => Cardinality.ZeroOrMore,
-        OneOrMoreIR => Cardinality.OneOrMore,
-        _ => Cardinality.One,
-    };
+        return expression switch
+        {
+            OptionalIR => Cardinality.Optional,
+            ZeroOrMoreIR => Cardinality.ZeroOrMore,
+            OneOrMoreIR => Cardinality.OneOrMore,
+            _ => Cardinality.One,
+        };
+    }
 
     private static List<Capture> CollectProperties(RuleAlternativeIR alt, string nodeTypeName,
         Func<int, IReadOnlyList<Capture>, string>? groupName = null)
