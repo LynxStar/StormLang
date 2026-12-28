@@ -1,10 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace Storm.SourceGenerator.Frontend;
 
 /// <summary>
 /// Formats a <see cref="StormFile"/> AST back to Storm source text.
-/// Supports mode declarations and action clauses for round-trip testing.
 /// </summary>
 public static class StormPrettyPrinter
 {
@@ -63,7 +65,7 @@ public static class StormPrettyPrinter
             StormTokenDecl token => $"{indent}token {token.Name} = {PrintExpression(token.Body)}{PrintActionClause(token.Action)};\n",
             StormFragmentDecl fragment => $"{indent}fragment {fragment.Name} = {PrintExpression(fragment.Body)};\n",
             StormHiddenTokenDecl hidden => $"{indent}hidden token {hidden.Name} = {PrintExpression(hidden.Body)}{PrintActionClause(hidden.Action)};\n",
-            _ => ""
+            _ => throw new NotSupportedException($"Cannot print declaration type '{decl.GetType().Name}'.")
         };
     }
 
@@ -72,11 +74,7 @@ public static class StormPrettyPrinter
         var sb = new StringBuilder();
         _ = sb.Append($"{indent}trait {trait.Name}");
 
-        if(trait.ComposedTraits.Count > 0)
-        {
-            _ = sb.Append(" : ");
-            _ = sb.Append(string.Join(", ", trait.ComposedTraits));
-        }
+        _ = sb.Append(PrintTraitList(trait.ComposedTraits));
 
         if(trait.Fields.Count > 0)
         {
@@ -93,10 +91,11 @@ public static class StormPrettyPrinter
                 _ = sb.Append($"{field.FieldName}:{field.TypeName}");
                 _ = sb.Append(field.Cardinality switch
                 {
+                    StormFieldCardinality.One => "",
                     StormFieldCardinality.Optional => "?",
                     StormFieldCardinality.ZeroOrMore => "*",
                     StormFieldCardinality.OneOrMore => "+",
-                    _ => ""
+                    _ => throw new NotSupportedException($"Cannot print field cardinality '{field.Cardinality}'.")
                 });
             }
         }
@@ -114,16 +113,13 @@ public static class StormPrettyPrinter
             _ = sb.Append($"{indent}@memo\n");
         }
 
-        _ = sb.Append($"{indent}rule {rule.Name}");
-
-        if(rule.TraitBindings is { Count: > 0 })
-        {
-            _ = sb.Append(" : ");
-            _ = sb.Append(string.Join(", ", rule.TraitBindings));
-        }
-
-        _ = sb.Append($" = {PrintExpression(rule.Body)};\n");
+        _ = sb.Append($"{indent}rule {rule.Name}{PrintTraitList(rule.TraitBindings)} = {PrintExpression(rule.Body)};\n");
         return sb.ToString();
+    }
+
+    private static string PrintTraitList(IReadOnlyList<string>? traits)
+    {
+        return traits is { Count: > 0 } ? $" : {string.Join(", ", traits)}" : "";
     }
 
     private static string PrintModeDecl(StormModeDecl mode, string indent)
@@ -147,7 +143,8 @@ public static class StormPrettyPrinter
         {
             StormAlternationExpr alt => PrintAlternation(alt),
             StormSequenceExpr seq => PrintSequence(seq),
-            StormNamedAlternative named => $"{PrintExpression(named.Expression)} as {named.AlternativeName}",
+            StormNamedAlternative named => $"{PrintExpression(named.Expression)} as {named.AlternativeName}{PrintTraitList(named.TraitBindings)}",
+            StormInlineBlockExpr block => PrintInlineBlock(block),
             StormLabeledExpr labeled => $"{labeled.Label}:{PrintPostfix(labeled.Element)}",
             StormOptionalExpr opt => $"{PrintPostfix(opt.Inner)}?",
             StormZeroOrMoreExpr zom => $"{PrintPostfix(zom.Inner)}*",
@@ -159,8 +156,18 @@ public static class StormPrettyPrinter
             StormRegexLiteralExpr regex => $"`{regex.Pattern}`",
             StormReferenceExpr refExpr => refExpr.Name,
             StormQualifiedReferenceExpr qref => $"{qref.Qualifier}.{qref.Name}",
-            _ => ""
+            _ => throw new NotSupportedException($"Cannot print expression type '{expr.GetType().Name}'.")
         };
+    }
+
+    private static string PrintInlineBlock(StormInlineBlockExpr block)
+    {
+        var arms = block.Arms.Select(arm =>
+        {
+            var label = arm.Label == null ? "" : $"{arm.Label}:";
+            return $"{label}{PrintExpression(arm.Expression)} as {arm.AlternativeName}";
+        });
+        return $"inline {PrintExpression(block.Prefix)}: {{ {string.Join(", ", arms)} }}";
     }
 
     /// <summary>
@@ -214,9 +221,10 @@ public static class StormPrettyPrinter
     {
         return action switch
         {
+            null => "",
             StormPushAction push => $" => push {push.ModeName}",
             StormPopAction => " => pop",
-            _ => ""
+            _ => throw new NotSupportedException($"Cannot print mode action type '{action.GetType().Name}'.")
         };
     }
 

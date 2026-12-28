@@ -1,3 +1,4 @@
+using Storm.SourceGenerator.Diagnostics;
 using Storm.SourceGenerator.Frontend;
 
 namespace Storm.SourceGenerator.Tests;
@@ -5,6 +6,61 @@ namespace Storm.SourceGenerator.Tests;
 [Trait("Tier", "1")]
 public sealed class StormPrettyPrinterTests
 {
+    [Fact]
+    public void AnInlineBlockSurvivesARoundTrip()
+    {
+        var file = RoundTrip("""token A="a"; rule P=A; rule Foo=P A; rule R=inline P: { Foo as Arm };""");
+
+        Assert.Equal(["A", "P", "Foo", "R"], file.Declarations.Select(decl => decl.Name));
+        var block = Assert.IsType<StormInlineBlockExpr>(file.Declarations[3].Body);
+        Assert.Equal(new StormReferenceExpr("P"), block.Prefix);
+        Assert.Equal(new StormInlineArm(new StormReferenceExpr("Foo"), "Arm", null), Assert.Single(block.Arms));
+    }
+
+    [Fact]
+    public void NestedInlineArmsKeepTheirOrderAndLabels()
+    {
+        var file = RoundTrip("rule R = inline P: { first:Foo as First, second:inline Q: { rest:Bar as Leaf } as Nested, };");
+
+        var block = Assert.IsType<StormInlineBlockExpr>(Assert.Single(file.Declarations).Body);
+        Assert.Equal(2, block.Arms.Count);
+        Assert.Equal(new StormInlineArm(new StormReferenceExpr("Foo"), "First", "first"), block.Arms[0]);
+        Assert.Equal(("second", "Nested"), (block.Arms[1].Label, block.Arms[1].AlternativeName));
+        var nested = Assert.IsType<StormInlineBlockExpr>(block.Arms[1].Expression);
+        Assert.Equal(new StormReferenceExpr("Q"), nested.Prefix);
+        Assert.Equal(new StormInlineArm(new StormReferenceExpr("Bar"), "Leaf", "rest"), Assert.Single(nested.Arms));
+    }
+
+    [Fact]
+    public void ABindingOnANamedAlternativeSurvivesARoundTrip()
+    {
+        var file = RoundTrip("""token A="a"; token B="b"; trait T=x:A; rule R=x:A as First : T | B as Second;""");
+
+        Assert.Equal(["A", "B", "T", "R"], file.Declarations.Select(decl => decl.Name));
+        var trait = Assert.IsType<StormTraitDecl>(file.Declarations[2]);
+        Assert.Equal(new StormTraitField("x", "A", StormFieldCardinality.One), Assert.Single(trait.Fields));
+        var rule = Assert.IsType<StormRuleDecl>(file.Declarations[3]);
+        Assert.Null(rule.TraitBindings);
+        var alternatives = Assert.IsType<StormAlternationExpr>(rule.Body).Alternatives;
+        Assert.Collection(alternatives, first =>
+        {
+            var named = Assert.IsType<StormNamedAlternative>(first);
+            Assert.Equal("First", named.AlternativeName);
+            Assert.Equal(new StormLabeledExpr("x", new StormReferenceExpr("A")), named.Expression);
+            Assert.Equal(["T"], named.TraitBindings);
+        }, second => Assert.Equal(new StormNamedAlternative(new StormReferenceExpr("B"), "Second"), second));
+    }
+
+    [Fact]
+    public void AnUnsupportedSyntaxFormFailsVisibly()
+    {
+        var expression = new UnhandledExpression();
+        var file = new StormFile(null, [], [new StormRuleDecl("R", expression, 0, 1, 1)]);
+
+        var error = Assert.Throws<NotSupportedException>(() => StormPrettyPrinter.Print(file));
+        Assert.Contains(nameof(UnhandledExpression), error.Message);
+    }
+
     [Fact]
     public void EveryPrintedLineEndsInLineFeedAlone_WhateverTheHostsNewLine()
     {
@@ -38,4 +94,21 @@ public sealed class StormPrettyPrinterTests
             + "trait Numbered = value:DIGIT+;\n\n@memo\nrule Thing : Numbered = OPEN CLOSE;\n",
             printed);
     }
+
+    private static StormFile RoundTrip(string input)
+    {
+        return Parse(StormPrettyPrinter.Print(Parse(input)));
+    }
+
+    private static StormFile Parse(string input)
+    {
+        var source = new StormSourceText("test.storm", input);
+        var diagnostics = new List<StormDiagnostic>();
+        var tokens = StormLexer.Tokenize(source, diagnostics);
+        var file = StormParser.Parse(tokens, source, diagnostics);
+        Assert.Empty(diagnostics);
+        return file;
+    }
+
+    private sealed record UnhandledExpression : StormExpression;
 }
