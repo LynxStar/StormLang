@@ -62,20 +62,20 @@ public class ParserEmitterDiagnosticTests
     // ---------------------------------------------------------------
 
     [Fact]
-    public void EmitParser_HasThreadStaticSourcePathField()
+    public void EmitParser_StoresSourcePathPerParseWithoutThreadStaticFields()
     {
-        // The emitted parser should declare a [ThreadStatic] _sourcePath field
-        Assert.Contains("[ThreadStatic] private static string? _sourcePath;", output);
+        Assert.DoesNotContain("ThreadStatic", output);
+        Assert.Contains("private readonly string? _sourcePath;", output);
     }
 
     // ---------------------------------------------------------------
-    //  Init method stores source path (Requirement 1.3)
+    //  Constructor stores source path (Requirement 1.3)
     // ---------------------------------------------------------------
 
     [Fact]
-    public void EmitParser_InitMethod_StoresSourcePath()
+    public void EmitParser_Constructor_StoresSourcePath()
     {
-        // The Init method should store ts.Source.Path into _sourcePath
+        // The constructor should store ts.Source.Path into _sourcePath
         Assert.Contains("_sourcePath = ts.Source.Path;", output);
     }
 
@@ -97,7 +97,7 @@ public class ParserEmitterDiagnosticTests
     public void EmitParser_RequireMethod_PassesSourcePathAsSecondArgument()
     {
         // Verify _sourcePath is passed in the Require method's diagnostics call
-        var requireIndex = output.IndexOf("private static Token Require(int kind)");
+        var requireIndex = output.IndexOf("private Token Require(int kind)");
         Assert.True(requireIndex >= 0, "Require method not found");
 
         var requireBody = output.Substring(requireIndex, 500);
@@ -107,7 +107,7 @@ public class ParserEmitterDiagnosticTests
     [Fact]
     public void EmitParser_RequireMethod_PassesCurStartLineAsThirdArgument()
     {
-        var requireIndex = output.IndexOf("private static Token Require(int kind)");
+        var requireIndex = output.IndexOf("private Token Require(int kind)");
         Assert.True(requireIndex >= 0, "Require method not found");
 
         var requireBody = output.Substring(requireIndex, 500);
@@ -117,7 +117,7 @@ public class ParserEmitterDiagnosticTests
     [Fact]
     public void EmitParser_RequireMethod_PassesCurStartColumnAsFourthArgument()
     {
-        var requireIndex = output.IndexOf("private static Token Require(int kind)");
+        var requireIndex = output.IndexOf("private Token Require(int kind)");
         Assert.True(requireIndex >= 0, "Require method not found");
 
         var requireBody = output.Substring(requireIndex, 500);
@@ -141,7 +141,7 @@ public class ParserEmitterDiagnosticTests
     [Fact]
     public void EmitParser_ErrorMethod_PassesSourcePathAsSecondArgument()
     {
-        var errorIndex = output.IndexOf("private static void Error(string message)");
+        var errorIndex = output.IndexOf("private void Error(string message)");
         Assert.True(errorIndex >= 0, "Error method not found");
 
         var errorBody = output.Substring(errorIndex, 400);
@@ -151,7 +151,7 @@ public class ParserEmitterDiagnosticTests
     [Fact]
     public void EmitParser_ErrorMethod_PassesCurStartLineAsThirdArgument()
     {
-        var errorIndex = output.IndexOf("private static void Error(string message)");
+        var errorIndex = output.IndexOf("private void Error(string message)");
         Assert.True(errorIndex >= 0, "Error method not found");
 
         var errorBody = output.Substring(errorIndex, 400);
@@ -161,7 +161,7 @@ public class ParserEmitterDiagnosticTests
     [Fact]
     public void EmitParser_ErrorMethod_PassesCurStartColumnAsFourthArgument()
     {
-        var errorIndex = output.IndexOf("private static void Error(string message)");
+        var errorIndex = output.IndexOf("private void Error(string message)");
         Assert.True(errorIndex >= 0, "Error method not found");
 
         var errorBody = output.Substring(errorIndex, 400);
@@ -187,7 +187,7 @@ public class ParserEmitterDiagnosticTests
     {
         // The Error method should not embed position in the message string
         // The message should be just $"{message}" without appended position info
-        var errorIndex = output.IndexOf("private static void Error(string message)");
+        var errorIndex = output.IndexOf("private void Error(string message)");
         Assert.True(errorIndex >= 0, "Error method not found");
 
         var errorBody = output.Substring(errorIndex, 400);

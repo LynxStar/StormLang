@@ -973,7 +973,7 @@ public class StormAnonymousGroupsPropertyTests
         {
             var context = Describe(built);
             var parser = EmitParser(built);
-            var method = ExtractBalanced(parser, $"private static {built.NodeName}? _Parse{built.RuleName}");
+            var method = ExtractBalanced(parser, $"private {built.NodeName}? _Parse{built.RuleName}");
             var group = built.Groups[0];
 
             AssertContains(method, $"ImmutableArray.CreateBuilder<{group.StructName}>()", context);

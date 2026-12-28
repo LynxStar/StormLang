@@ -504,7 +504,7 @@ public class EmitterTests
         var output = ParserEmitter.Emit(ctx);
 
         // Extract the internal _ParseStmt method to check its body specifically
-        var methodStart = output.IndexOf("private static StmtNode? _ParseStmt()");
+        var methodStart = output.IndexOf("private StmtNode? _ParseStmt()");
         Assert.True(methodStart >= 0, "Expected _ParseStmt method in output");
         var methodBody = output[methodStart..];
 
