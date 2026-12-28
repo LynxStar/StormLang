@@ -43,6 +43,38 @@ public sealed class InlineChoiceTests
         _ = Parse(parser, "Last", "x", "FallbackLastNode", 1, 1);
     }
 
+    [Fact]
+    public void AnUnnamedSiblingOfAnInlineBlockConstructsTheDeclaredDefaultSubtype()
+    {
+        var parser = Compile(Tokens + """
+
+            rule Long=P A; rule R=inline P: { Long as Big } | B;
+            """);
+
+        var big = Parse(parser, "R", "xa", "BigRNode", 2, 2);
+        Assert.Equal("LongNode", Property(big, "Long").GetType().Name);
+        var other = Parse(parser, "R", "b", "DefaultRNode", 1, 1);
+        Assert.Equal("b", Property(Property(other, "B"), "Lexeme"));
+        Assert.Equal(big.GetType().BaseType, other.GetType().BaseType);
+    }
+
+    [Fact]
+    public void ProjectingANamedPrefixConstructsItsConcreteType()
+    {
+        var parser = Compile(Tokens + """
+
+            rule R=inline Named: { item:Target as Wrapped } | B;
+            rule Named=(X A) as Pair;
+            rule Target=head:Named B;
+            """);
+
+        var result = Parse(parser, "R", "xab", "WrappedRNode", 3, 3);
+        var prefix = Property(Property(result, "Item"), "Head");
+        Assert.Equal("PairNamedNode", prefix.GetType().Name);
+        Assert.Equal("x", Property(Property(prefix, "X"), "Lexeme"));
+        Assert.Equal("a", Property(Property(prefix, "A"), "Lexeme"));
+    }
+
     private static object Property(object node, string name)
     {
         return node.GetType().GetProperty(name)!.GetValue(node)!;

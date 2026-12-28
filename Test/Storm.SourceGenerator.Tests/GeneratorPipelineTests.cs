@@ -42,6 +42,27 @@ public class GeneratorPipelineTests
     //  Task 13.1: Generator entry point
     // ---------------------------------------------------------------
 
+    [Theory]
+    [InlineData("rule R=A as Some | B | \"x\";", "DefaultRNode")]
+    [InlineData("rule R=A as Default | B;", "DefaultRNode")]
+    [InlineData("rule R=A as Some | B as Some;", "SomeRNode")]
+    [InlineData("rule SomeR=A; rule R=A as Some | B;", "SomeRNode")]
+    [InlineData("rule P=A; rule T=P B; rule R=inline P: { T as Some } | B as Some;", "SomeRNode")]
+    [InlineData("rule P=A; rule Q=P; rule T=Q B; rule R=inline P: { inline Q: { T as Some } as Group } | B as Some;", "SomeRNode")]
+    [InlineData("rule P=A; rule T=P B; rule R=inline P: { children:T as Some };", "Children")]
+    [InlineData("rule R=someRNode:A as Some | B;", "SomeRNode")]
+    public void AmbiguousNodeNamesAreReportedOnTheGrammarBeforeAnySourceIsWritten(string rules, string name)
+    {
+        var result = RunGenerator("grammar Test;\ntoken A=\"a\"; token B=\"b\";\n" + rules);
+
+        var error = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(StormDiagnosticIds.STORM_DUPLICATE_NAME, error.Id);
+        Assert.Contains(name, error.GetMessage());
+        Assert.EndsWith("Test.storm", error.Location.GetLineSpan().Path);
+        Assert.Equal(2, error.Location.GetLineSpan().StartLinePosition.Line);
+        Assert.Empty(result.GeneratedTrees);
+    }
+
     [Fact]
     public void Generator_SimpleGrammar_ProducesExpectedSourceFiles()
     {

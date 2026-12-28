@@ -228,6 +228,17 @@ public sealed class StormIncrementalGenerator : IIncrementalGenerator
             traitBuildResult.Traits, traitBuildResult.RuleTraitBindings,
             emitObsoleteShims: EmitObsoleteShims);
 
+        var nameConflicts = NodeNameValidation.Check(grammar, emissionContext);
+        foreach(var conflict in nameConflicts)
+        {
+            context.ReportDiagnostic(conflict.ToRoslynDiagnostic());
+        }
+
+        if(nameConflicts.Count != 0)
+        {
+            return;
+        }
+
         // Emit runtime types
         var runtimeSource = AstEmitter.EmitRuntimeTypes(originType);
         context.AddSource("Storm.Runtime.g.cs", runtimeSource);

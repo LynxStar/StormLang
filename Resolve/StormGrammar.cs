@@ -56,10 +56,9 @@ public sealed class StormGrammar
 
     internal string RootPath { get; }
 
-    internal IReadOnlyDictionary<StormDeclaration, string> TokenDeclarationPaths { get; }
+    internal IReadOnlyDictionary<StormDeclaration, string> DeclarationPaths { get; }
 
     internal InlineBlocks InlineBlocks { get; }
-
 
     private readonly IReadOnlyDictionary<StormDeclaration, string> enclosingModes;
     private Dictionary<string, StormDeclaration> declarationsByName;
@@ -73,7 +72,7 @@ public sealed class StormGrammar
         string? grammarName,
         IReadOnlyList<string> modeNames,
         string rootPath,
-        IReadOnlyDictionary<StormDeclaration, string> tokenDeclarationPaths,
+        IReadOnlyDictionary<StormDeclaration, string> declarationPaths,
         IReadOnlyDictionary<StormDeclaration, string> enclosingModes)
     {
         Declarations = declarations;
@@ -84,7 +83,7 @@ public sealed class StormGrammar
         GrammarName = grammarName;
         ModeNames = modeNames;
         RootPath = rootPath;
-        TokenDeclarationPaths = tokenDeclarationPaths;
+        DeclarationPaths = declarationPaths;
         this.enclosingModes = enclosingModes;
         InlineBlocks = new InlineBlocks(declarations, LookupByName);
     }
@@ -216,8 +215,7 @@ public sealed class StormGrammar
         var declarations = naming.Owners.Select(owner => rewritten[owner.Declaration]).ToList();
         var declarationsByName = naming.Root.Declarations.ToDictionary(declared => declared.Name, declared => rewritten[declared.Declaration], StringComparer.Ordinal);
         var namespacedDeclarations = naming.Spellings.ToDictionary(spelling => spelling.Key, spelling => rewritten[spelling.Value], StringComparer.Ordinal);
-        var tokenDeclarationPaths = naming.Owners
-            .Where(owner => owner.Declaration is StormTokenDecl or StormHiddenTokenDecl)
+        var declarationPaths = naming.Owners
             .ToDictionary(owner => rewritten[owner.Declaration], owner => owner.FilePath, DeclarationIdentity.Instance);
         var enclosingModes = new Dictionary<StormDeclaration, string>(DeclarationIdentity.Instance);
         foreach(var (declaration, _, _, mode) in naming.Owners)
@@ -247,7 +245,7 @@ public sealed class StormGrammar
             grammarName,
             modeNames,
             resolution.RootPath,
-            tokenDeclarationPaths,
+            declarationPaths,
             enclosingModes);
     }
 }

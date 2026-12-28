@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Storm.SourceGenerator.Analyze;
 using Storm.SourceGenerator.IR;
 
@@ -54,6 +55,8 @@ public sealed class EmissionContext
     /// </summary>
     public bool EmitObsoleteShims { get; }
 
+    internal IReadOnlyDictionary<RuleIR, AstEmitter.RuleNodes> Nodes { get; }
+
     public EmissionContext(
         string consumerNamespace,
         string grammarName,
@@ -71,5 +74,6 @@ public sealed class EmissionContext
         RuleTraitBindings = ruleTraitBindings
             ?? new Dictionary<string, IReadOnlyList<TraitIR>>();
         EmitObsoleteShims = emitObsoleteShims;
+        Nodes = grammar.Rules.ToDictionary(rule => rule, rule => new AstEmitter.RuleNodes(rule, emitObsoleteShims));
     }
 }

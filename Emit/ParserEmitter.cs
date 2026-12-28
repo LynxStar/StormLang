@@ -41,7 +41,7 @@ public static partial class ParserEmitter
             foreach(var rule in context.Grammar.Rules)
             {
                 var methodName = "Parse" + rule.Name;
-                writer.WriteLine($"public static {rule.Name}Node? {methodName}(TokenStream tokens, DiagnosticBag diagnostics) => WithPositions.{methodName}(tokens, diagnostics).Node;");
+                writer.WriteLine($"public static {context.Nodes[rule].BaseType}? {methodName}(TokenStream tokens, DiagnosticBag diagnostics) => WithPositions.{methodName}(tokens, diagnostics).Node;");
             }
 
             writer.WriteEmptyLine();
@@ -50,7 +50,7 @@ public static partial class ParserEmitter
                 foreach(var rule in context.Grammar.Rules)
                 {
                     var methodName = "Parse" + rule.Name;
-                    writer.WriteBlock($"public static ({rule.Name}Node? Node, int EndPosition, int FarthestPosition) {methodName}(TokenStream tokens, DiagnosticBag diagnostics)", () =>
+                    writer.WriteBlock($"public static ({context.Nodes[rule].BaseType}? Node, int EndPosition, int FarthestPosition) {methodName}(TokenStream tokens, DiagnosticBag diagnostics)", () =>
                     {
                         writer.WriteLine("var state = new State(tokens, diagnostics);");
                         writer.WriteLine($"var node = state.{methodName}();");
@@ -69,7 +69,7 @@ public static partial class ParserEmitter
                 foreach(var rule in context.Grammar.Rules)
                 {
                     writer.WriteEmptyLine();
-                    EmitRuleEntry(writer, rule);
+                    EmitRuleEntry(writer, context, rule);
                     writer.WriteEmptyLine();
                     EmitInternalParseMethod(writer, context, rule);
                 }
@@ -228,9 +228,9 @@ public static partial class ParserEmitter
         });
     }
 
-    private static void EmitRuleEntry(CodeWriter writer, RuleIR rule)
+    private static void EmitRuleEntry(CodeWriter writer, EmissionContext context, RuleIR rule)
     {
-        var nodeName = rule.Name + "Node";
+        var nodeName = context.Nodes[rule].BaseType;
         var methodName = "Parse" + rule.Name;
 
         writer.WriteBlock($"public {nodeName}? {methodName}()", () =>
@@ -244,32 +244,32 @@ public static partial class ParserEmitter
 
     private static void EmitInternalParseMethod(CodeWriter writer, EmissionContext context, RuleIR rule)
     {
-        var nodeName = rule.Name + "Node";
-        var hasNamedAlts = rule.Alternatives.Any(a => a.AlternativeName != null);
-
-        if(context.Memoization.IsMemoized(rule.Name))
-        {
-            EmitMemoizedInternalParseMethod(writer, context, rule, nodeName, hasNamedAlts);
-            return;
-        }
+        var nodeName = context.Nodes[rule].BaseType;
 
         var methodName = "_Parse" + rule.Name;
+        if(context.Memoization.IsMemoized(rule.Name))
+        {
+            EmitMemoizedWrapper(writer, context, rule, nodeName);
+            methodName += "_Body";
+        }
 
         writer.WriteBlock($"private {nodeName}? {methodName}()", () =>
         {
             writer.WriteLine("if (_hasError) return null;");
-            if(rule.Alternatives.Count == 1 && !hasNamedAlts)
+            // A single unnamed body (including a block) keeps its failure cursor.
+            if(rule.Alternatives.Count == 1 && rule.Alternatives[0].AlternativeName == null)
             {
-                EmitSingleAlt(writer, context, rule, nodeName);
+                EmitAlternative(writer, context, context.Nodes[rule], rule.Alternatives[0]);
+                writer.WriteLine("return null;");
             }
             else
             {
-                EmitMultiAlt(writer, context, rule, nodeName, hasNamedAlts);
+                EmitMultiAlt(writer, context, rule);
             }
         });
     }
 
-    private static void EmitMemoizedInternalParseMethod(CodeWriter writer, EmissionContext context, RuleIR rule, string nodeName, bool hasNamedAlts)
+    private static void EmitMemoizedWrapper(CodeWriter writer, EmissionContext context, RuleIR rule, string nodeName)
     {
         var ruleId = context.Memoization.RuleIds[rule.Name];
         var wrapperName = "_Parse" + rule.Name;
@@ -294,34 +294,9 @@ public static partial class ParserEmitter
         });
 
         writer.WriteEmptyLine();
-
-        writer.WriteBlock($"private {nodeName}? {bodyName}()", () =>
-        {
-            writer.WriteLine("if (_hasError) return null;");
-            if(rule.Alternatives.Count == 1 && !hasNamedAlts)
-            {
-                EmitSingleAlt(writer, context, rule, nodeName);
-            }
-            else
-            {
-                EmitMultiAlt(writer, context, rule, nodeName, hasNamedAlts);
-            }
-        });
     }
 
-    private static void EmitSingleAlt(CodeWriter writer, EmissionContext context, RuleIR rule, string nodeName)
-    {
-        writer.WriteLine("var sp = _pos;");
-        if(rule.Alternatives[0].Expression is not InlineBlockIR)
-        {
-            writer.WriteLine("var ok = true;");
-        }
-
-        EmitAltBodyWithCheck(writer, context, rule, rule.Alternatives[0], nodeName, "sp", "ok");
-        writer.WriteLine("return null;");
-    }
-
-    private static void EmitMultiAlt(CodeWriter writer, EmissionContext context, RuleIR rule, string nodeName, bool hasNamedAlts)
+    private static void EmitMultiAlt(CodeWriter writer, EmissionContext context, RuleIR rule)
     {
         writer.WriteLine("var saved = _pos;");
         writer.WriteLine("var savedError = _hasError;");
@@ -331,7 +306,6 @@ public static partial class ParserEmitter
         {
             var alt = rule.Alternatives[i];
             var altName = alt.AlternativeName ?? $"Alt{i}";
-            var typeName = hasNamedAlts ? ((alt.AlternativeName ?? "Default") + rule.Name + "Node") : nodeName;
 
             writer.WriteEmptyLine();
             writer.WriteLine($"// Alternative: {altName}");
@@ -339,24 +313,11 @@ public static partial class ParserEmitter
             writer.WriteLine("_hasError = false;");
             writer.WriteLine("_diagnostics?.TruncateTo(savedDiagCount);");
 
-            if(alt.Expression is InlineBlockIR inlineBlock)
-            {
-                writer.WriteLine("{");
-                writer.Indent();
-                EmitInlineBlock(writer, context, inlineBlock, rule.Name, "saved");
-                writer.Dedent();
-                writer.WriteLine("}");
-            }
-            else
-            {
-                writer.WriteLine("{");
-                writer.Indent();
-                writer.WriteLine("var sp = _pos;");
-                writer.WriteLine("var ok = true;");
-                EmitAltBodyWithCheck(writer, context, rule, alt, typeName, "sp", "ok");
-                writer.Dedent();
-                writer.WriteLine("}");
-            }
+            writer.WriteLine("{");
+            writer.Indent();
+            EmitAlternative(writer, context, context.Nodes[rule], alt);
+            writer.Dedent();
+            writer.WriteLine("}");
         }
 
         writer.WriteEmptyLine();
@@ -366,26 +327,28 @@ public static partial class ParserEmitter
         writer.WriteLine("return null;");
     }
 
-    private static void EmitAltBodyWithCheck(CodeWriter writer, EmissionContext context, RuleIR rule, RuleAlternativeIR alt, string typeName, string spVar, string okVar)
+    private static void EmitAlternative(CodeWriter writer, EmissionContext context, AstEmitter.RuleNodes nodes, RuleAlternativeIR alt)
     {
+        writer.WriteLine("var sp = _pos;");
         if(alt.Expression is InlineBlockIR inlineBlock)
         {
-            var ruleName = typeName.EndsWith("Node") ? typeName.Substring(0, typeName.Length - 4) : typeName;
-            EmitInlineBlock(writer, context, inlineBlock, ruleName, spVar);
+            EmitInlineBlock(writer, context, inlineBlock, nodes, "sp");
             return;
         }
 
+        var row = nodes.Ordinary[alt];
+        writer.WriteLine("var ok = true;");
         var elements = new ElementWriter(writer, context);
-        var frame = elements.DeclareNode(AstEmitter.NodeSlots(rule, alt, typeName), alt, typeName);
-        elements.Element(alt.Expression, okVar, frame);
+        var frame = elements.DeclareNode(row.Slots, alt, row.TypeName);
+        elements.Element(alt.Expression, "ok", frame);
         elements.FinishLists(frame);
 
-        writer.WriteBlock($"if ({okVar} && !_hasError)", () =>
+        writer.WriteBlock("if (ok && !_hasError)", () =>
         {
-            writer.WriteLine($"var node = new {typeName}();");
-            if(rule.Alternatives.Count > 1 && rule.Alternatives.All(candidate => candidate.AlternativeName == null && candidate.Expression is not InlineBlockIR))
+            writer.WriteLine($"var node = new {row.TypeName}();");
+            if(row.Discriminator is { } number)
             {
-                writer.WriteLine($"node.__StormAlternative = {rule.Alternatives.ToList().IndexOf(alt)};");
+                writer.WriteLine($"node.__StormAlternative = {number};");
             }
 
             foreach(var slot in frame.Slots)
@@ -393,8 +356,8 @@ public static partial class ParserEmitter
                 writer.WriteLine($"node.{slot.Target} = {slot.Local};");
             }
 
-            writer.WriteLine($"node.Span = Span({spVar});");
-            writer.WriteLine($"node = AttachHidden(node, {spVar}, _pos);");
+            writer.WriteLine("node.Span = Span(sp);");
+            writer.WriteLine("node = AttachHidden(node, sp, _pos);");
             writer.WriteLine("return node;");
         });
     }
@@ -498,15 +461,5 @@ public static partial class ParserEmitter
     private static string TokenKindRef(string tokenName)
     {
         return "TokenKind." + LexerEmitter.SanitizeIdentifier(tokenName);
-    }
-
-    private static string PascalCase(string name)
-    {
-        if(string.IsNullOrEmpty(name))
-        {
-            return name;
-        }
-
-        return char.ToUpperInvariant(name[0]) + name.Substring(1);
     }
 }

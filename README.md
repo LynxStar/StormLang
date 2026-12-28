@@ -15,6 +15,10 @@ Generated AST captures follow the grammar's child order across labelled referenc
 
 Unnamed alternatives share the union of their captures. Matching public property names and types remain shared; conflicting types receive numeric name suffixes. Anonymous groups with matching field shapes share their `GroupN` property and struct. A different shape at the same group index receives an alternative suffix, such as `Group0Alternative2` and `RNodeGroup0Alternative2`. The parser records the selected alternative internally so its capture order and ownership determine `Children()`; a manually constructed shared node defaults to the first alternative's plan.
 
+Inside an inline block, Storm parses the prefix once and tries the remaining parts of the arms in source order. Lookahead skips an arm only when its first token cannot match. If an arm fails, the next candidate starts at the end of the shared prefix.
+
+A rule with a named alternative or inline block has an abstract base node. Each named alternative and each leaf arm gets its own subtype. One unnamed sibling is allowed and uses the `Default` prefix, so `rule R = inline P: { Long as Big } | B;` produces `BigRNode` and `DefaultRNode`. Two alternatives that would declare the same type cause error STORM0003. Give them distinct names with `as`.
+
 Inline arms retain the target rule's captures. Structural prefix matching ignores labels, and the parsed values fill the target's own labels. A direct `head:Prefix` reference retains a `Head` prefix node owning its descendants. Both project the shared parsed prefix without parsing it again. This does not extend which prefix structures validation accepts. An arm may itself be an inline block whose prefix rule begins with the enclosing one, by reference or by matching its elements; the nested block parses only what its prefix adds, and each of its arms becomes a node of the enclosing rule exactly as a standalone arm would, with no node for the nested block. Forwarding-only manually constructed aliases remain outside this capture guarantee.
 
 ## Parsing rules and reading positions

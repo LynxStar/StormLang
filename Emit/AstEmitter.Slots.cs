@@ -9,32 +9,64 @@ internal readonly record struct NodeSlot(string Name, string TypeName, Expressio
 
 public static partial class AstEmitter
 {
+    // The same rows supply declarations, Children(), and every parser write.
+    // Inline blocks contribute their leaves in order and have no row of their own.
+    internal sealed record NodeShape(
+        RuleAlternativeIR Alternative, InlineArmIR? Arm, string TypeName, int? Discriminator,
+        List<PropertyInfo> Properties, List<GroupStructModel> Groups, List<ObsoleteShim> Shims)
+    {
+        internal IReadOnlyList<NodeSlot> Slots { get; } = Properties.Where(property => property.Source != null)
+            .Select(property => new NodeSlot(property.Name, property.TypeName, property.Source!, property.Appends)).ToList();
+    }
+
+    internal sealed class RuleNodes
+    {
+        internal string BaseType { get; }
+        internal bool Shared { get; }
+        internal List<NodeShape> Rows { get; }
+        internal IReadOnlyDictionary<RuleAlternativeIR, NodeShape> Ordinary { get; }
+        internal IReadOnlyDictionary<InlineArmIR, NodeShape> Arms { get; }
+
+        internal RuleNodes(RuleIR rule, bool emitObsoleteShims)
+        {
+            BaseType = EmittedNames.BaseNode(rule.Name);
+            Shared = rule.Alternatives.All(alt => alt.AlternativeName == null && alt.Expression is not InlineBlockIR);
+            Rows = Shared ? CollectNodeShapes(rule, BaseType, emitObsoleteShims) : Subtypes(rule, emitObsoleteShims).ToList();
+            Ordinary = Rows.Where(row => row.Arm == null).ToDictionary(row => row.Alternative);
+            Arms = Rows.Where(row => row.Arm != null).ToDictionary(row => row.Arm!);
+        }
+
+        private static IEnumerable<NodeShape> Subtypes(RuleIR rule, bool emitObsoleteShims)
+        {
+            foreach(var alt in rule.Alternatives)
+            {
+                if(alt.Expression is InlineBlockIR block)
+                {
+                    foreach(var arm in block.LeafArms())
+                    {
+                        var member = new PropertyInfo(PascalCase(arm.Label ?? arm.TargetRule.Name),
+                            EmittedNames.BaseNode(arm.TargetRule.Name), false, true, false, " = default!;");
+                        yield return new NodeShape(alt, arm, EmittedNames.Subtype(rule.Name, arm.AlternativeName), null, [member], [], []);
+                    }
+                }
+                else
+                {
+                    var name = EmittedNames.Subtype(rule.Name, alt.AlternativeName);
+                    var properties = CollectProperties(alt, name, emitObsoleteShims, out var groups, out var shims);
+                    yield return new NodeShape(alt, null, name, null, properties, groups, shims);
+                }
+            }
+        }
+    }
+
     internal static IReadOnlyList<NodeSlot> NodeSlots(RuleIR rule, RuleAlternativeIR alternative, string nodeTypeName)
     {
-        return FilledProperties(rule, alternative, nodeTypeName)
-            .Select(property => new NodeSlot(property.Name, property.TypeName, property.Source!, property.Appends))
-            .ToList();
-    }
-
-    private sealed record NodeShape(RuleAlternativeIR Alternative, List<PropertyInfo> Properties);
-
-    private static IEnumerable<PropertyInfo> FilledProperties(RuleIR rule, RuleAlternativeIR alternative, string nodeTypeName)
-    {
-        var shape = HasSharedAlternativeNode(rule) && rule.Alternatives.Contains(alternative)
-            ? CollectNodeShapes(rule, nodeTypeName, false, out _, out _).First(candidate => candidate.Alternative == alternative).Properties
-            : CollectProperties(alternative, nodeTypeName, false, out _, out _);
-
-        return shape.Where(property => property.Source != null);
-    }
-
-    private static bool HasSharedAlternativeNode(RuleIR rule)
-    {
-        return !rule.Alternatives.Any(candidate => candidate.AlternativeName != null || candidate.Expression is InlineBlockIR);
+        return new RuleNodes(rule, false).Ordinary[alternative].Slots;
     }
 
     // Declaration names are shared where their types and group shapes agree; each alternative keeps its own ordered
     // ownership plan so a forwarding label can be an owner in another alternative without yielding either node twice.
-    private static List<NodeShape> CollectNodeShapes(RuleIR rule, string nodeTypeName, bool emitObsoleteShims, out List<GroupStructModel> groupStructs, out List<ObsoleteShim> shims)
+    private static List<NodeShape> CollectNodeShapes(RuleIR rule, string nodeTypeName, bool emitObsoleteShims)
     {
         var shapes = new List<NodeShape>();
         var declarations = new Dictionary<(string Name, string TypeName), PropertyInfo>();
@@ -42,8 +74,6 @@ public static partial class AstEmitter
         var groupNames = new Dictionary<(int Index, string Shape), string>();
         var allGroups = new List<GroupStructModel>();
         var allShims = new List<ObsoleteShim>();
-        groupStructs = allGroups;
-        shims = allShims;
         for(var index = 0; index < rule.Alternatives.Count; index++)
         {
             string nameOf(AnonymousGroupInfo group)
@@ -81,7 +111,7 @@ public static partial class AstEmitter
 
             allGroups.AddRange(groups.Where(group => !allGroups.Any(existing => existing.StructName == group.StructName)));
             allShims.AddRange(aliases.Where(alias => !allShims.Any(existing => existing.PropertyName == alias.PropertyName) && !usedNames.Contains(alias.PropertyName)));
-            shapes.Add(new NodeShape(alternative, properties));
+            shapes.Add(new NodeShape(alternative, null, nodeTypeName, rule.Alternatives.Count > 1 ? index : null, properties, allGroups, allShims));
         }
 
         _ = allShims.RemoveAll(alias => usedNames.Contains(alias.PropertyName));

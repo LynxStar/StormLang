@@ -300,7 +300,7 @@ public static partial class AstEmitter
     /// <summary>
     /// A single public field emitted on a group struct: <c>public {TypeName} {Name};</c>.
     /// </summary>
-    private readonly struct GroupStructField
+    internal readonly struct GroupStructField
     {
         public string Name { get; }
         public string TypeName { get; }
@@ -325,7 +325,7 @@ public static partial class AstEmitter
     /// Carries its public fields and any nested group structs (emitted as nested
     /// <c>public struct</c> types inside this one).
     /// </summary>
-    private sealed class GroupStructModel
+    internal sealed class GroupStructModel
     {
         public string StructName { get; }
         public List<GroupStructField> Fields { get; } = new List<GroupStructField>();
@@ -346,7 +346,7 @@ public static partial class AstEmitter
     /// <see cref="Body"/> is the expression-bodied forwarding expression, minus the
     /// trailing semicolon.
     /// </summary>
-    private readonly struct ObsoleteShim
+    internal readonly struct ObsoleteShim
     {
         public string GroupPropertyName { get; }
         public string PropertyName { get; }

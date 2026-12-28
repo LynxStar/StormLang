@@ -286,47 +286,45 @@ public static partial class AstEmitter
     /// </summary>
     private static void EmitRuleNodeTypes(CodeWriter writer, RuleIR rule, EmissionContext context)
     {
-        if(HasSharedAlternativeNode(rule))
+        var nodes = context.Nodes[rule];
+        if(nodes.Shared)
         {
-            EmitSealedNode(writer, rule, context);
+            var properties = nodes.Rows.SelectMany(row => row.Properties)
+                .GroupBy(property => property.Name).Select(group => group.First()).ToList();
+            var first = nodes.Rows.FirstOrDefault();
+            EmitSealedNode(writer, nodes.BaseType, BaseWithTraits("SyntaxNode", rule.Name),
+                properties, first?.Groups ?? [], first?.Shims ?? [], first?.Discriminator == null ? null : nodes.Rows);
+            return;
         }
-        else
+
+        writer.WriteBlock($"public abstract class {nodes.BaseType} : SyntaxNode", () => { });
+        foreach(var row in nodes.Rows)
         {
-            EmitAbstractNodeWithSubtypes(writer, rule, context);
+            writer.WriteEmptyLine();
+            var implements = row.Arm == null
+                ? BaseWithTraits(nodes.BaseType, $"{rule.Name}.{row.Alternative.AlternativeName ?? EmittedNames.DefaultAlternative}")
+                : nodes.BaseType;
+            EmitSealedNode(writer, row.TypeName, implements, row.Properties, row.Groups, row.Shims);
+        }
+
+        string BaseWithTraits(string baseType, string key)
+        {
+            return context.RuleTraitBindings.TryGetValue(key, out var traits) && traits.Count > 0
+                ? baseType + ", " + string.Join(", ", traits.Select(trait => $"I{trait.Name}Node").Distinct())
+                : baseType;
         }
     }
 
     /// <summary>
-    /// Emits a sealed record for a single-alternative rule (or a rule with no named alternatives).
+    /// Emits a sealed node class with the given properties, obsolete migration
+    /// shims, and Children() override, followed by any anonymous group structs as
+    /// sibling types.
     /// </summary>
-    private static void EmitSealedNode(CodeWriter writer, RuleIR rule, EmissionContext context)
+    private static void EmitSealedNode(CodeWriter writer, string subtypeName, string implementsList, List<PropertyInfo> properties, List<GroupStructModel> groupStructs, List<ObsoleteShim> shims, List<NodeShape>? shared = null)
     {
-        var nodeTypeName = rule.Name + "Node";
-        var baseType = "SyntaxNode";
-        var shapes = CollectNodeShapes(rule, nodeTypeName, context.EmitObsoleteShims, out var groupStructs, out var shims);
-        var properties = shapes.SelectMany(shape => shape.Properties).GroupBy(property => property.Name).Select(group => group.First()).ToList();
-
-        // Check for trait interfaces
-        var interfaces = new List<string>();
-        if(context.RuleTraitBindings.TryGetValue(rule.Name, out var traits))
+        writer.WriteBlock($"public sealed class {subtypeName} : {implementsList}", () =>
         {
-            foreach(var trait in traits)
-            {
-                var interfaceName = $"I{trait.Name}Node";
-                if(!interfaces.Contains(interfaceName))
-                {
-                    interfaces.Add(interfaceName);
-                }
-            }
-        }
-
-        var implementsList = interfaces.Count > 0
-            ? $"{baseType}, {string.Join(", ", interfaces)}"
-            : baseType;
-
-        writer.WriteBlock($"public sealed class {nodeTypeName} : {implementsList}", () =>
-        {
-            if(shapes.Count > 1)
+            if(shared != null)
             {
                 writer.WriteLine("internal int __StormAlternative { get; set; }");
             }
@@ -346,126 +344,14 @@ public static partial class AstEmitter
             EmitObsoleteShimProperties(writer, shims);
 
             // Children() override
-            EmitAlternativeChildren(writer, shapes);
-        });
-
-        // Emit anonymous group structs as sibling types in the same namespace (Task 3.1).
-        foreach(var groupStruct in groupStructs)
-        {
-            writer.WriteEmptyLine();
-            EmitGroupStruct(writer, groupStruct);
-        }
-    }
-
-    /// <summary>
-    /// Emits an abstract record + sealed subtypes for rules with named alternatives.
-    /// </summary>
-    private static void EmitAbstractNodeWithSubtypes(CodeWriter writer, RuleIR rule, EmissionContext context)
-    {
-        var baseNodeTypeName = rule.Name + "Node";
-
-        // Abstract base
-        writer.WriteBlock($"public abstract class {baseNodeTypeName} : SyntaxNode", () =>
-        {
-        });
-
-        // Sealed subtypes for each named alternative
-        foreach(var alt in rule.Alternatives)
-        {
-            if(alt.Expression is InlineBlockIR inlineBlock)
+            if(shared != null)
             {
-                // Expand inline block arms into individual sealed node classes.
-                // Do NOT emit a wrapper node for the inline block itself.
-                foreach(var arm in inlineBlock.LeafArms())
-                {
-                    writer.WriteEmptyLine();
-                    EmitInlineArmNode(writer, rule, arm);
-                }
+                EmitAlternativeChildren(writer, shared);
             }
             else
             {
-                writer.WriteEmptyLine();
-
-                var altName = alt.AlternativeName ?? "Default";
-                var subtypeName = altName + rule.Name + "Node";
-                var properties = CollectProperties(alt, subtypeName, context.EmitObsoleteShims, out var groupStructs, out var shims);
-
-                // Check for per-alternative trait interfaces
-                var interfaces = new List<string>();
-                var altKey = $"{rule.Name}.{altName}";
-                if(context.RuleTraitBindings.TryGetValue(altKey, out var traits))
-                {
-                    foreach(var trait in traits)
-                    {
-                        var interfaceName = $"I{trait.Name}Node";
-                        if(!interfaces.Contains(interfaceName))
-                        {
-                            interfaces.Add(interfaceName);
-                        }
-                    }
-                }
-
-                var implementsList = interfaces.Count > 0
-                    ? $"{baseNodeTypeName}, {string.Join(", ", interfaces)}"
-                    : baseNodeTypeName;
-
-                EmitSealedSubtype(writer, subtypeName, implementsList, properties, groupStructs, shims);
+                EmitChildrenOverride(writer, properties);
             }
-        }
-    }
-
-    /// <summary>
-    /// Emits a sealed node class for a single arm of an inline block.
-    /// The inline keyword is purely a parse-time optimization — the AST shape
-    /// is identical to what a standalone <c>label:TargetRule as AltName</c>
-    /// alternative would produce: a single property named from the arm's label,
-    /// of type <c>{TargetRule}Node</c>.
-    /// </summary>
-    private static void EmitInlineArmNode(CodeWriter writer, RuleIR rule, InlineArmIR arm)
-    {
-        var baseNodeTypeName = rule.Name + "Node";
-        var subtypeName = arm.AlternativeName + rule.Name + "Node";
-
-        // Treat this arm as if it were `label:TargetRule as AltName` —
-        // produce a single property pointing to the target rule's node.
-        var propName = PascalCase(arm.Label ?? arm.TargetRule.Name);
-        var targetNodeType = arm.TargetRule.Name + "Node";
-        var properties = new List<PropertyInfo>
-        {
-            new(propName, targetNodeType, false, true, false, " = default!;")
-        };
-
-        // Inline arm nodes carry a single rule-ref property and never project
-        // anonymous groups, so no group structs or obsolete shims are emitted for them.
-        EmitSealedSubtype(writer, subtypeName, baseNodeTypeName, properties, new List<GroupStructModel>(), new List<ObsoleteShim>());
-    }
-
-
-    /// <summary>
-    /// Emits a sealed subtype class with the given properties, obsolete migration
-    /// shims, and Children() override, followed by any anonymous group structs as
-    /// sibling types.
-    /// </summary>
-    private static void EmitSealedSubtype(CodeWriter writer, string subtypeName, string implementsList, List<PropertyInfo> properties, List<GroupStructModel> groupStructs, List<ObsoleteShim> shims)
-    {
-        writer.WriteBlock($"public sealed class {subtypeName} : {implementsList}", () =>
-        {
-            // Properties
-            foreach(var prop in properties)
-            {
-                writer.WriteLine($"public {prop.TypeName} {prop.Name} {{ get; set; }}{prop.DefaultValue}");
-            }
-
-            if(properties.Count > 0)
-            {
-                writer.WriteEmptyLine();
-            }
-
-            // Obsolete migration shims (Task 5.1)
-            EmitObsoleteShimProperties(writer, shims);
-
-            // Children() override
-            EmitChildrenOverride(writer, properties);
         });
 
         // Emit anonymous group structs as sibling types in the same namespace (Task 3.1).
@@ -1180,7 +1066,7 @@ public static partial class AstEmitter
     /// <summary>
     /// Describes a property on a generated AST node type.
     /// </summary>
-    private sealed class PropertyInfo
+    internal sealed class PropertyInfo
     {
         public string Name { get; set; }
         public string TypeName { get; }

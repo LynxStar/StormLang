@@ -32,19 +32,13 @@ public static partial class AstEmitter
 
     private static void EmitAlternativeChildren(CodeWriter writer, List<NodeShape> shapes)
     {
-        if(shapes.Count == 1)
-        {
-            EmitChildrenOverride(writer, shapes[0].Properties);
-            return;
-        }
-
         writer.WriteBlock("public override IEnumerable<SyntaxNode> Children()", () => writer.WriteBlock("switch (__StormAlternative)", () =>
             {
-                for(var index = 0; index < shapes.Count; index++)
+                foreach(var shape in shapes)
                 {
-                    writer.WriteLine($"case {index}:");
+                    writer.WriteLine($"case {shape.Discriminator}:");
                     writer.Indent();
-                    foreach(var property in shapes[index].Properties.Where(property => property.IsChild))
+                    foreach(var property in shape.Properties.Where(property => property.IsChild))
                     {
                         _ = EmitYields(writer, property.Name, property.IsNodeType, property.IsList, property.IsNullable || property.MayBeAbsent, property.Group, 0, false);
                     }

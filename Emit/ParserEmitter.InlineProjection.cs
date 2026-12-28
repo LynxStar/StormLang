@@ -9,11 +9,11 @@ public static partial class ParserEmitter
 {
     // Lowering creates fresh expression instances for the shared prefix and each tail.
     // Keep the target rule's capture names/types, but feed them from those parsed instances.
-    private sealed record InlineArmProjection(RuleAlternativeIR Alternative, IReadOnlyList<NodeSlot> Slots, RuleRefIR? PrefixReference);
+    private sealed record InlineArmProjection(string TypeName, RuleAlternativeIR Alternative, IReadOnlyList<NodeSlot> Slots, RuleRefIR? PrefixReference);
 
-    private static InlineArmProjection ProjectInlineArm(InlineBlockIR block, InlineArmIR arm, Func<ExpressionIR, ExpressionIR> resolve)
+    private static InlineArmProjection ProjectInlineArm(AstEmitter.NodeShape row, InlineBlockIR block, InlineArmIR arm, Func<ExpressionIR, ExpressionIR> resolve)
     {
-        var alternative = arm.TargetRule.Alternatives[0];
+        var alternative = row.Alternative;
         var body = SequenceElements(alternative.Expression);
         var binding = block.Bindings[arm];
         var nominal = binding.ByReference ? (RuleRefIR)body[0] : null;
@@ -26,22 +26,22 @@ public static partial class ParserEmitter
         MapExpressions(body.Skip(binding.Count).ToList(), SequenceElements(arm.TailExpression), map);
         ResolveAll(map, resolve);
         var mapped = MapAlternative(alternative, map);
-        var slots = AstEmitter.NodeSlots(arm.TargetRule, alternative, arm.TargetRule.Name + "Node")
+        var slots = row.Slots
             .Select(slot => slot with { Source = map.TryGetValue(slot.Source, out var source) ? source : slot.Source })
             .ToList();
-        return new InlineArmProjection(mapped, slots, nominal);
+        return new InlineArmProjection(row.TypeName, mapped, slots, nominal);
     }
 
-    private static InlineArmProjection ProjectInlinePrefix(InlineBlockIR block, Func<ExpressionIR, ExpressionIR> resolve)
+    private static InlineArmProjection ProjectInlinePrefix(AstEmitter.NodeShape row, InlineBlockIR block, Func<ExpressionIR, ExpressionIR> resolve)
     {
-        var alternative = block.PrefixRule.Alternatives[0];
+        var alternative = row.Alternative;
         var map = new Dictionary<ExpressionIR, ExpressionIR>();
         MapExpressions(SequenceElements(alternative.Expression), block.PrefixElements, map);
         ResolveAll(map, resolve);
-        var slots = AstEmitter.NodeSlots(block.PrefixRule, alternative, block.PrefixRule.Name + "Node")
+        var slots = row.Slots
             .Select(slot => slot with { Source = map.TryGetValue(slot.Source, out var source) ? source : slot.Source })
             .ToList();
-        return new InlineArmProjection(MapAlternative(alternative, map), slots, null);
+        return new InlineArmProjection(row.TypeName, MapAlternative(alternative, map), slots, null);
     }
 
     private static void ResolveAll(Dictionary<ExpressionIR, ExpressionIR> map, Func<ExpressionIR, ExpressionIR> resolve)

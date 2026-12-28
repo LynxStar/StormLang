@@ -49,7 +49,7 @@ internal sealed class EmittedNames
                         StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
                         StormDiagnosticSeverity.Error,
                         $"Token name '{declaration.Name}' is reserved in the generated TokenKind enum",
-                        grammar.TokenDeclarationPaths[declaration], declaration.Line, declaration.Column));
+                        grammar.DeclarationPaths[declaration], declaration.Line, declaration.Column));
                 }
             }
         }
@@ -142,6 +142,14 @@ internal sealed class EmittedNames
         return stem.ToString();
     }
 
+    internal static string BaseNode(string rule) => rule + "Node";
+
+    internal const string DefaultAlternative = "Default";
+
+    internal static string Subtype(string rule, string? alternative) => (alternative ?? DefaultAlternative) + BaseNode(rule);
+
+    // Alias allocation also reserves historical spellings (including Default for
+    // a shared node or an inline block), so existing qualified APIs never move.
     private static IEnumerable<string> TypesOf(StormDeclaration declaration, string identifier)
     {
         switch(declaration)
@@ -151,17 +159,17 @@ internal sealed class EmittedNames
                 break;
 
             case StormRuleDecl rule:
-                yield return identifier + "Node";
+                yield return BaseNode(identifier);
                 var alternatives = rule.Body is StormAlternationExpr alternation ? alternation.Alternatives : [rule.Body];
                 foreach(var alternative in alternatives)
                 {
                     var named = alternative as StormNamedAlternative;
-                    yield return (named?.AlternativeName ?? "Default") + identifier + "Node";
+                    yield return Subtype(identifier, named?.AlternativeName);
                     if((named?.Expression ?? alternative) is StormInlineBlockExpr block)
                     {
                         foreach(var arm in block.LeafArms())
                         {
-                            yield return arm.AlternativeName + identifier + "Node";
+                            yield return Subtype(identifier, arm.AlternativeName);
                         }
                     }
                 }

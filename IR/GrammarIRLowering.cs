@@ -92,7 +92,7 @@ public static partial class GrammarIRLowering
                 var mode = grammar.EnclosingModeOf(decl) ?? "default";
                 var modeAction = ConvertModeAction(decl, identifiers);
                 var inlinedExpr = InlinePatterns(decl.Body, patternsByName, mode, new HashSet<string>(StringComparer.Ordinal), diagnostics);
-                var declarationFile = StormImportResolver.GetRootRelativePath(grammar.RootPath, grammar.TokenDeclarationPaths[decl]);
+                var declarationFile = StormImportResolver.GetRootRelativePath(grammar.RootPath, grammar.DeclarationPaths[decl]);
                 var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIRs.Count,
                     EmittedNames.Of(identifiers, mode), modeAction, decl.Name, declarationFile);
                 tokenIRs.Add(tokenIR);

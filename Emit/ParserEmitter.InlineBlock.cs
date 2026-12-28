@@ -9,9 +9,9 @@ namespace Storm.SourceGenerator.Emit;
 
 public static partial class ParserEmitter
 {
-    private static void EmitInlineBlock(CodeWriter writer, EmissionContext context, InlineBlockIR inlineBlock, string ruleName, string spVar)
+    private static void EmitInlineBlock(CodeWriter writer, EmissionContext context, InlineBlockIR inlineBlock, AstEmitter.RuleNodes nodes, string spVar)
     {
-        new InlineEmission(writer, context, ruleName, spVar).Level(new InlineLevel(inlineBlock, null));
+        new InlineEmission(writer, context, nodes, spVar).Level(new InlineLevel(context, inlineBlock, null));
     }
 
     /// <summary>
@@ -23,7 +23,7 @@ public static partial class ParserEmitter
     {
         private readonly Dictionary<ExpressionIR, ExpressionIR> resolved = new();
 
-        public InlineLevel(InlineBlockIR block, InlineLevel? parent, PrefixBinding binding = default)
+        public InlineLevel(EmissionContext context, InlineBlockIR block, InlineLevel? parent, PrefixBinding binding = default)
         {
             Block = block;
             Parent = parent;
@@ -40,16 +40,16 @@ public static partial class ParserEmitter
 
             Own = block.PrefixElements.Skip(binding.Count).ToList();
             OwnSources = Reachable(Own);
-            PrefixProjection = ProjectInlinePrefix(block, Resolve);
+            PrefixProjection = ProjectInlinePrefix(context.Nodes[block.PrefixRule].Rows.Single(), block, Resolve);
             foreach(var arm in block.Arms)
             {
                 if(arm.TailExpression is InlineBlockIR nested)
                 {
-                    Children[arm] = new InlineLevel(nested, this, block.Bindings[arm]);
+                    Children[arm] = new InlineLevel(context, nested, this, block.Bindings[arm]);
                 }
                 else
                 {
-                    Arms[arm] = ProjectInlineArm(block, arm, Resolve);
+                    Arms[arm] = ProjectInlineArm(context.Nodes[arm.TargetRule].Rows.Single(), block, arm, Resolve);
                 }
             }
         }
@@ -91,12 +91,12 @@ public static partial class ParserEmitter
             return resolved.TryGetValue(expression, out var found) ? found : expression;
         }
 
-        public IEnumerable<(InlineArmProjection Projection, string TypeName)> Consumers()
+        public IEnumerable<InlineArmProjection> Consumers()
         {
-            yield return (PrefixProjection, Block.PrefixRule.Name + "Node");
+            yield return PrefixProjection;
             foreach(var arm in Arms)
             {
-                yield return (arm.Value, arm.Key.TargetRule.Name + "Node");
+                yield return arm.Value;
             }
 
             foreach(var consumer in Children.Values.SelectMany(child => child.Consumers()))
@@ -129,15 +129,15 @@ public static partial class ParserEmitter
         private readonly CodeWriter writer;
         private readonly EmissionContext context;
         private readonly ElementWriter elements;
-        private readonly string ruleName;
+        private readonly AstEmitter.RuleNodes nodes;
         private readonly string spVar;
 
-        public InlineEmission(CodeWriter writer, EmissionContext context, string ruleName, string spVar)
+        public InlineEmission(CodeWriter writer, EmissionContext context, AstEmitter.RuleNodes nodes, string spVar)
         {
             this.writer = writer;
             this.context = context;
             elements = new ElementWriter(writer, context);
-            this.ruleName = ruleName;
+            this.nodes = nodes;
             this.spVar = spVar;
         }
 
@@ -146,11 +146,11 @@ public static partial class ParserEmitter
             var inherited = level.Parent?.Locals.ToList() ?? new List<string>();
             var frames = new List<Frame>();
             level.Captures.Clear();
-            foreach(var (projection, typeName) in level.Consumers())
+            foreach(var projection in level.Consumers())
             {
                 var captures = projection.Slots.Where(slot => level.OwnSources.Contains(slot.Source)).ToList();
                 var taken = inherited.Concat(frames.SelectMany(frame => frame.Slots).SelectMany(slot => new[] { slot.Local, slot.Builder }).OfType<string>());
-                frames.Add(elements.DeclareNode(captures, projection.Alternative, typeName, taken));
+                frames.Add(elements.DeclareNode(captures, projection.Alternative, projection.TypeName, taken));
                 level.Captures.AddRange(captures);
             }
 
@@ -242,7 +242,6 @@ public static partial class ParserEmitter
             return tokens;
         }
 
-        /// <summary>Builds the node shape <see cref="AstEmitter.EmitInlineArmNode"/> declares.</summary>
         private void ArmTail(InlineLevel level, InlineArmIR arm)
         {
             if(level.Children.TryGetValue(arm, out var child))
@@ -251,11 +250,9 @@ public static partial class ParserEmitter
                 return;
             }
 
-            var armTypeName = arm.AlternativeName + ruleName + "Node";
-            var innerTypeName = arm.TargetRule.Name + "Node";
-            var armPropName = PascalCase(arm.Label ?? arm.TargetRule.Name);
-
+            var row = nodes.Arms[arm];
             var projection = level.Arms[arm];
+            var innerTypeName = projection.TypeName;
             var slots = projection.Slots;
             var tailSlots = slots.Where(slot => level.LocalOf(slot) == null && slot.Source != projection.PrefixReference && level.Supplier(slot.Source) == null).ToList();
 
@@ -285,8 +282,8 @@ public static partial class ParserEmitter
                 writer.WriteLine($"{inner}.Span = Span({spVar});");
 
                 var node = level.Name("node");
-                writer.WriteLine($"var {node} = new {armTypeName}();");
-                writer.WriteLine($"{node}.{armPropName} = {inner};");
+                writer.WriteLine($"var {node} = new {row.TypeName}();");
+                writer.WriteLine($"{node}.{row.Properties.Single().Name} = {inner};");
                 writer.WriteLine($"{node}.Span = Span({spVar});");
                 writer.WriteLine($"{node} = AttachHidden({node}, {spVar}, _pos);");
                 writer.WriteLine($"return {node};");
@@ -314,7 +311,7 @@ public static partial class ParserEmitter
             }
 
             var name = level.Name("_prefixNode");
-            writer.WriteLine($"var {name} = new {level.Block.PrefixRule.Name}Node();");
+            writer.WriteLine($"var {name} = new {level.PrefixProjection.TypeName}();");
             for(var i = 0; i < slots.Count; i++)
             {
                 writer.WriteLine($"{name}.{slots[i].Name} = {values[i]};");
