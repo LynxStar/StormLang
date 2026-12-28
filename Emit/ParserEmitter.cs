@@ -47,6 +47,23 @@ public static partial class ParserEmitter
                 writer.WriteEmptyLine();
                 EmitInternalParseMethod(writer, context, rule);
             }
+
+            if(context.Grammar.Rules.Count > 0)
+            {
+                writer.WriteEmptyLine();
+                writer.WriteBlock("public static class WithPositions", () =>
+                {
+                    foreach(var rule in context.Grammar.Rules)
+                    {
+                        var methodName = "Parse" + rule.Name;
+                        writer.WriteBlock($"public static ({rule.Name}Node? Node, int EndPosition, int FarthestPosition) {methodName}(TokenStream tokens, DiagnosticBag diagnostics)", () =>
+                        {
+                            writer.WriteLine($"var node = {className}.{methodName}(tokens, diagnostics);");
+                            writer.WriteLine("return (node, _pos, _farthest);");
+                        });
+                    }
+                });
+            }
         });
     }
 

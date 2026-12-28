@@ -52,7 +52,14 @@ public sealed class TokenIR
 
     public string DisplayName { get; }
 
+    internal string? DeclarationFile { get; }
+
     public TokenIR(string name, ExpressionIR expression, bool isHidden, int declarationIndex, bool isSynthetic = false, string mode = "default", ModeActionIR? modeAction = null, string? displayName = null)
+        : this(name, expression, isHidden, declarationIndex, mode, modeAction, displayName, null, isSynthetic)
+    {
+    }
+
+    internal TokenIR(string name, ExpressionIR expression, bool isHidden, int declarationIndex, string mode, ModeActionIR? modeAction, string? displayName, string? declarationFile, bool isSynthetic = false)
     {
         Name = name;
         Expression = expression;
@@ -62,5 +69,6 @@ public sealed class TokenIR
         Mode = mode;
         ModeAction = modeAction ?? new NoModeActionIR();
         DisplayName = displayName ?? name;
+        DeclarationFile = declarationFile;
     }
 }

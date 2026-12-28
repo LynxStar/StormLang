@@ -54,6 +54,8 @@ public sealed class StormGrammar
     /// </summary>
     public IReadOnlyList<string> ModeNames { get; }
 
+    internal IReadOnlyDictionary<StormDeclaration, string> TokenDeclarationFiles { get; }
+
     private Dictionary<string, StormDeclaration> declarationsByName;
 
     private StormGrammar(
@@ -63,7 +65,8 @@ public sealed class StormGrammar
         IReadOnlyList<StormDiagnostic> diagnostics,
         bool succeeded,
         string? grammarName,
-        IReadOnlyList<string> modeNames)
+        IReadOnlyList<string> modeNames,
+        IReadOnlyDictionary<StormDeclaration, string> tokenDeclarationFiles)
     {
         Declarations = declarations;
         NamespacedDeclarations = namespacedDeclarations;
@@ -72,6 +75,7 @@ public sealed class StormGrammar
         Succeeded = succeeded;
         GrammarName = grammarName;
         ModeNames = modeNames;
+        TokenDeclarationFiles = tokenDeclarationFiles;
     }
 
     /// <summary>
@@ -195,6 +199,11 @@ public sealed class StormGrammar
         var declarations = naming.Owners.Select(owner => rewritten[owner.Declaration]).ToList();
         var declarationsByName = naming.Root.Declarations.ToDictionary(declared => declared.Name, declared => rewritten[declared.Declaration], StringComparer.Ordinal);
         var namespacedDeclarations = naming.Spellings.ToDictionary(spelling => spelling.Key, spelling => rewritten[spelling.Value], StringComparer.Ordinal);
+        var tokenDeclarationFiles = naming.Owners
+            .Where(owner => owner.Declaration is StormTokenDecl or StormHiddenTokenDecl)
+            .ToDictionary(owner => rewritten[owner.Declaration],
+                owner => StormImportResolver.GetRootRelativePath(resolution.RootPath, owner.FilePath),
+                DeclarationIdentity.Instance);
 
         // Build mode names list: always include "default", plus any StormModeDecl names
         var modeNames = new List<string> { "default" };
@@ -213,6 +222,7 @@ public sealed class StormGrammar
             diagnostics,
             !failed,
             grammarName,
-            modeNames);
+            modeNames,
+            tokenDeclarationFiles);
     }
 }

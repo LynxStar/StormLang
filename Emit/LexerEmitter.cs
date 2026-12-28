@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Microsoft.CodeAnalysis.CSharp;
 using Storm.SourceGenerator.IR;
 
 namespace Storm.SourceGenerator.Emit;
@@ -175,6 +176,34 @@ public static class LexerEmitter
 
             // GetTokenMode helper
             EmitGetTokenModeMethod(writer);
+            writer.WriteEmptyLine();
+
+            EmitIsDeclaredInMethod(writer, tokens);
+        });
+    }
+
+    private static void EmitIsDeclaredInMethod(CodeWriter writer, IReadOnlyList<TokenIR> tokens)
+    {
+        var byFile = tokens.Where(token => token.DeclarationFile != null).GroupBy(token => token.DeclarationFile!);
+        writer.WriteBlock("public static bool IsDeclaredIn(TokenKind kind, string? grammarFile)", () =>
+        {
+            writer.WriteBlock("switch (kind)", () =>
+            {
+                foreach(var group in byFile)
+                {
+                    foreach(var token in group)
+                    {
+                        writer.WriteLine($"case TokenKind.{SanitizeIdentifier(token.Name)}:");
+                    }
+
+                    var file = SymbolDisplay.FormatLiteral(group.Key, quote: true);
+                    writer.Indent();
+                    writer.WriteLine($"return string.Equals(grammarFile, {file}, StringComparison.OrdinalIgnoreCase);");
+                    writer.Dedent();
+                }
+
+                writer.WriteLine("default: return false;");
+            });
         });
     }
 

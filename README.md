@@ -17,6 +17,10 @@ Unnamed alternatives share the union of their captures. Matching public property
 
 Inline arms retain the target rule's captures. Structural prefix matching ignores labels, and the parsed values fill the target's own labels. A direct `head:Prefix` reference retains a `Head` prefix node owning its descendants. Both project the shared parsed prefix without parsing it again. This does not extend which prefix structures validation accepts. An arm may itself be an inline block whose prefix rule begins with the enclosing one, by reference or by matching its elements; the nested block parses only what its prefix adds, and each of its arms becomes a node of the enclosing rule exactly as a standalone arm would, with no node for the nested block. Forwarding-only manually constructed aliases remain outside this capture guarantee.
 
+## Parsing rules and reading positions
+
+Each `ExampleParser.ParseExpr(tokens, diagnostics)` has a counterpart `ExampleParser.WithPositions.ParseExpr(tokens, diagnostics)` returning a named tuple `(ExprNode? Node, int EndPosition, int FarthestPosition)`. Deconstruct it with `var (node, end, farthest) = ExampleParser.WithPositions.ParseExpr(tokens, diagnostics);`. The positions count default-channel tokens from the start of the supplied stream. `EndPosition` is where the rule stopped and `FarthestPosition` includes tokens consumed by alternatives that later backtracked. A failed parse returns a null node with both positions. The tuple keeps its values across subsequent parse calls.
+
 ## Tokens and literals
 
 A token expression may name a fragment or another token; either one's pattern is inlined, looked up in the token's own mode before the default mode. A reference that cannot be inlined there, or a cycle of them, is an error.
@@ -28,6 +32,8 @@ A string literal in a rule matches the token the lexer produces for its text. Th
 `import "path";` merges the imported file's declarations into the importing file's names. `import "path" as Alias;` makes them reachable from the importing file only as `Alias.Name`. The root and every file it reaches through unnamespaced imports share one set of names, so such a file may use a name another of them declares. A name inside a file reached only through an alias means what it means in that file, its own declarations and its unnamespaced imports, never the root's declaration of the same name, whichever alias reaches the file first; one that means nothing there is reported against that file. A namespaced file's own namespaced imports nest under its alias. A file is resolved once, so two aliases of it, or an alias of a file the root also imports plainly, reach the same declarations rather than copies of them.
 
 Declarations reached only through an alias are generated after the root's, under their qualified name joined with underscores: `L.Foo` becomes `L_FooNode` and `ParseL_Foo`, numbered past any identifier the grammar already uses, so `ParseL_Foo2` when the root itself declares `L_Foo`. Root declarations keep their own names, so adding a namespaced import never renames the root grammar's generated API. Diagnostics name declarations by their qualified names.
+
+Use `ExampleLexer.IsDeclaredIn(TokenKind.IF, "tokens/keywords.storm")` to check which grammar file owns a token kind. Pass a normalized path relative to the root grammar's directory, using `/` for separators and `../` for parent directories. For the root itself, pass its file name, such as `example.storm`. Paths compare case-insensitively, and a token imported through an alias or through several files still belongs to its declaring file. Hidden tokens and tokens declared in lexer modes count. Synthetic literal kinds, end-of-file, error, and unknown kinds return `false` for every path. The answers are independent of import order and token numbering.
 
 ## Validation
 

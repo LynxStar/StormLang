@@ -7,6 +7,7 @@
 using System.Collections;
 using System.Collections.Immutable;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Storm.SourceGenerator.Analyze;
@@ -107,6 +108,25 @@ public sealed class GeneratedParserFidelityTests
             var reached = (int)parser.GetType("Test.Generated.TestParser")!.GetProperty("FarthestPosition")!.GetValue(null)!;
 
             Assert.Equal((memoized, consumed, farthest), (memoized, position, reached));
+        }
+    }
+
+    [Theory]
+    [InlineData("Outer", "a < b > ; )", "ClosedOuterNode", 6, 6)]
+    [InlineData("Union", "< )", null, 0, 1)]
+    [InlineData("Outer", "a < b > (", "OpenOuterNode", 1, 4)]
+    public void PositionedRuleCallsReturnTheNodeAndBothPositions(string rule, string input, string? node, int end, int farthest)
+    {
+        foreach(var (memoized, parser) in Parsers())
+        {
+            var (tokens, diagnostics) = Lex(parser, input);
+            var entryPoints = parser.GetType("Test.Generated.TestParser+WithPositions")!;
+            var result = Assert.IsAssignableFrom<ITuple>(entryPoints.GetMethod("Parse" + rule)!.Invoke(null, [tokens, diagnostics]));
+
+            _ = entryPoints.GetMethod("ParseElem")!.Invoke(null, [tokens, diagnostics]);
+
+            Assert.Equal(3, result.Length);
+            Assert.Equal((memoized, node, end, farthest), (memoized, result[0]?.GetType().Name, (int)result[1]!, (int)result[2]!));
         }
     }
 
@@ -289,14 +309,20 @@ public sealed class GeneratedParserFidelityTests
 
     private static object? Parse(Assembly parser, string rule, string input, out int position)
     {
-        var source = Activator.CreateInstance(parser.GetType("Storm.Runtime.SourceText")!, "test.storm", input)!;
-        var diagnostics = Activator.CreateInstance(parser.GetType("Storm.Runtime.DiagnosticBag")!)!;
-        var tokens = parser.GetType("Test.Generated.TestLexer")!.GetMethod("Lex")!.Invoke(null, [source, diagnostics]);
+        var (tokens, diagnostics) = Lex(parser, input);
         var parserType = parser.GetType("Test.Generated.TestParser")!;
         var node = parserType.GetMethod("Parse" + rule)!.Invoke(null, [tokens, diagnostics]);
         position = (int)parserType.GetProperty("LastPosition")!.GetValue(null)!;
 
         return node;
+    }
+
+    private static (object Tokens, object Diagnostics) Lex(Assembly parser, string input)
+    {
+        var source = Activator.CreateInstance(parser.GetType("Storm.Runtime.SourceText")!, "test.storm", input)!;
+        var diagnostics = Activator.CreateInstance(parser.GetType("Storm.Runtime.DiagnosticBag")!)!;
+        var tokens = parser.GetType("Test.Generated.TestLexer")!.GetMethod("Lex")!.Invoke(null, [source, diagnostics])!;
+        return (tokens, diagnostics);
     }
 
     private static IEnumerable<object?> ChildrenOf(object node)

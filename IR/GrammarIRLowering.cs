@@ -99,7 +99,8 @@ public static partial class GrammarIRLowering
                 var mode = declNameToMode.TryGetValue(decl.Name, out var m) ? m : "default";
                 var modeAction = ConvertModeAction(decl, identifiers);
                 var inlinedExpr = InlinePatterns(decl.Body, patternsByName, mode, new HashSet<string>(StringComparer.Ordinal), diagnostics);
-                var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIndex, mode: EmittedNames.Of(identifiers, mode), modeAction: modeAction, displayName: decl.Name);
+                var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIndex,
+                    EmittedNames.Of(identifiers, mode), modeAction, decl.Name, grammar.TokenDeclarationFiles[decl]);
                 tokenIRs.Add(tokenIR);
                 tokensByName[decl.Name] = tokenIR;
                 tokenIndex++;
