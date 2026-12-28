@@ -213,7 +213,7 @@ public static partial class ParserEmitter
                     break;
 
                 case PredicateIR predicate:
-                    EmitPredicate(writer, context, predicate, ok);
+                    EmitPredicate(writer, predicate, ok);
                     break;
 
                 case OptionalIR optional:

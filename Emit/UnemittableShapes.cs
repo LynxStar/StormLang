@@ -35,6 +35,11 @@ internal sealed class UnemittableShapes
         return found.Distinct().ToList();
     }
 
+    internal static string HiddenTokenMessage(string rule, TokenIR token)
+    {
+        return $"Rule '{rule}' names the hidden token '{token.DisplayName}', which the parser never sees";
+    }
+
     private static void InlineBlock(string rule, InlineBlockIR block, List<string> found)
     {
         var prefix = new UnemittableShapes(rule, block.PrefixLabels, [], found);
@@ -102,7 +107,7 @@ internal sealed class UnemittableShapes
                 break;
 
             case TokenRefIR { Token.IsHidden: true } tokenRef:
-                found.Add($"Rule '{rule}' names the hidden token '{tokenRef.Token.DisplayName}', which the parser never sees");
+                found.Add(HiddenTokenMessage(rule, tokenRef.Token));
                 break;
 
             case TokenRefIR or StringLiteralIR or RuleRefIR or PredicateIR:

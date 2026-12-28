@@ -406,7 +406,6 @@ public static partial class ParserEmitter
                 OptionalIR optional => [optional.Inner],
                 ZeroOrMoreIR zeroOrMore => [zeroOrMore.Inner],
                 OneOrMoreIR oneOrMore => [oneOrMore.Inner],
-                PredicateIR predicate => [predicate.Inner],
                 _ => Array.Empty<ExpressionIR>(),
             };
             foreach(var child in children)

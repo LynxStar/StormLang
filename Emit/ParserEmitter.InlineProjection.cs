@@ -80,7 +80,6 @@ public static partial class ParserEmitter
             OptionalIR optional => [optional.Inner],
             ZeroOrMoreIR repetition => [repetition.Inner],
             OneOrMoreIR repetition => [repetition.Inner],
-            PredicateIR predicate => [predicate.Inner],
             _ => Array.Empty<ExpressionIR>(),
         };
     }

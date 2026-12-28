@@ -211,6 +211,18 @@ public class SyntacticPredicateTests
     }
 
     [Theory]
+    [InlineData("<a>,", "GuardedItemNode")]
+    [InlineData("<if;,", "GuardedItemNode")]
+    [InlineData("<of;,", "PlainItemNode")]
+    [InlineData("<if;", "PlainItemNode")]
+    public void AChoiceInLookaheadSharesOffsetsAndCanRestrictTheTextOfAToken(string input, string node)
+    {
+        const string grammar = Tokens + "rule Item = &(LT (IDENT GT | \"if\" SEMI) COMMA) LT as Guarded | LT as Plain;";
+
+        Assert.Equal((node, 1), Described(ParseItem(grammar, memoized: false, input)));
+    }
+
+    [Theory]
     [InlineData("a,b<c,d<e;", 9)]
     [InlineData("a,b<c d", 1)]
     public void APredicateInsideAGroupOfLabelledFieldsGuardsEachRound(string input, int consumed)

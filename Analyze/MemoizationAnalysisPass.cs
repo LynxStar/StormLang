@@ -205,8 +205,8 @@ public static class MemoizationAnalysisPass
                 CollectRuleRefs(fragment.Body, refs);
                 break;
 
-            case PredicateIR predicate:
-                CollectRuleRefs(predicate.Inner, refs);
+            case RulePredicateIR predicate:
+                _ = refs.Add(predicate.Rule.Name);
                 break;
 
             // TokenRefIR, StringLiteralIR, CharClassIR, RegexLiteralIR: terminals — no edges.

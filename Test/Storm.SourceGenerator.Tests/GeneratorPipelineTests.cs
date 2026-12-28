@@ -133,6 +133,25 @@ public class GeneratorPipelineTests
     }
 
     [Theory]
+    [InlineData("&WS", "\" \"")]
+    [InlineData("&\" \"", "\" \"")]
+    [InlineData("!WS", "\" \"")]
+    [InlineData("&(A | WS)", "\" \"")]
+    [InlineData("!(A A | A \" \")", "[ ]+")]
+    public void AHiddenTokenInLookaheadGetsTheSameErrorAsADirectReference(string lookahead, string pattern)
+    {
+        var grammar = $"grammar Test; hidden token WS = {pattern}; token A = \"a\"; rule R = ";
+        var direct = Assert.Single(RunGenerator(grammar + "WS A;").Diagnostics);
+        var result = RunGenerator(grammar + lookahead + " A;");
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(direct.GetMessage(), diagnostic.GetMessage());
+        Assert.Empty(result.GeneratedTrees);
+    }
+
+    [Theory]
     [InlineData("token")]
     [InlineData("hidden token")]
     public void AnUndefinedPushInAModeIsReportedOnce(string declaration)

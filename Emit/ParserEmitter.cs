@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis.CSharp;
@@ -427,20 +428,19 @@ public static partial class ParserEmitter
         return char.ToLowerInvariant(name[0]) + name.Substring(1);
     }
 
-    private static void EmitPredicate(CodeWriter writer, EmissionContext context, PredicateIR predicate, string? okVar)
+    private static void EmitPredicate(CodeWriter writer, PredicateIR predicate, string? okVar)
     {
         var guard = okVar ?? "true";
         var fail = okVar != null ? $"{okVar} = false;" : "Error(\"Predicate failed\");";
-        var offset = 0;
-        var tokenTest = TryBuildTokenTest(context, predicate.Inner, ref offset);
-        if(tokenTest != null)
+        if(predicate is TokenPredicateIR token)
         {
+            var tokenTest = RenderTokenTest(token.Test);
             var failed = predicate.IsNegated ? tokenTest : $"!({tokenTest})";
             writer.WriteLine($"if ({guard} && {failed}) {fail}");
             return;
         }
 
-        var rule = ((RuleRefIR)predicate.Inner).Rule.Name;
+        var rule = ((RulePredicateIR)predicate).Rule.Name;
         writer.WriteBlock($"if ({guard})", () =>
         {
             writer.WriteLine("var _predSaved = _pos;");
@@ -454,59 +454,15 @@ public static partial class ParserEmitter
         });
     }
 
-    private static string? TryBuildTokenTest(EmissionContext context, ExpressionIR expr, ref int offset)
+    private static string RenderTokenTest(TokenTestIR test)
     {
-        switch(expr)
+        return test switch
         {
-            case TokenRefIR tokenRef:
-                return TokenTest(tokenRef, offset++);
-
-            case StringLiteralIR lit:
-                var token = FindTokenForLiteral(context, lit.Value);
-                return token == null ? null : $"Peek({offset++}) == (int){TokenKindRef(token.Name)}";
-
-            case AlternationIR alternation:
-                {
-                    var start = offset;
-                    var width = -1;
-                    var tests = new List<string>();
-                    foreach(var alternative in alternation.Alternatives)
-                    {
-                        var at = start;
-                        var test = TryBuildTokenTest(context, alternative, ref at);
-                        if(test == null || (width >= 0 && at - start != width))
-                        {
-                            return null;
-                        }
-
-                        width = at - start;
-                        tests.Add(test);
-                    }
-
-                    offset = start + width;
-                    return "(" + string.Join(" || ", tests) + ")";
-                }
-
-            case SequenceIR sequence:
-                {
-                    var tests = new List<string>();
-                    foreach(var element in sequence.Elements)
-                    {
-                        var test = TryBuildTokenTest(context, element, ref offset);
-                        if(test == null)
-                        {
-                            return null;
-                        }
-
-                        tests.Add(test);
-                    }
-
-                    return "(" + string.Join(" && ", tests) + ")";
-                }
-
-            default:
-                return null;
-        }
+            TokenMatchIR match => RenderTokenMatch(match),
+            TokenSequenceTestIR sequence => "(" + string.Join(" && ", sequence.Tests.Select(RenderTokenTest)) + ")",
+            TokenChoiceTestIR choice => "(" + string.Join(" || ", choice.Tests.Select(RenderTokenTest)) + ")",
+            _ => throw new InvalidOperationException($"Unknown token test '{test.GetType().Name}'."),
+        };
     }
 
     private static TokenIR? FindTokenForLiteral(EmissionContext context, string value)
@@ -531,12 +487,12 @@ public static partial class ParserEmitter
             : $"(Peek() == (int){kind} && Cur().Lexeme == {SymbolDisplay.FormatLiteral(tokenRef.Text, quote: true)} ? {match} : (Token?)null)";
     }
 
-    private static string TokenTest(TokenRefIR tokenRef, int offset)
+    private static string RenderTokenMatch(TokenMatchIR match)
     {
-        var test = $"Peek({offset}) == (int){TokenKindRef(tokenRef.Token.Name)}";
-        return tokenRef.Text == null
+        var test = $"Peek({match.Offset}) == (int){TokenKindRef(match.Token.Name)}";
+        return match.Text == null
             ? test
-            : $"({test} && _tokens[_pos + {offset}].Lexeme == {SymbolDisplay.FormatLiteral(tokenRef.Text, quote: true)})";
+            : $"({test} && _tokens[_pos + {match.Offset}].Lexeme == {SymbolDisplay.FormatLiteral(match.Text, quote: true)})";
     }
 
     private static string TokenKindRef(string tokenName)

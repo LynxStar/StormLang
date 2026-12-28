@@ -33,7 +33,7 @@ public static partial class GrammarIRLowering
         }
 
         var prefixLabels = new List<FieldLabelIR>();
-        var prefixElements = LowerPrefixBody(prefixDecl.Body, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics);
+        var prefixElements = LowerPrefixBody(prefixDecl, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics);
 
         // 2. Lower each arm
         var arms = new List<InlineArmIR>();
@@ -62,7 +62,7 @@ public static partial class GrammarIRLowering
 
             // Get the arm rule's body sequence elements
             var tailLabels = new List<FieldLabelIR>();
-            var tailExpression = LowerArmTail(armDecl.Body, prefixRuleName, prefixElements.Count, tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics);
+            var tailExpression = LowerArmTail(armDecl, prefixRuleName, prefixElements.Count, tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics);
 
             var armIR = new InlineArmIR(
                 arm.AlternativeName,
@@ -92,7 +92,7 @@ public static partial class GrammarIRLowering
     /// The prefix rule always has a single-sequence body (verified by InlinePrefixVerification).
     /// </summary>
     private static IReadOnlyList<ExpressionIR> LowerPrefixBody(
-        StormExpression body,
+        StormDeclaration rule,
         Dictionary<string, TokenIR> tokensByName,
         Dictionary<string, RuleIR> rulesByName,
         LiteralTokens literals,
@@ -102,17 +102,17 @@ public static partial class GrammarIRLowering
     {
         var elements = new List<ExpressionIR>();
 
-        if(body is StormSequenceExpr seq)
+        if(rule.Body is StormSequenceExpr seq)
         {
             foreach(var element in seq.Elements)
             {
-                elements.Add(LowerRuleExpression(element, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics));
+                elements.Add(LowerRuleExpression(element, rule, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics));
             }
         }
         else
         {
             // Single-element body (not wrapped in a sequence)
-            elements.Add(LowerRuleExpression(body, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics));
+            elements.Add(LowerRuleExpression(rule.Body, rule, tokensByName, rulesByName, literals, ruleDeclarations, prefixLabels, diagnostics));
         }
 
         return elements;
@@ -125,7 +125,7 @@ public static partial class GrammarIRLowering
     /// (for arm rules that have the prefix elements inline).
     /// </summary>
     private static ExpressionIR LowerArmTail(
-        StormExpression body,
+        StormDeclaration rule,
         string prefixRuleName,
         int prefixElementCount,
         Dictionary<string, TokenIR> tokensByName,
@@ -136,9 +136,9 @@ public static partial class GrammarIRLowering
         List<StormDiagnostic> diagnostics)
     {
         // Determine how many leading elements to strip
-        var stripCount = ComputeStripCount(body, prefixRuleName, prefixElementCount);
+        var stripCount = ComputeStripCount(rule.Body, prefixRuleName, prefixElementCount);
 
-        if(body is StormSequenceExpr seq)
+        if(rule.Body is StormSequenceExpr seq)
         {
             if(seq.Elements.Count <= stripCount)
             {
@@ -149,7 +149,7 @@ public static partial class GrammarIRLowering
             var tailElements = new List<ExpressionIR>();
             for(var i = stripCount; i < seq.Elements.Count; i++)
             {
-                tailElements.Add(LowerRuleExpression(seq.Elements[i], tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics));
+                tailElements.Add(LowerRuleExpression(seq.Elements[i], rule, tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics));
             }
 
             if(tailElements.Count == 1)
@@ -167,7 +167,7 @@ public static partial class GrammarIRLowering
                 return new SequenceIR(new List<ExpressionIR>());
             }
 
-            return LowerRuleExpression(body, tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics);
+            return LowerRuleExpression(rule.Body, rule, tokensByName, rulesByName, literals, ruleDeclarations, tailLabels, diagnostics);
         }
     }
 
