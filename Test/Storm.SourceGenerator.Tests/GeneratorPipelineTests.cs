@@ -63,6 +63,21 @@ public class GeneratorPipelineTests
         Assert.Empty(result.GeneratedTrees);
     }
 
+    [Theory]
+    [InlineData("(x:A)?", "STORM0021")]
+    [InlineData("(x:A b:B)?", "STORM0020")]
+    public void TraitRequiresAPublicCaptureOfTheDeclaredType(string body, string diagnostic)
+    {
+        var result = RunGenerator("grammar Test; token A=\"a\"; token B=\"b\"; trait T=x:A;\nrule R : T = " + body + ";");
+
+        var error = Assert.Single(result.Diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(diagnostic, error.Id);
+        Assert.Contains("'x'", error.GetMessage());
+        Assert.EndsWith("Test.storm", error.Location.GetLineSpan().Path);
+        Assert.Equal(1, error.Location.GetLineSpan().StartLinePosition.Line);
+        Assert.Empty(result.GeneratedTrees);
+    }
+
     [Fact]
     public void Generator_SimpleGrammar_ProducesExpectedSourceFiles()
     {

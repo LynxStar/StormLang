@@ -228,13 +228,14 @@ public sealed class StormIncrementalGenerator : IIncrementalGenerator
             traitBuildResult.Traits, traitBuildResult.RuleTraitBindings,
             emitObsoleteShims: EmitObsoleteShims);
 
-        var nameConflicts = NodeNameValidation.Check(grammar, emissionContext);
-        foreach(var conflict in nameConflicts)
+        var shapeErrors = NodeNameValidation.Check(grammar, emissionContext);
+        shapeErrors.AddRange(TraitValidationPass.CheckCaptures(grammar, emissionContext));
+        foreach(var conflict in shapeErrors)
         {
             context.ReportDiagnostic(conflict.ToRoslynDiagnostic());
         }
 
-        if(nameConflicts.Count != 0)
+        if(shapeErrors.Count != 0)
         {
             return;
         }

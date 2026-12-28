@@ -987,7 +987,7 @@ public static partial class AstEmitter
         return tokenRef.Token.IsSynthetic ? tokenRef.Token.DisplayName : tokenRef.Token.Name;
     }
 
-    private static string PascalCase(string name)
+    internal static string PascalCase(string name)
     {
         return string.IsNullOrEmpty(name) ? "Value" : char.ToUpperInvariant(name[0]) + name.Substring(1);
     }
@@ -1040,7 +1040,7 @@ public static partial class AstEmitter
     /// Returns the C# property type for a trait field, based on whether it is a token
     /// or a rule reference and its cardinality.
     /// </summary>
-    private static string GetTraitPropertyType(TraitFieldIR field)
+    internal static string GetTraitPropertyType(TraitFieldIR field)
     {
         if(field.IsToken)
         {

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using Storm.SourceGenerator.Diagnostics;
+using Storm.SourceGenerator.Emit;
 using Storm.SourceGenerator.Frontend;
 using Storm.SourceGenerator.Resolve;
 
@@ -48,6 +50,45 @@ public static class TraitValidationPass
             if(decl is StormRuleDecl ruleDecl)
             {
                 ValidateAlternativeTraitBindings(ruleDecl, traitsByName, diagnostics);
+            }
+        }
+
+        return diagnostics;
+    }
+
+    // A label may have moved into a group or become nullable under an optional.
+    // Check the actual public members before adding any generated source.
+    internal static List<StormDiagnostic> CheckCaptures(StormGrammar grammar, EmissionContext context)
+    {
+        var diagnostics = new List<StormDiagnostic>();
+        foreach(var rule in context.Grammar.Rules)
+        {
+            var nodes = context.Nodes[rule];
+            if(!nodes.Shared || !context.RuleTraitBindings.TryGetValue(rule.Name, out var traits))
+            {
+                continue;
+            }
+
+            var declaration = grammar.LookupByName(rule.DisplayName)!;
+            var properties = nodes.Rows.SelectMany(row => row.Properties).ToLookup(property => property.Name);
+            foreach(var trait in traits)
+            {
+                foreach(var field in trait.AllFields())
+                {
+                    var property = properties[AstEmitter.PascalCase(field.FieldName)].FirstOrDefault();
+                    var expected = AstEmitter.GetTraitPropertyType(field);
+                    if(property?.TypeName == expected)
+                    {
+                        continue;
+                    }
+
+                    var message = property == null
+                        ? $"Rule '{rule.DisplayName}' binds trait '{trait.Name}' but is missing field '{field.FieldName}'"
+                        : $"Rule '{rule.DisplayName}' field '{field.FieldName}' has type '{property.TypeName}' but trait '{trait.Name}' requires '{expected}'";
+                    diagnostics.Add(new StormDiagnostic(
+                        property == null ? StormDiagnosticIds.STORM_TRAIT_FIELD_MISSING : StormDiagnosticIds.STORM_TRAIT_FIELD_MISMATCH,
+                        StormDiagnosticSeverity.Error, message, grammar.DeclarationPaths[declaration], declaration.Line, declaration.Column));
+                }
             }
         }
 
