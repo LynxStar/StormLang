@@ -55,7 +55,7 @@ public sealed class EmissionContext
     /// </summary>
     public bool EmitObsoleteShims { get; }
 
-    internal IReadOnlyDictionary<RuleIR, AstEmitter.RuleNodes> Nodes { get; }
+    internal IReadOnlyDictionary<RuleIR, CapturePlan.RuleNodes> Nodes { get; }
 
     public EmissionContext(
         string consumerNamespace,
@@ -74,6 +74,6 @@ public sealed class EmissionContext
         RuleTraitBindings = ruleTraitBindings
             ?? new Dictionary<string, IReadOnlyList<TraitIR>>();
         EmitObsoleteShims = emitObsoleteShims;
-        Nodes = grammar.Rules.ToDictionary(rule => rule, rule => new AstEmitter.RuleNodes(rule, emitObsoleteShims));
+        Nodes = grammar.Rules.ToDictionary(rule => rule, rule => new CapturePlan.RuleNodes(rule));
     }
 }

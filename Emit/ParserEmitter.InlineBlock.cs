@@ -9,7 +9,7 @@ namespace Storm.SourceGenerator.Emit;
 
 public static partial class ParserEmitter
 {
-    private static void EmitInlineBlock(CodeWriter writer, EmissionContext context, InlineBlockIR inlineBlock, AstEmitter.RuleNodes nodes, string spVar)
+    private static void EmitInlineBlock(CodeWriter writer, EmissionContext context, InlineBlockIR inlineBlock, CapturePlan.RuleNodes nodes, string spVar)
     {
         new InlineEmission(writer, context, nodes, spVar).Level(new InlineLevel(context, inlineBlock, null));
     }
@@ -109,7 +109,7 @@ public static partial class ParserEmitter
         {
             for(var i = 0; i < Captures.Count; i++)
             {
-                if(Captures[i].Source == slot.Source && Captures[i].TypeName == slot.TypeName && Captures[i].Appends == slot.Appends)
+                if(Captures[i].Source == slot.Source && Captures[i].Type.Storage == slot.Type.Storage)
                 {
                     return Frame.Slots[i].Local;
                 }
@@ -129,10 +129,10 @@ public static partial class ParserEmitter
         private readonly CodeWriter writer;
         private readonly EmissionContext context;
         private readonly ElementWriter elements;
-        private readonly AstEmitter.RuleNodes nodes;
+        private readonly CapturePlan.RuleNodes nodes;
         private readonly string spVar;
 
-        public InlineEmission(CodeWriter writer, EmissionContext context, AstEmitter.RuleNodes nodes, string spVar)
+        public InlineEmission(CodeWriter writer, EmissionContext context, CapturePlan.RuleNodes nodes, string spVar)
         {
             this.writer = writer;
             this.context = context;
@@ -150,7 +150,7 @@ public static partial class ParserEmitter
             {
                 var captures = projection.Slots.Where(slot => level.OwnSources.Contains(slot.Source)).ToList();
                 var taken = inherited.Concat(frames.SelectMany(frame => frame.Slots).SelectMany(slot => new[] { slot.Local, slot.Builder }).OfType<string>());
-                frames.Add(elements.DeclareNode(captures, projection.Alternative, projection.TypeName, taken));
+                frames.Add(elements.DeclareNode(captures, taken));
                 level.Captures.AddRange(captures);
             }
 
@@ -258,7 +258,7 @@ public static partial class ParserEmitter
 
             var tailOk = level.Name("_tailOk");
             writer.WriteLine($"var {tailOk} = true;");
-            var tail = elements.DeclareNode(tailSlots, projection.Alternative, innerTypeName, level.Locals);
+            var tail = elements.DeclareNode(tailSlots, level.Locals);
             elements.Element(arm.TailExpression, tailOk, tail);
             elements.FinishLists(tail);
 

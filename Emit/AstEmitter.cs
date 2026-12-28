@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Storm.SourceGenerator.Frontend;
 using Storm.SourceGenerator.IR;
 
 namespace Storm.SourceGenerator.Emit;
@@ -249,37 +248,10 @@ public static partial class AstEmitter
         return writer.ToString();
     }
 
-    /// <summary>
-    /// Returns true when the emitted AST file will contain an obsolete list shim,
-    /// which forwards through LINQ (<c>Select(...).ToImmutableArray()</c>). A list
-    /// shim is produced only for a rule reference inside a <c>*</c>/<c>+</c>
-    /// struct-projected group, and only when shims are enabled. Used to decide
-    /// whether the generated file needs a <c>using System.Linq;</c> directive.
-    /// </summary>
-    private static bool AstFileUsesLinq(EmissionContext context)
-    {
-        if(!context.EmitObsoleteShims)
-        {
-            return false;
-        }
-
-        foreach(var rule in context.Grammar.Rules)
-        {
-            foreach(var alt in rule.Alternatives)
-            {
-                foreach(var group in DetectAnonymousGroups(alt))
-                {
-                    if(group.Modifier is GroupModifier.ZeroOrMore or GroupModifier.OneOrMore
-                        && group.Sequence.Elements.Any(element => element is RuleRefIR))
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
-    }
+    private static bool AstFileUsesLinq(EmissionContext context) =>
+        context.EmitObsoleteShims && context.Nodes.Values.SelectMany(nodes => nodes.Rows)
+            .SelectMany(row => row.Properties).Any(property => property.IsList && property.Group != null
+                && property.Group.Fields.Any(field => field.Source is RuleRefIR && !field.IsList && !field.IsNullable));
 
     /// <summary>
     /// Emits the AST node type(s) for a single rule.
@@ -293,7 +265,7 @@ public static partial class AstEmitter
                 .GroupBy(property => property.Name).Select(group => group.First()).ToList();
             var first = nodes.Rows.FirstOrDefault();
             EmitSealedNode(writer, nodes.BaseType, BaseWithTraits("SyntaxNode", rule.Name),
-                properties, first?.Groups ?? [], first?.Shims ?? [], first?.Discriminator == null ? null : nodes.Rows);
+                properties, context.EmitObsoleteShims, first?.Discriminator == null ? null : nodes.Rows);
             return;
         }
 
@@ -304,7 +276,7 @@ public static partial class AstEmitter
             var implements = row.Arm == null
                 ? BaseWithTraits(nodes.BaseType, $"{rule.Name}.{row.Alternative.AlternativeName ?? EmittedNames.DefaultAlternative}")
                 : nodes.BaseType;
-            EmitSealedNode(writer, row.TypeName, implements, row.Properties, row.Groups, row.Shims);
+            EmitSealedNode(writer, row.TypeName, implements, row.Properties, context.EmitObsoleteShims);
         }
 
         string BaseWithTraits(string baseType, string key)
@@ -320,7 +292,7 @@ public static partial class AstEmitter
     /// shims, and Children() override, followed by any anonymous group structs as
     /// sibling types.
     /// </summary>
-    private static void EmitSealedNode(CodeWriter writer, string subtypeName, string implementsList, List<PropertyInfo> properties, List<GroupStructModel> groupStructs, List<ObsoleteShim> shims, List<NodeShape>? shared = null)
+    private static void EmitSealedNode(CodeWriter writer, string subtypeName, string implementsList, List<Capture> properties, bool emitShims, List<CapturePlan.NodeShape>? shared = null)
     {
         writer.WriteBlock($"public sealed class {subtypeName} : {implementsList}", () =>
         {
@@ -332,7 +304,7 @@ public static partial class AstEmitter
             // Properties
             foreach(var prop in properties)
             {
-                writer.WriteLine($"public {prop.TypeName} {prop.Name} {{ get; set; }}{prop.DefaultValue}");
+                writer.WriteLine($"public {prop.Type.Render()} {prop.Name} {{ get; set; }}{prop.DefaultValue}");
             }
 
             if(properties.Count > 0)
@@ -341,7 +313,10 @@ public static partial class AstEmitter
             }
 
             // Obsolete migration shims (Task 5.1)
-            EmitObsoleteShimProperties(writer, shims);
+            if(emitShims)
+            {
+                EmitObsoleteShimProperties(writer, BuildGroupShims(properties));
+            }
 
             // Children() override
             if(shared != null)
@@ -355,7 +330,7 @@ public static partial class AstEmitter
         });
 
         // Emit anonymous group structs as sibling types in the same namespace (Task 3.1).
-        foreach(var groupStruct in groupStructs)
+        foreach(var groupStruct in properties.Select(property => property.Group).OfType<CaptureGroup>().GroupBy(group => group.StructName).Select(group => group.First()))
         {
             writer.WriteEmptyLine();
             EmitGroupStruct(writer, groupStruct);
@@ -387,625 +362,6 @@ public static partial class AstEmitter
     }
 
     /// <summary>
-    /// Collects the properties for an alternative's AST node type and, via
-    /// <paramref name="groupStructs"/>, the anonymous group structs that must be
-    /// emitted as sibling types.
-    /// </summary>
-    /// <remarks>
-    /// Anonymous-group scoping rule (Requirement 6 / Property 7): a parenthesised
-    /// subexpression is projected as a group struct only when
-    /// <see cref="DetectAnonymousGroups"/> reports it -- that is, when a repetition or
-    /// optional wraps a sequence with two or more value-bearing elements (a labelled
-    /// element or an unlabelled rule reference; bare fixed tokens are structural and
-    /// do not count). A group with fewer than two value-bearing elements is not
-    /// detected and keeps its existing scalar/list/optional promotion, so
-    /// backward-compatibility holds in every direction:
-    /// <list type="bullet">
-    ///   <item>Two value-bearing elements such as <c>(operator:(PLUS | MINUS)
-    ///         right:Multiplicative)*</c> (the <c>Additive</c>/<c>Equality</c>
-    ///         family) are detected and produce a struct.</item>
-    ///   <item>Single value-bearing groups such as <c>(COMMA rest:Expression)*</c>,
-    ///         <c>(COMMA Param)*</c>, or <c>(EQ Expr)?</c> keep their existing list or
-    ///         optional property.</item>
-    ///   <item>Token-only groups such as <c>(DOT IDENT)*</c> have zero value-bearing
-    ///         elements and keep the existing lone-token promotion.</item>
-    ///   <item>A label on the whole group such as <c>init:(EQ Expr)?</c> points at the
-    ///         optional/repetition wrapper -- not at anything inside -- and does not
-    ///         change the count, so it keeps its existing behaviour.</item>
-    /// </list>
-    /// </remarks>
-    private static List<PropertyInfo> CollectProperties(RuleAlternativeIR alt, string nodeTypeName, bool emitObsoleteShims, out List<GroupStructModel> groupStructs, out List<ObsoleteShim> shims, Func<AnonymousGroupInfo, string>? groupName = null)
-    {
-        var properties = new List<PropertyInfo>();
-        groupStructs = new List<GroupStructModel>();
-        shims = new List<ObsoleteShim>();
-        var usedNames = new HashSet<string>();
-
-        // Detect anonymous groups up front (committed wave-0 logic). Their labels
-        // move onto the group struct (or the collapsed pure-token property), and
-        // their repetition/optional wrapper must not also emit an auto-generated
-        // list/optional property on the parent.
-        var groups = DetectAnonymousGroups(alt);
-
-        var inGroupLabels = new HashSet<FieldLabelIR>();
-        var groupSequences = new HashSet<ExpressionIR>();
-        foreach(var group in groups)
-        {
-            _ = groupSequences.Add(group.Sequence);
-            foreach(var label in group.Labels)
-            {
-                _ = inGroupLabels.Add(label);
-            }
-        }
-
-        // Build a set of TokenRefIR expressions that live inside a ZeroOrMoreIR
-        // or OneOrMoreIR so we can promote labeled tokens to list properties.
-        // Only tokens need this — rule refs inside repetitions already get a
-        // separate ImmutableArray property via the unlabeled-property walk.
-        var tokensInsideRepetition = new HashSet<ExpressionIR>();
-        CollectTokensInsideRepetition(alt.Expression, false, tokensInsideRepetition);
-
-        // Build a set of expressions that live inside an OptionalIR so we can
-        // make labeled token fields nullable (Token?) when they may not be set.
-        var exprsInsideOptional = new HashSet<ExpressionIR>();
-        CollectExpressionsInsideOptional(alt.Expression, false, exprsInsideOptional);
-
-        // Build a set of AlternationIR expressions that live inside a ZeroOrMoreIR or
-        // OneOrMoreIR. A label on a *pure-token* alternation here (the sole
-        // value-bearing element of a starred group, e.g. (op:(PLUS | MINUS))*) is not
-        // struct-projected, so it must be promoted to an ImmutableArray<Token> on the
-        // parent instead of being flattened to a scalar Token that drops the
-        // repetition. The pure-token gate is applied at the use site.
-        var alternationsInsideRepetition = new HashSet<ExpressionIR>();
-        CollectAlternationsInsideRepetition(alt.Expression, false, alternationsInsideRepetition);
-
-        var repeatedRuleRefs = new HashSet<RuleRefIR>();
-        CollectRepeatedRuleRefs(alt.Expression, repeatedRuleRefs);
-
-        var insideRepetition = new HashSet<ExpressionIR>();
-        CollectInside(alt.Expression, expr => expr is ZeroOrMoreIR or OneOrMoreIR, false, insideRepetition);
-
-        // First, add properties from field labels. Labels that live inside an
-        // anonymous group are excluded here — they become fields on the group
-        // struct (or the collapsed pure-token property) instead (Task 3.4).
-        // So is a label on a reference a repetition overwrites: the list named
-        // after its rule holds every round, where a scalar would keep the last.
-        foreach(var label in alt.FieldLabels)
-        {
-            if(inGroupLabels.Contains(label) || (label.Expression is RuleRefIR repeated && repeatedRuleRefs.Contains(repeated)))
-            {
-                continue;
-            }
-
-            var propName = PascalCase(label.Label);
-            propName = EnsureUnique(propName, usedNames);
-            PropertyInfo propInfo;
-            if(tokensInsideRepetition.Contains(label.Expression))
-            {
-                // The labeled token is inside a * or + repetition — generate a list property
-                propInfo = new PropertyInfo(propName, "ImmutableArray<Token>", false, false, true, " = ImmutableArray<Token>.Empty;").FilledBy(label.Expression, true);
-            }
-            else if(alternationsInsideRepetition.Contains(label.Expression)
-                && IsPureTokenAlternation(new List<FieldLabelIR> { label }))
-            {
-                // A labeled lone pure-token alternation inside a * or + repetition, e.g.
-                // (op:(PLUS | MINUS))*. It carries one value-bearing element, so it is not
-                // struct-projected (struct-group labels are excluded above via
-                // inGroupLabels); promote it to a token list on the parent, mirroring the
-                // bare-token promotion above (design Property 5). A mixed alternation fails
-                // the pure-token gate and falls through to its existing scalar promotion.
-                propInfo = new PropertyInfo(propName, "ImmutableArray<Token>", false, false, true, " = ImmutableArray<Token>.Empty;").FilledBy(label.Expression, true);
-            }
-            else if(exprsInsideOptional.Contains(label.Expression))
-            {
-                // The labeled expression is inside an optional group — make it nullable
-                propInfo = (GetPropertyInfo(label.Expression, propName) switch
-                {
-                    var p when p.TypeName == "Token" => new PropertyInfo(propName, "Token?", true, false, false, ""),
-                    var p when !p.IsNullable && p.IsNodeType => new PropertyInfo(propName, p.TypeName + "?", true, true, false, ""),
-                    var p => p,
-                }).FilledBy(label.Expression, false);
-            }
-            else
-            {
-                var appends = label.Expression is RuleRefIR or OptionalIR && insideRepetition.Contains(label.Expression);
-                var source = Representative(label.Expression, groupSequences);
-                propInfo = (appends ? RepeatedLabelProperty(label.Expression, propName) : GetPropertyInfo(label.Expression, propName))
-                    .FilledBy(source, appends || label.Expression is ZeroOrMoreIR or OneOrMoreIR, !Forwards(label.Expression, source, alt.FieldLabels, groupSequences, repeatedRuleRefs));
-            }
-
-            properties.Add(propInfo);
-        }
-
-        // Next, project each anonymous group: either a collapsed pure-token property
-        // or a Group{N} property backed by a generated struct (Tasks 3.1-3.3, 4.1-4.2).
-        // When shims are enabled, each struct-projected group also contributes the
-        // old flat-field properties as [Obsolete] shims (Tasks 5.1-5.4).
-        foreach(var group in groups)
-        {
-            AddGroupProjection(group, nodeTypeName, properties, groupStructs, shims, emitObsoleteShims, usedNames, groupName?.Invoke(group));
-        }
-
-        // Then, walk the expression to find unlabeled elements. Skip the wrapper
-        // expressions that became anonymous groups so we don't also emit their old
-        // auto-generated list/optional property (e.g. the redundant Multiplicatives
-        // list that used to sit alongside the projected Group0).
-        CollectUnlabeledProperties(alt.Expression, alt.FieldLabels, properties, usedNames, groupSequences);
-
-        // A property an alternative may leave unset keeps the non-nullable type its readers were written against, so
-        // Children() guards it rather than the type admitting it.
-        var skippable = new HashSet<ExpressionIR>();
-        CollectInside(alt.Expression, expr => expr is OptionalIR or ZeroOrMoreIR, false, skippable);
-        foreach(var property in properties.Where(property => property.IsNodeType && !property.IsList && !property.IsNullable))
-        {
-            property.MayBeAbsent = property.Source != null && skippable.Contains(property.Source);
-        }
-
-        var order = new Dictionary<ExpressionIR, int>();
-        CaptureOrder(alt.Expression, order);
-        return properties.OrderBy(property => property.Source != null && order.TryGetValue(property.Source, out var position) ? position : int.MaxValue).ToList();
-    }
-
-    /// <summary>
-    /// Recursively walks the expression tree and adds all <see cref="TokenRefIR"/>
-    /// sub-expressions that are nested inside a <see cref="ZeroOrMoreIR"/> or
-    /// <see cref="OneOrMoreIR"/> to the <paramref name="result"/> set.
-    /// Only tokens need promotion — rule refs already get separate list properties.
-    /// </summary>
-    private static void CollectTokensInsideRepetition(ExpressionIR expr, bool insideRep, HashSet<ExpressionIR> result)
-    {
-        if(insideRep && expr is TokenRefIR)
-        {
-            _ = result.Add(expr);
-        }
-
-        switch(expr)
-        {
-            case SequenceIR seq:
-                foreach(var elem in seq.Elements)
-                {
-                    CollectTokensInsideRepetition(elem, insideRep, result);
-                }
-
-                break;
-            case AlternationIR alt:
-                foreach(var a in alt.Alternatives)
-                {
-                    CollectTokensInsideRepetition(a, insideRep, result);
-                }
-
-                break;
-            case OptionalIR opt:
-                CollectTokensInsideRepetition(opt.Inner, insideRep, result);
-                break;
-            case ZeroOrMoreIR zom:
-                CollectTokensInsideRepetition(zom.Inner, true, result);
-                break;
-            case OneOrMoreIR oom:
-                CollectTokensInsideRepetition(oom.Inner, true, result);
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Recursively walks the expression tree and adds all sub-expressions that
-    /// are nested inside an <see cref="OptionalIR"/> to the <paramref name="result"/> set.
-    /// This allows labeled fields inside optional groups to be made nullable.
-    /// Only collects TokenRefIR and AlternationIR (token choices) — not rule refs
-    /// or sequences, which are already handled by other nullable logic.
-    /// </summary>
-    private static void CollectExpressionsInsideOptional(ExpressionIR expr, bool insideOpt, HashSet<ExpressionIR> result)
-    {
-        if(insideOpt && (expr is TokenRefIR || expr is AlternationIR))
-        {
-            _ = result.Add(expr);
-        }
-
-        switch(expr)
-        {
-            case SequenceIR seq:
-                foreach(var elem in seq.Elements)
-                {
-                    CollectExpressionsInsideOptional(elem, insideOpt, result);
-                }
-
-                break;
-            case AlternationIR alt:
-                foreach(var a in alt.Alternatives)
-                {
-                    CollectExpressionsInsideOptional(a, insideOpt, result);
-                }
-
-                break;
-            case OptionalIR opt:
-                CollectExpressionsInsideOptional(opt.Inner, true, result);
-                break;
-            case ZeroOrMoreIR zom:
-                CollectExpressionsInsideOptional(zom.Inner, insideOpt, result);
-                break;
-            case OneOrMoreIR oom:
-                CollectExpressionsInsideOptional(oom.Inner, insideOpt, result);
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Recursively walks the expression tree and adds every <see cref="AlternationIR"/>
-    /// nested inside a <see cref="ZeroOrMoreIR"/> or <see cref="OneOrMoreIR"/> to the
-    /// <paramref name="result"/> set. A label on a pure-token alternation collected
-    /// here -- e.g. <c>op:(PLUS | MINUS)</c> in <c>(op:(PLUS | MINUS))*</c> -- is the
-    /// sole value-bearing element of its group (so the group is not struct-projected),
-    /// and is promoted to an <c>ImmutableArray&lt;Token&gt;</c> property on the parent
-    /// node rather than being silently flattened to a scalar <c>Token</c> that drops
-    /// the repetition (design Property 5, Requirement 2.2). The pure-token gate is
-    /// applied at the call site via <see cref="IsPureTokenAlternation"/>, so a mixed
-    /// alternation is left with its existing scalar promotion. Alternations inside a
-    /// two-or-more value-bearing group never reach this promotion: their labels are
-    /// excluded up front via <c>inGroupLabels</c> and handled by struct projection.
-    /// </summary>
-    private static void CollectAlternationsInsideRepetition(ExpressionIR expr, bool insideRep, HashSet<ExpressionIR> result)
-    {
-        if(insideRep && expr is AlternationIR)
-        {
-            _ = result.Add(expr);
-        }
-
-        switch(expr)
-        {
-            case SequenceIR seq:
-                foreach(var elem in seq.Elements)
-                {
-                    CollectAlternationsInsideRepetition(elem, insideRep, result);
-                }
-
-                break;
-            case AlternationIR alt:
-                foreach(var a in alt.Alternatives)
-                {
-                    CollectAlternationsInsideRepetition(a, insideRep, result);
-                }
-
-                break;
-            case OptionalIR opt:
-                CollectAlternationsInsideRepetition(opt.Inner, insideRep, result);
-                break;
-            case ZeroOrMoreIR zom:
-                CollectAlternationsInsideRepetition(zom.Inner, true, result);
-                break;
-            case OneOrMoreIR oom:
-                CollectAlternationsInsideRepetition(oom.Inner, true, result);
-                break;
-        }
-    }
-
-    internal static RuleRefIR? RepeatedRuleRef(ExpressionIR repetitionInner)
-    {
-        return repetitionInner switch
-        {
-            RuleRefIR ruleRef => ruleRef,
-            SequenceIR sequence => sequence.Elements.OfType<RuleRefIR>().FirstOrDefault(),
-            _ => null,
-        };
-    }
-
-    private static void CollectRepeatedRuleRefs(ExpressionIR expr, HashSet<RuleRefIR> result)
-    {
-        switch(expr)
-        {
-            case SequenceIR sequence:
-                foreach(var element in sequence.Elements)
-                {
-                    CollectRepeatedRuleRefs(element, result);
-                }
-
-                break;
-            case AlternationIR alternation:
-                foreach(var alternative in alternation.Alternatives)
-                {
-                    CollectRepeatedRuleRefs(alternative, result);
-                }
-
-                break;
-            case OptionalIR optional:
-                CollectRepeatedRuleRefs(optional.Inner, result);
-                break;
-            case ZeroOrMoreIR zeroOrMore:
-                AddRepeatedRuleRef(zeroOrMore.Inner, result);
-                CollectRepeatedRuleRefs(zeroOrMore.Inner, result);
-                break;
-            case OneOrMoreIR oneOrMore:
-                AddRepeatedRuleRef(oneOrMore.Inner, result);
-                CollectRepeatedRuleRefs(oneOrMore.Inner, result);
-                break;
-        }
-    }
-
-    private static void AddRepeatedRuleRef(ExpressionIR repetitionInner, HashSet<RuleRefIR> result)
-    {
-        if(RepeatedRuleRef(repetitionInner) is { } repeated)
-        {
-            _ = result.Add(repeated);
-        }
-    }
-
-    /// <summary>
-    /// Walks an expression to find elements that don't have field labels
-    /// and generates auto-named properties for them. Repetition/optional wrappers
-    /// whose inner sequence became an anonymous group (listed in
-    /// <paramref name="groupSequences"/>) are skipped so their projected
-    /// <c>Group{N}</c> property is not shadowed by a duplicate auto-generated one.
-    /// </summary>
-    private static void CollectUnlabeledProperties(
-        ExpressionIR expr,
-        IReadOnlyList<FieldLabelIR> labels,
-        List<PropertyInfo> properties,
-        HashSet<string> usedNames,
-        HashSet<ExpressionIR> groupSequences)
-    {
-        // Skip expressions that are already covered by field labels
-        if(labels.Any(l => ReferenceEquals(l.Expression, expr)))
-        {
-            CollectNestedProperties(expr, labels, properties, usedNames, groupSequences, repeated: false, fed: null);
-            return;
-        }
-
-        switch(expr)
-        {
-            case SequenceIR seq:
-                foreach(var element in seq.Elements)
-                {
-                    CollectUnlabeledProperties(element, labels, properties, usedNames, groupSequences);
-                }
-
-                break;
-
-            case TokenRefIR tokenRef:
-                if(!labels.Any(l => ReferenceEquals(l.Expression, expr)))
-                {
-                    var propName = PascalCase(TokenName(tokenRef));
-                    propName = EnsureUnique(propName, usedNames);
-                    properties.Add(new PropertyInfo(propName, "Token", false, false, false, " = default;").FilledBy(tokenRef, false));
-                }
-
-                break;
-
-            case RuleRefIR ruleRef:
-                if(!labels.Any(l => ReferenceEquals(l.Expression, expr)))
-                {
-                    var propName = PascalCase(ruleRef.Rule.Name);
-                    propName = EnsureUnique(propName, usedNames);
-                    var typeName = ruleRef.Rule.Name + "Node";
-                    properties.Add(new PropertyInfo(propName, typeName, false, true, false, " = default!;").FilledBy(ruleRef, false));
-                }
-
-                break;
-
-            case OptionalIR opt:
-                // The inner expression became an anonymous group — its Group{N}
-                // property is emitted separately; do not also auto-generate one.
-                if(groupSequences.Contains(opt.Inner))
-                {
-                    break;
-                }
-
-                // The inner expression becomes nullable
-                var optProp = GetPropertyInfoForOptional(opt.Inner, usedNames, labels);
-                if(optProp != null && !labels.Any(l => ReferenceEquals(l.Expression, opt)))
-                {
-                    properties.Add(optProp);
-                }
-
-                CollectNestedProperties(opt.Inner, labels, properties, usedNames, groupSequences, repeated: false, fed: optProp?.Source);
-                break;
-
-            case ZeroOrMoreIR zom:
-                if(groupSequences.Contains(zom.Inner))
-                {
-                    break;
-                }
-
-                var zomProp = GetPropertyInfoForList(zom.Inner, usedNames);
-                if(zomProp != null && !labels.Any(l => ReferenceEquals(l.Expression, zom)))
-                {
-                    properties.Add(zomProp);
-                }
-
-                CollectNestedProperties(zom.Inner, labels, properties, usedNames, groupSequences, repeated: true, fed: zomProp?.Source);
-                break;
-
-            case OneOrMoreIR oom:
-                if(groupSequences.Contains(oom.Inner))
-                {
-                    break;
-                }
-
-                var oomProp = GetPropertyInfoForList(oom.Inner, usedNames);
-                if(oomProp != null && !labels.Any(l => ReferenceEquals(l.Expression, oom)))
-                {
-                    properties.Add(oomProp);
-                }
-
-                CollectNestedProperties(oom.Inner, labels, properties, usedNames, groupSequences, repeated: true, fed: oomProp?.Source);
-                break;
-
-            case AlternationIR alt:
-                // For unlabeled alternations at non-top level, we don't auto-generate properties
-                break;
-
-            default:
-                break;
-        }
-    }
-
-    private static PropertyInfo GetPropertyInfo(ExpressionIR expr, string propName)
-    {
-        return expr switch
-        {
-            TokenRefIR => new PropertyInfo(propName, "Token", false, false, false, " = default;"),
-            RuleRefIR ruleRef => new PropertyInfo(propName, ruleRef.Rule.Name + "Node", false, true, false, " = default!;"),
-            OptionalIR opt => GetPropertyInfoForOptionalInner(opt.Inner, propName),
-            ZeroOrMoreIR zom => GetPropertyInfoForListInner(zom.Inner, propName),
-            OneOrMoreIR oom => GetPropertyInfoForListInner(oom.Inner, propName),
-            // Any choice reaching here is between tokens: UnemittableShapes refuses the rest.
-            _ => new PropertyInfo(propName, "Token", false, false, false, " = default;"),
-        };
-    }
-
-    private static PropertyInfo? GetPropertyInfoForOptional(ExpressionIR inner, HashSet<string> usedNames, IReadOnlyList<FieldLabelIR> labels)
-    {
-        switch(inner)
-        {
-            case TokenRefIR tokenRef:
-                {
-                    var name = EnsureUnique(PascalCase(TokenName(tokenRef)), usedNames);
-                    return new PropertyInfo(name, "Token?", true, false, false, "").FilledBy(tokenRef, false);
-                }
-            case RuleRefIR ruleRef:
-                {
-                    var name = EnsureUnique(PascalCase(ruleRef.Rule.Name), usedNames);
-                    return new PropertyInfo(name, ruleRef.Rule.Name + "Node?", true, true, false, "").FilledBy(ruleRef, false, FindLabel(ruleRef, labels) == null);
-                }
-            case SequenceIR seq:
-                {
-                    var seqRuleRef = seq.Elements.OfType<RuleRefIR>().FirstOrDefault();
-                    if(seqRuleRef != null)
-                    {
-                        var name = EnsureUnique(PascalCase(seqRuleRef.Rule.Name), usedNames);
-                        return new PropertyInfo(name, seqRuleRef.Rule.Name + "Node?", true, true, false, "").FilledBy(seqRuleRef, false, FindLabel(seqRuleRef, labels) == null);
-                    }
-
-                    var seqTokenRef = seq.Elements.OfType<TokenRefIR>().LastOrDefault();
-                    if(seqTokenRef != null)
-                    {
-                        var name = EnsureUnique(PascalCase(TokenName(seqTokenRef)), usedNames);
-                        return new PropertyInfo(name, "Token?", true, false, false, "").FilledBy(seqTokenRef, false);
-                    }
-
-                    return null;
-                }
-            default:
-                return null;
-        }
-    }
-
-    private static PropertyInfo GetPropertyInfoForOptionalInner(ExpressionIR inner, string propName)
-    {
-        return inner switch
-        {
-            TokenRefIR => new PropertyInfo(propName, "Token?", true, false, false, ""),
-            RuleRefIR ruleRef => new PropertyInfo(propName, ruleRef.Rule.Name + "Node?", true, true, false, ""),
-            SequenceIR seq => GetPropertyInfoForOptionalSequence(seq, propName),
-            _ => new PropertyInfo(propName, "Token?", true, false, false, ""),
-        };
-    }
-
-    private static PropertyInfo GetPropertyInfoForOptionalSequence(SequenceIR seq, string propName)
-    {
-        var seqRuleRef = seq.Elements.OfType<RuleRefIR>().FirstOrDefault();
-        if(seqRuleRef != null)
-        {
-            return new PropertyInfo(propName, seqRuleRef.Rule.Name + "Node?", true, true, false, "");
-        }
-
-        return new PropertyInfo(propName, "Token?", true, false, false, "");
-    }
-
-    private static PropertyInfo? GetPropertyInfoForList(ExpressionIR inner, HashSet<string> usedNames)
-    {
-        switch(inner)
-        {
-            case TokenRefIR tokenRef:
-                {
-                    var name = EnsureUnique(PascalCase(TokenName(tokenRef)) + "s", usedNames);
-                    return new PropertyInfo(name, "ImmutableArray<Token>", false, false, true, " = ImmutableArray<Token>.Empty;").FilledBy(tokenRef, true);
-                }
-            case RuleRefIR ruleRef:
-                {
-                    var name = EnsureUnique(PascalCase(ruleRef.Rule.Name) + "s", usedNames);
-                    var elementType = ruleRef.Rule.Name + "Node";
-                    return new PropertyInfo(name, $"ImmutableArray<{elementType}>", false, true, true, $" = ImmutableArray<{elementType}>.Empty;").FilledBy(ruleRef, true);
-                }
-            case SequenceIR seq:
-                {
-                    var seqRuleRef = seq.Elements.OfType<RuleRefIR>().FirstOrDefault();
-                    if(seqRuleRef != null)
-                    {
-                        var name = EnsureUnique(PascalCase(seqRuleRef.Rule.Name) + "s", usedNames);
-                        var elementType = seqRuleRef.Rule.Name + "Node";
-                        return new PropertyInfo(name, $"ImmutableArray<{elementType}>", false, true, true, $" = ImmutableArray<{elementType}>.Empty;").FilledBy(seqRuleRef, true);
-                    }
-
-                    var seqTokenRef = seq.Elements.OfType<TokenRefIR>().LastOrDefault();
-                    if(seqTokenRef != null)
-                    {
-                        var name = EnsureUnique(PascalCase(TokenName(seqTokenRef)) + "s", usedNames);
-                        return new PropertyInfo(name, "ImmutableArray<Token>", false, false, true, " = ImmutableArray<Token>.Empty;").FilledBy(seqTokenRef, true);
-                    }
-
-                    return null;
-                }
-            default:
-                return null;
-        }
-    }
-
-    private static PropertyInfo GetPropertyInfoForListInner(ExpressionIR inner, string propName)
-    {
-        switch(inner)
-        {
-            case TokenRefIR:
-                return new PropertyInfo(propName, "ImmutableArray<Token>", false, false, true, " = ImmutableArray<Token>.Empty;");
-            case RuleRefIR ruleRef:
-                {
-                    var elementType = ruleRef.Rule.Name + "Node";
-                    return new PropertyInfo(propName, $"ImmutableArray<{elementType}>", false, true, true, $" = ImmutableArray<{elementType}>.Empty;");
-                }
-            case SequenceIR seq:
-                {
-                    var seqRuleRef = seq.Elements.OfType<RuleRefIR>().FirstOrDefault();
-                    if(seqRuleRef != null)
-                    {
-                        var elementType = seqRuleRef.Rule.Name + "Node";
-                        return new PropertyInfo(propName, $"ImmutableArray<{elementType}>", false, true, true, $" = ImmutableArray<{elementType}>.Empty;");
-                    }
-
-                    return new PropertyInfo(propName, "ImmutableArray<Token>", false, false, true, " = ImmutableArray<Token>.Empty;");
-                }
-            default:
-                return new PropertyInfo(propName, "ImmutableArray<Token>", false, false, true, " = ImmutableArray<Token>.Empty;");
-        }
-    }
-
-    /// <summary>Unlabelled literals keep their friendly names even when their token kinds are disambiguated.</summary>
-    private static string TokenName(TokenRefIR tokenRef)
-    {
-        if(tokenRef.Text is { } text)
-        {
-            return EmittedNames.LiteralStem(text);
-        }
-
-        return tokenRef.Token.IsSynthetic ? tokenRef.Token.DisplayName : tokenRef.Token.Name;
-    }
-
-    internal static string PascalCase(string name)
-    {
-        return string.IsNullOrEmpty(name) ? "Value" : char.ToUpperInvariant(name[0]) + name.Substring(1);
-    }
-
-    private static string EnsureUnique(string name, HashSet<string> usedNames)
-    {
-        var candidate = name;
-        var suffix = 2;
-        while(!usedNames.Add(candidate))
-        {
-            candidate = name + suffix;
-            suffix++;
-        }
-
-        return candidate;
-    }
-
-    /// <summary>
     /// Emits a C# interface for a single trait declaration.
     /// The interface is named <c>I{TraitName}Node</c> and contains get-only properties
     /// for each field declared on the trait. When the trait composes other traits,
@@ -1029,79 +385,11 @@ public static partial class AstEmitter
             // Only emit properties for this trait's own fields (not composed)
             foreach(var field in trait.Fields)
             {
-                var propType = GetTraitPropertyType(field);
-                var propName = PascalCase(field.FieldName);
+                var propType = CaptureType.For(field).Render();
+                var propName = CapturePlan.PascalCase(field.FieldName);
                 writer.WriteLine($"{propType} {propName} {{ get; }}");
             }
         });
     }
 
-    /// <summary>
-    /// Returns the C# property type for a trait field, based on whether it is a token
-    /// or a rule reference and its cardinality.
-    /// </summary>
-    internal static string GetTraitPropertyType(TraitFieldIR field)
-    {
-        if(field.IsToken)
-        {
-            return field.Cardinality switch
-            {
-                StormFieldCardinality.Optional => "Token?",
-                StormFieldCardinality.ZeroOrMore => "ImmutableArray<Token>",
-                StormFieldCardinality.OneOrMore => "ImmutableArray<Token>",
-                _ => "Token"
-            };
-        }
-
-        var nodeType = field.TypeName + "Node";
-        return field.Cardinality switch
-        {
-            StormFieldCardinality.Optional => $"{nodeType}?",
-            StormFieldCardinality.ZeroOrMore => $"ImmutableArray<{nodeType}>",
-            StormFieldCardinality.OneOrMore => $"ImmutableArray<{nodeType}>",
-            _ => nodeType
-        };
-    }
-
-    /// <summary>
-    /// Describes a property on a generated AST node type.
-    /// </summary>
-    internal sealed class PropertyInfo
-    {
-        public string Name { get; set; }
-        public string TypeName { get; }
-        public bool IsNullable { get; }
-        public bool IsNodeType { get; }
-        public bool IsList { get; }
-        public string DefaultValue { get; }
-
-        public GroupStructModel? Group { get; }
-
-        public bool IsChild { get; private set; } = true;
-
-        public bool MayBeAbsent { get; set; }
-
-        public ExpressionIR? Source { get; private set; }
-
-        public bool Appends { get; private set; }
-
-        public PropertyInfo(string name, string typeName, bool isNullable, bool isNodeType, bool isList, string defaultValue, GroupStructModel? group = null)
-        {
-            Name = name;
-            TypeName = typeName;
-            IsNullable = isNullable;
-            IsNodeType = isNodeType;
-            IsList = isList;
-            DefaultValue = defaultValue;
-            Group = group;
-        }
-
-        public PropertyInfo FilledBy(ExpressionIR? source, bool appends, bool child = true)
-        {
-            Source = source;
-            Appends = appends;
-            IsChild = child;
-            return this;
-        }
-    }
 }

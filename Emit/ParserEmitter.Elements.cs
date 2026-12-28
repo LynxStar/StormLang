@@ -9,50 +9,29 @@ public static partial class ParserEmitter
 {
     private sealed class Slot
     {
-        private const string ListPrefix = "ImmutableArray<";
-
         public string Target { get; }
         public string Local { get; }
-        public string TypeName { get; }
-        public string? ElementType { get; }
+        public CaptureType Type { get; }
         public string? Builder { get; }
 
-        public Slot(string target, string local, string typeName, string builderSuffix)
+        public Slot(string target, string local, CaptureType type, string builderSuffix)
         {
             Target = target;
             Local = local;
-            TypeName = typeName;
-            if(typeName.StartsWith(ListPrefix, StringComparison.Ordinal))
-            {
-                ElementType = typeName.Substring(ListPrefix.Length, typeName.Length - ListPrefix.Length - 1);
-                Builder = local + builderSuffix;
-            }
+            Type = type;
+            Builder = type.IsList ? local + builderSuffix : null;
         }
 
         public string Value => Builder == null ? Local : Builder + ".ToImmutable()";
 
         public string Declaration => Builder != null
-            ? $"var {Builder} = ImmutableArray.CreateBuilder<{ElementType}>();"
-            : $"{TypeName} {Local} = {(TypeName.EndsWith("?", StringComparison.Ordinal) ? "null" : "default")};";
+            ? $"var {Builder} = ImmutableArray.CreateBuilder<{Type.ElementName}>();"
+            : $"{Type.Render()} {Local} = {(Type.IsNullable ? "null" : "default")};";
     }
 
     private readonly record struct Feed(Slot Slot, bool Appends);
 
-    private sealed class GroupPlan
-    {
-        public string StructName { get; }
-        public string Prefix { get; }
-        public IReadOnlyList<FieldLabelIR> Labels { get; }
-        public IReadOnlyList<GroupStructFieldDescriptor> Fields { get; }
-
-        public GroupPlan(string structName, string qualifiedName, string prefix, SequenceIR sequence, IReadOnlyList<FieldLabelIR> labels)
-        {
-            StructName = qualifiedName;
-            Prefix = prefix;
-            Labels = labels;
-            Fields = AstEmitter.GetGroupStructFields(structName, sequence, labels);
-        }
-    }
+    private sealed record GroupPlan(string StructName, string Prefix, IReadOnlyList<Capture> Fields);
 
     private sealed class Frame
     {
@@ -120,32 +99,25 @@ public static partial class ParserEmitter
             this.context = context;
         }
 
-        public Frame DeclareNode(IReadOnlyList<NodeSlot> slots, RuleAlternativeIR alternative, string nodeTypeName, IEnumerable<string>? takenLocals = null)
+        public Frame DeclareNode(IReadOnlyList<NodeSlot> slots, IEnumerable<string>? takenLocals = null)
         {
             var frame = new Frame(null);
-            var groupLocals = new Dictionary<SequenceIR, string>();
-            foreach(var group in AstEmitter.DetectAnonymousGroups(alternative))
-            {
-                var groupSlot = slots.FirstOrDefault(slot => ReferenceEquals(slot.Source, group.Sequence));
-                var structName = groupSlot.Source == null ? nodeTypeName + "Group" + group.GroupIndex
-                    : groupSlot.TypeName.StartsWith("ImmutableArray<", StringComparison.Ordinal)
-                        ? groupSlot.TypeName.Substring(15, groupSlot.TypeName.Length - 16)
-                        : groupSlot.TypeName.TrimEnd('?');
-                frame.Groups[group.Sequence] = [new GroupPlan(structName, structName, "_g" + group.GroupIndex, group.Sequence, group.Labels)];
-                groupLocals[group.Sequence] = "_group" + group.GroupIndex;
-            }
-
             var used = new HashSet<string>(takenLocals ?? Enumerable.Empty<string>());
             foreach(var nodeSlot in slots)
             {
-                var isGroup = nodeSlot.Source is SequenceIR sequence && groupLocals.ContainsKey(sequence);
-                var local = isGroup ? groupLocals[(SequenceIR)nodeSlot.Source] : "_" + nodeSlot.Name;
+                var group = nodeSlot.Member.Group;
+                if(group != null)
+                {
+                    frame.Groups[(SequenceIR)nodeSlot.Source] = [new GroupPlan(group.StructName, "_g" + group.Index, group.Fields)];
+                }
+
+                var local = group != null ? "_group" + group.Index : "_" + nodeSlot.Name;
                 while(used.Contains(local))
                 {
                     local += "_";
                 }
 
-                var slot = new Slot(nodeSlot.Name, local, nodeSlot.TypeName, isGroup ? "_b" : "Builder");
+                var slot = new Slot(nodeSlot.Name, local, nodeSlot.Type, group != null ? "_b" : "Builder");
                 _ = used.Add(slot.Local);
                 if(slot.Builder != null)
                 {
@@ -249,7 +221,7 @@ public static partial class ParserEmitter
             {
                 foreach(var feed in feeds)
                 {
-                    var unwrap = tokenValued && (feed.Appends ? feed.Slot.ElementType : feed.Slot.TypeName) == "Token";
+                    var unwrap = tokenValued && !feed.Slot.Type.IsNullable;
                     Store(feed, unwrap ? value + ".Value" : value);
                 }
             });
@@ -361,36 +333,31 @@ public static partial class ParserEmitter
                 projections.Add((plan, projected));
                 foreach(var field in plan.Fields)
                 {
-                    var nestedStructName = field.Kind == GroupFieldKind.NestedGroup ? plan.StructName + "." + field.NestedStructName : null;
-                    var fieldType = nestedStructName == null ? field.FieldType : field.FieldType.Replace(field.NestedStructName!, nestedStructName);
-                    var slot = new Slot(field.FieldName, plan.Prefix + "_" + LowerFirst(field.FieldName), fieldType, "_b");
+                    var type = field.Type;
+                    if(field.Group != null)
+                    {
+                        type = type with { Symbol = plan.StructName + "." + field.Group.StructName };
+                    }
+
+                    var slot = new Slot(field.Name, plan.Prefix + "_" + LowerFirst(field.Name), type, "_b");
                     writer.WriteLine(slot.Declaration);
                     frame.Slots.Add(slot);
                     projected.Add(slot);
-                    switch(field.Kind)
+                    if(field.Group != null)
                     {
-                        case GroupFieldKind.NestedGroup:
-                            if(!frame.Groups.TryGetValue(field.NestedSequence!, out var nestedPlans))
-                            {
-                                nestedPlans = new List<GroupPlan>();
-                                frame.Groups[field.NestedSequence!] = nestedPlans;
-                            }
+                        var nested = (SequenceIR)field.Source!;
+                        if(!frame.Groups.TryGetValue(nested, out var nestedPlans))
+                        {
+                            nestedPlans = new List<GroupPlan>();
+                            frame.Groups[nested] = nestedPlans;
+                        }
 
-                            nestedPlans.Add(new GroupPlan(field.NestedStructName!, nestedStructName!, slot.Local, field.NestedSequence!, plan.Labels));
-                            frame.Feed(field.NestedSequence!, slot, slot.Builder != null);
-                            break;
+                        nestedPlans.Add(new GroupPlan(type.ElementName, slot.Local, field.Group.Fields));
+                    }
 
-                        case GroupFieldKind.Other:
-                            if(AstEmitter.Representative(field.Element, Array.Empty<ExpressionIR>()) is { } source)
-                            {
-                                frame.Feed(source, slot, slot.Builder != null);
-                            }
-
-                            break;
-
-                        default:
-                            frame.Feed(field.Element, slot, false);
-                            break;
+                    if(field.Source != null)
+                    {
+                        frame.Feed(field.Source, slot, field.IsList);
                     }
                 }
             }
@@ -408,7 +375,7 @@ public static partial class ParserEmitter
         {
             foreach(var feed in frame.FeedsOf(sequence))
             {
-                var typeName = feed.Slot.ElementType ?? feed.Slot.TypeName.TrimEnd('?');
+                var typeName = feed.Slot.Type.ElementName;
                 var value = values.First(projection => projection.TypeName == typeName).Value;
                 Store(feed, value);
             }

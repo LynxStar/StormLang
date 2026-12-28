@@ -75,16 +75,16 @@ public static class TraitValidationPass
             {
                 foreach(var field in trait.AllFields())
                 {
-                    var property = properties[AstEmitter.PascalCase(field.FieldName)].FirstOrDefault();
-                    var expected = AstEmitter.GetTraitPropertyType(field);
-                    if(property?.TypeName == expected)
+                    var property = properties[CapturePlan.PascalCase(field.FieldName)].FirstOrDefault();
+                    var expected = CaptureType.For(field);
+                    if(property?.Type.Storage == expected.Storage)
                     {
                         continue;
                     }
 
                     var message = property == null
                         ? $"Rule '{rule.DisplayName}' binds trait '{trait.Name}' but is missing field '{field.FieldName}'"
-                        : $"Rule '{rule.DisplayName}' field '{field.FieldName}' has type '{property.TypeName}' but trait '{trait.Name}' requires '{expected}'";
+                        : $"Rule '{rule.DisplayName}' field '{field.FieldName}' has type '{property.Type.Render()}' but trait '{trait.Name}' requires '{expected.Render()}'";
                     diagnostics.Add(new StormDiagnostic(
                         property == null ? StormDiagnosticIds.STORM_TRAIT_FIELD_MISSING : StormDiagnosticIds.STORM_TRAIT_FIELD_MISMATCH,
                         StormDiagnosticSeverity.Error, message, grammar.DeclarationPaths[declaration], declaration.Line, declaration.Column));

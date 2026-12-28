@@ -29,7 +29,7 @@ internal sealed class UnemittableShapes
         }
         else
         {
-            new UnemittableShapes(rule, alternative.FieldLabels, AstEmitter.DetectAnonymousGroups(alternative), found).Walk(alternative.Expression, null);
+            new UnemittableShapes(rule, alternative.FieldLabels, CapturePlan.DetectAnonymousGroups(alternative), found).Walk(alternative.Expression, null);
         }
 
         return found.Distinct().ToList();
@@ -66,7 +66,7 @@ internal sealed class UnemittableShapes
         var label = LabelOf(expr);
         if(Inner(expr) is SequenceIR wrapped && groups.TryGetValue(wrapped, out var group))
         {
-            Group(wrapped, group.Labels, "");
+            Group(wrapped, group.Labels);
             return;
         }
 
@@ -127,27 +127,22 @@ internal sealed class UnemittableShapes
         }
     }
 
-    private void Group(SequenceIR sequence, IReadOnlyList<FieldLabelIR> groupLabels, string structName)
+    private void Group(SequenceIR sequence, IReadOnlyList<FieldLabelIR> groupLabels)
     {
-        var fields = AstEmitter.GetGroupStructFields(structName, sequence, groupLabels);
         foreach(var element in sequence.Elements)
         {
-            var field = fields.FirstOrDefault(candidate => ReferenceEquals(candidate.Element, element));
-            if(field.Element == null)
+            if(CapturePlan.TryGetNestedGroup(element, groupLabels) is { } nested)
             {
-                Walk(element, sequence);
+                Group(nested.Sequence, groupLabels);
             }
-            else if(field.Kind == GroupFieldKind.NestedGroup)
+            else if(element is RuleRefIR)
             {
-                Group(field.NestedSequence!, groupLabels, field.NestedStructName!);
-            }
-            else if(field.Kind == GroupFieldKind.Other)
-            {
-                Walk(element, AstEmitter.Representative(element, []) ?? sequence);
+                Walk(element, null);
             }
             else
             {
-                Walk(element, null);
+                var home = LabelOf(element) != null ? CapturePlan.Representative(element, []) : null;
+                Walk(element, home ?? sequence);
             }
         }
     }

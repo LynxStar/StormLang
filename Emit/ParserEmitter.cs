@@ -327,7 +327,7 @@ public static partial class ParserEmitter
         writer.WriteLine("return null;");
     }
 
-    private static void EmitAlternative(CodeWriter writer, EmissionContext context, AstEmitter.RuleNodes nodes, RuleAlternativeIR alt)
+    private static void EmitAlternative(CodeWriter writer, EmissionContext context, CapturePlan.RuleNodes nodes, RuleAlternativeIR alt)
     {
         writer.WriteLine("var sp = _pos;");
         if(alt.Expression is InlineBlockIR inlineBlock)
@@ -339,7 +339,7 @@ public static partial class ParserEmitter
         var row = nodes.Ordinary[alt];
         writer.WriteLine("var ok = true;");
         var elements = new ElementWriter(writer, context);
-        var frame = elements.DeclareNode(row.Slots, alt, row.TypeName);
+        var frame = elements.DeclareNode(row.Slots);
         elements.Element(alt.Expression, "ok", frame);
         elements.FinishLists(frame);
 

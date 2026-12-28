@@ -7,30 +7,7 @@ namespace Storm.SourceGenerator.Emit;
 
 public static partial class AstEmitter
 {
-    private static void CaptureOrder(ExpressionIR expression, Dictionary<ExpressionIR, int> order)
-    {
-        if(order.ContainsKey(expression))
-        {
-            return;
-        }
-
-        order[expression] = order.Count;
-        var children = expression switch
-        {
-            SequenceIR sequence => sequence.Elements,
-            AlternationIR alternation => alternation.Alternatives,
-            OptionalIR optional => new[] { optional.Inner },
-            ZeroOrMoreIR repeated => new[] { repeated.Inner },
-            OneOrMoreIR repeated => new[] { repeated.Inner },
-            _ => Array.Empty<ExpressionIR>(),
-        };
-        foreach(var child in children)
-        {
-            CaptureOrder(child, order);
-        }
-    }
-
-    private static void EmitAlternativeChildren(CodeWriter writer, List<NodeShape> shapes)
+    private static void EmitAlternativeChildren(CodeWriter writer, List<CapturePlan.NodeShape> shapes)
     {
         writer.WriteBlock("public override IEnumerable<SyntaxNode> Children()", () => writer.WriteBlock("switch (__StormAlternative)", () =>
             {
@@ -49,7 +26,7 @@ public static partial class AstEmitter
             }));
     }
 
-    private static void EmitChildrenOverride(CodeWriter writer, List<PropertyInfo> properties)
+    private static void EmitChildrenOverride(CodeWriter writer, List<Capture> properties)
     {
         writer.WriteBlock("public override IEnumerable<SyntaxNode> Children()", () =>
         {
@@ -66,7 +43,7 @@ public static partial class AstEmitter
         });
     }
 
-    private static bool EmitYields(CodeWriter writer, string access, bool isNode, bool isList, bool mayBeNull, GroupStructModel? group, int depth, bool inStruct)
+    private static bool EmitYields(CodeWriter writer, string access, bool isNode, bool isList, bool mayBeNull, CaptureGroup? group, int depth, bool inStruct)
     {
         if(group != null)
         {
@@ -113,11 +90,11 @@ public static partial class AstEmitter
         return true;
     }
 
-    private static void EmitFieldYields(CodeWriter writer, string item, GroupStructModel group, int depth)
+    private static void EmitFieldYields(CodeWriter writer, string item, CaptureGroup group, int depth)
     {
         foreach(var field in group.Fields)
         {
-            _ = EmitYields(writer, item + "." + field.Name, field.IsNodeType, field.IsList, field.IsNullable, field.Nested, depth, true);
+            _ = EmitYields(writer, item + "." + field.Name, field.IsNodeType, field.IsList, field.IsNullable, field.Group, depth, true);
         }
     }
 
@@ -135,8 +112,8 @@ public static partial class AstEmitter
         }
     }
 
-    private static bool HoldsNodes(GroupStructModel group)
+    private static bool HoldsNodes(CaptureGroup group)
     {
-        return group.Fields.Any(field => field.IsNodeType || (field.Nested != null && HoldsNodes(field.Nested)));
+        return group.Fields.Any(field => field.IsNodeType || (field.Group != null && HoldsNodes(field.Group)));
     }
 }
