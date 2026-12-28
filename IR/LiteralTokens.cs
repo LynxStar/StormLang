@@ -15,7 +15,7 @@ namespace Storm.SourceGenerator.IR;
 internal sealed class LiteralTokens
 {
     private readonly List<TokenIR> declared;
-    private readonly Dictionary<string, (TokenIR Token, bool Exact)?> lexed = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (TokenIR Token, bool Exact)> resolved = new(StringComparer.Ordinal);
     private Nfa? lexer;
 
     internal LiteralTokens(IEnumerable<TokenIR> tokens)
@@ -23,27 +23,40 @@ internal sealed class LiteralTokens
         declared = tokens.Where(token => !token.IsSynthetic && token.Mode == "default").OrderBy(token => token.DeclarationIndex).ToList();
     }
 
-    internal Dictionary<string, TokenIR> Synthetic { get; } = new(StringComparer.Ordinal);
-
     internal static TokenRefIR? Lexed(string literal, IEnumerable<TokenIR> tokens)
     {
-        return new LiteralTokens(tokens).Lexed(literal);
+        var winner = new LiteralTokens(tokens).Lex(literal);
+        return winner is { } found ? Reference(found, literal) : null;
     }
 
-    internal TokenRefIR? Lexed(string literal)
+    internal void Collect(string literal, EmittedNames names, List<TokenIR> tokens)
     {
-        if(!lexed.TryGetValue(literal, out var found))
+        if(resolved.ContainsKey(literal))
         {
-            found = Lex(literal);
-            lexed[literal] = found;
+            return;
         }
 
-        if(found is not { } token)
+        var winner = Lex(literal);
+        if(winner == null)
         {
-            return null;
+            var stem = EmittedNames.LiteralStem(literal);
+            var token = new TokenIR(names.ReserveSyntheticKind(stem), new StringLiteralIR(literal),
+                isHidden: false, declarationIndex: tokens.Count, isSynthetic: true, displayName: stem);
+            tokens.Add(token);
+            winner = (token, true);
         }
 
-        return token.Exact ? new TokenRefIR(token.Token) : new TokenRefIR(token.Token, literal);
+        resolved.Add(literal, winner.Value);
+    }
+
+    internal TokenRefIR? Resolve(string literal)
+    {
+        return resolved.TryGetValue(literal, out var found) ? Reference(found, literal) : null;
+    }
+
+    private static TokenRefIR Reference((TokenIR Token, bool Exact) winner, string literal)
+    {
+        return new TokenRefIR(winner.Token, winner.Exact ? null : literal);
     }
 
     private (TokenIR Token, bool Exact)? Lex(string literal)

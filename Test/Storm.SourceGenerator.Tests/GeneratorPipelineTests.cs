@@ -146,6 +146,25 @@ public class GeneratorPipelineTests
     }
 
     [Theory]
+    [InlineData("token EndOfFile=\"e\"; rule R=EndOfFile;", "EndOfFile")]
+    [InlineData("mode M { hidden token Error=\"e\"; } rule R=\"r\";", "Error")]
+    [InlineData("token value__=\"e\"; rule R=value__;", "value__")]
+    [InlineData("token class=\"e\"; rule R=class;", "class")]
+    public void ATokenNameUnavailableInTheEnumStopsGeneration(string declarations, string name)
+    {
+        var result = RunGenerator("grammar Test;\n" + declarations, "grammars/Test.storm");
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT, diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Contains($"'{name}'", diagnostic.GetMessage());
+        var location = diagnostic.Location.GetLineSpan();
+        Assert.Equal("grammars/Test.storm", location.Path);
+        Assert.Equal(1, location.StartLinePosition.Line);
+        Assert.Empty(result.GeneratedTrees);
+    }
+
+    [Theory]
     [Trait("Tier", "4")]
     [InlineData("rule Start = X | X;", DiagnosticSeverity.Error, false)]
     [InlineData("rule Prefix = X;\nrule Arm = Prefix Y;\nrule Start = inline Prefix: { Arm as Armed } | X;", DiagnosticSeverity.Warning, true)]

@@ -86,6 +86,20 @@ public sealed class NamespacedImportParserTests
     }
 
     [Fact]
+    public void TokenKindNamesReserveTheEmittedNamesOfNamespacedTokens()
+    {
+        var assembly = Compile(new Dictionary<string, string>
+        {
+            ["root/main.storm"] = "grammar Test; import \"operators.storm\" as _; import \"other.storm\" as value; rule R=_.SYNTH_PLUS \"+\" value._;",
+            ["root/operators.storm"] = "token SYNTH_PLUS=\"other\";",
+            ["root/other.storm"] = "token _=\"end\";",
+        });
+
+        var kindType = assembly.GetType("Test.Generated.TokenKind")!;
+        Assert.Equal(["__SYNTH_PLUS", "value__2", "__SYNTH_PLUS_2", "EndOfFile", "Error"], Enum.GetNames(kindType));
+    }
+
+    [Fact]
     public void DeclarationFileMembershipSurvivesRenumberingTheTokenKinds()
     {
         const string keywords = "import \"keywords/tokens.storm\";\n";

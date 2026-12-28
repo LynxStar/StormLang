@@ -50,8 +50,13 @@ public static partial class GrammarIRLowering
         }
 
         var diagnostics = new List<StormDiagnostic>();
-        var identifiers = EmittedNames.Of(grammar);
+        var emittedNames = new EmittedNames(grammar, diagnostics);
+        if(diagnostics.Count != 0)
+        {
+            return new LoweringResult(null, diagnostics);
+        }
 
+        var identifiers = emittedNames.Declarations;
         var modeNames = grammar.ModeNames.Select(mode => EmittedNames.Of(identifiers, mode)).ToList();
 
         // ---------------------------------------------------------------
@@ -73,7 +78,6 @@ public static partial class GrammarIRLowering
         // ---------------------------------------------------------------
         var tokenIRs = new List<TokenIR>();
         var tokensByName = new Dictionary<string, TokenIR>(StringComparer.Ordinal);
-        var tokenIndex = 0;
 
         foreach(var decl in grammar.Declarations)
         {
@@ -83,11 +87,11 @@ public static partial class GrammarIRLowering
                 var mode = grammar.EnclosingModeOf(decl) ?? "default";
                 var modeAction = ConvertModeAction(decl, identifiers);
                 var inlinedExpr = InlinePatterns(decl.Body, patternsByName, mode, new HashSet<string>(StringComparer.Ordinal), diagnostics);
-                var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIndex,
-                    EmittedNames.Of(identifiers, mode), modeAction, decl.Name, grammar.TokenDeclarationFiles[decl]);
+                var declarationFile = StormImportResolver.GetRootRelativePath(grammar.RootPath, grammar.TokenDeclarationPaths[decl]);
+                var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIRs.Count,
+                    EmittedNames.Of(identifiers, mode), modeAction, decl.Name, declarationFile);
                 tokenIRs.Add(tokenIR);
                 tokensByName[decl.Name] = tokenIR;
-                tokenIndex++;
             }
         }
 
@@ -116,16 +120,14 @@ public static partial class GrammarIRLowering
         // ---------------------------------------------------------------
         var literals = new LiteralTokens(tokenIRs);
 
-        foreach(var (name, decl) in ruleOrder)
+        foreach(var (_, decl) in ruleOrder)
         {
-            CollectAnonymousStringLiterals(decl.Body, literals, tokensByName, ref tokenIndex);
+            CollectAnonymousStringLiterals(decl.Body, CollectLiteral);
         }
 
-        // Append synthetic tokens to the token list
-        foreach(var synth in literals.Synthetic.Values)
+        void CollectLiteral(string literal)
         {
-            tokenIRs.Add(synth);
-            tokensByName[synth.Name] = synth;
+            literals.Collect(literal, emittedNames, tokenIRs);
         }
 
         // ---------------------------------------------------------------
@@ -359,32 +361,18 @@ public static partial class GrammarIRLowering
     /// </summary>
     private static void CollectAnonymousStringLiterals(
         StormExpression expr,
-        LiteralTokens literals,
-        Dictionary<string, TokenIR> existingTokens,
-        ref int tokenIndex)
+        Action<string> collect)
     {
         switch(expr)
         {
             case StormStringLiteralExpr strExpr:
-                var synthName = SyntheticTokenName(strExpr.Value);
-                if(literals.Lexed(strExpr.Value) == null && !literals.Synthetic.ContainsKey(synthName) && !existingTokens.ContainsKey(synthName))
-                {
-                    var synthToken = new TokenIR(
-                        synthName,
-                        new StringLiteralIR(strExpr.Value),
-                        isHidden: false,
-                        declarationIndex: tokenIndex,
-                        isSynthetic: true);
-                    literals.Synthetic[synthName] = synthToken;
-                    tokenIndex++;
-                }
-
+                collect(strExpr.Value);
                 break;
 
             case StormSequenceExpr seqExpr:
                 foreach(var element in seqExpr.Elements)
                 {
-                    CollectAnonymousStringLiterals(element, literals, existingTokens, ref tokenIndex);
+                    CollectAnonymousStringLiterals(element, collect);
                 }
 
                 break;
@@ -392,37 +380,37 @@ public static partial class GrammarIRLowering
             case StormAlternationExpr altExpr:
                 foreach(var alt in altExpr.Alternatives)
                 {
-                    CollectAnonymousStringLiterals(alt, literals, existingTokens, ref tokenIndex);
+                    CollectAnonymousStringLiterals(alt, collect);
                 }
 
                 break;
 
             case StormOptionalExpr optExpr:
-                CollectAnonymousStringLiterals(optExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(optExpr.Inner, collect);
                 break;
 
             case StormZeroOrMoreExpr zomExpr:
-                CollectAnonymousStringLiterals(zomExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(zomExpr.Inner, collect);
                 break;
 
             case StormOneOrMoreExpr oomExpr:
-                CollectAnonymousStringLiterals(oomExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(oomExpr.Inner, collect);
                 break;
 
             case StormGroupExpr groupExpr:
-                CollectAnonymousStringLiterals(groupExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(groupExpr.Inner, collect);
                 break;
 
             case StormPredicateExpr predicateExpr:
-                CollectAnonymousStringLiterals(predicateExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(predicateExpr.Inner, collect);
                 break;
 
             case StormLabeledExpr labeledExpr:
-                CollectAnonymousStringLiterals(labeledExpr.Element, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(labeledExpr.Element, collect);
                 break;
 
             case StormNamedAlternative namedAlt:
-                CollectAnonymousStringLiterals(namedAlt.Expression, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(namedAlt.Expression, collect);
                 break;
 
             case StormInlineBlockExpr inlineBlock:
@@ -436,7 +424,7 @@ public static partial class GrammarIRLowering
                     {
                         if(arm.Expression is StormInlineBlockExpr nestedBlock)
                         {
-                            CollectAnonymousStringLiterals(nestedBlock, literals, existingTokens, ref tokenIndex);
+                            CollectAnonymousStringLiterals(nestedBlock, collect);
                         }
                     }
                 }
@@ -447,59 +435,6 @@ public static partial class GrammarIRLowering
             default:
                 break;
         }
-    }
-
-    /// <summary>
-    /// Generates a synthetic token name for an anonymous string literal.
-    /// E.g., <c>"+"</c> → <c>__SYNTH_PLUS</c>, <c>"fn"</c> → <c>__SYNTH_fn</c>.
-    /// </summary>
-    internal static string SyntheticTokenName(string literalValue)
-    {
-        // Build a safe identifier from the literal value
-        var safeName = new System.Text.StringBuilder("__SYNTH_");
-        foreach(var c in literalValue)
-        {
-            if(char.IsLetterOrDigit(c) || c == '_')
-            {
-                _ = safeName.Append(c);
-            }
-            else
-            {
-                // Map common operators to readable names
-                _ = c switch
-                {
-                    '+' => safeName.Append("PLUS"),
-                    '-' => safeName.Append("MINUS"),
-                    '*' => safeName.Append("STAR"),
-                    '/' => safeName.Append("SLASH"),
-                    '=' => safeName.Append("EQ"),
-                    '<' => safeName.Append("LT"),
-                    '>' => safeName.Append("GT"),
-                    '!' => safeName.Append("BANG"),
-                    '&' => safeName.Append("AMP"),
-                    '|' => safeName.Append("PIPE"),
-                    '(' => safeName.Append("LPAREN"),
-                    ')' => safeName.Append("RPAREN"),
-                    '{' => safeName.Append("LBRACE"),
-                    '}' => safeName.Append("RBRACE"),
-                    '[' => safeName.Append("LBRACKET"),
-                    ']' => safeName.Append("RBRACKET"),
-                    '.' => safeName.Append("DOT"),
-                    ',' => safeName.Append("COMMA"),
-                    ':' => safeName.Append("COLON"),
-                    ';' => safeName.Append("SEMI"),
-                    '?' => safeName.Append("QUESTION"),
-                    '@' => safeName.Append("AT"),
-                    '#' => safeName.Append("HASH"),
-                    '%' => safeName.Append("PERCENT"),
-                    '^' => safeName.Append("CARET"),
-                    '~' => safeName.Append("TILDE"),
-                    _ => safeName.Append($"U{(int)c:X4}"),
-                };
-            }
-        }
-
-        return safeName.ToString();
     }
 
     // ---------------------------------------------------------------
@@ -627,22 +562,11 @@ public static partial class GrammarIRLowering
                 return new StringLiteralIR("");
 
             case StormStringLiteralExpr strExpr:
-                if(literals.Lexed(strExpr.Value) is { } lexed)
+                if(literals.Resolve(strExpr.Value) is { } reference)
                 {
-                    return lexed;
+                    return reference;
                 }
 
-                // Replace with a reference to the synthetic token
-                var synthName = SyntheticTokenName(strExpr.Value);
-                if(literals.Synthetic.TryGetValue(synthName, out var synthToken))
-                {
-                    return new TokenRefIR(synthToken);
-                }
-
-                if(tokensByName.TryGetValue(synthName, out var existingToken))
-                {
-                    return new TokenRefIR(existingToken);
-                }
                 // Should not happen if CollectAnonymousStringLiterals ran correctly
                 diagnostics.Add(new StormDiagnostic(
                     StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,

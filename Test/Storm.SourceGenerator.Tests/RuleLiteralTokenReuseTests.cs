@@ -8,8 +8,8 @@ using System.Collections.Immutable;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Storm.SourceGenerator.Analyze;
-using Storm.SourceGenerator.Emit;
+using Microsoft.CodeAnalysis.Text;
+using Storm.SourceGenerator.Generator;
 using Storm.SourceGenerator.IR;
 
 namespace Storm.SourceGenerator.Tests;
@@ -20,7 +20,10 @@ public sealed class RuleLiteralTokenReuseTests
 
     private const string InnerMode = "mode Inner {\n    token INNER_SEMI = \";\";\n}\n";
 
-    private static readonly Lazy<Assembly> Parser = new(Compile);
+    private static readonly Lazy<Assembly> Parser = new(() => Compile(
+        Tokens + "fragment DIGIT = [0-9];\ntoken NUMBER = DIGIT+;\n" +
+        "rule Item = name:IDENT \";\";\nrule Pair = name:IDENT \",\";\nrule Word = keyword:\"if\";\nrule Name = IDENT;\n" +
+        "rule Zero = \"0\";\nrule Guarded = &\"if\" IDENT;\nrule Choice = op:(\"if\" | \"of\");\nrule Let = \"if\" SEMI IDENT;\n"));
 
     private static readonly TokenIR Ident = new("IDENT", new CharClassIR("[a-z]"), isHidden: false, declarationIndex: 0);
 
@@ -104,19 +107,74 @@ public sealed class RuleLiteralTokenReuseTests
         Assert.Equal(("if", "x"), (Lexeme(parsed, "__SYNTH_if"), Lexeme(parsed, "IDENT")));
     }
 
+    [Theory]
+    [Trait("Tier", "4")]
+    [InlineData("rule Plus=\"+\"; rule Word=\"PLUS\";")]
+    [InlineData("rule Word=\"PLUS\"; rule Plus=\"+\";")]
+    public void DistinctLiteralsWithTheSameStemMatchTheirOwnTextInEitherRuleOrder(string rules)
+    {
+        var assembly = Compile(rules + " rule Both=\"+\" \"PLUS\" \"+\";");
+
+        Assert.Equal("+", Lexeme(Parse(assembly, "Plus", "+", out _, out _), "__SYNTH_PLUS"));
+        Assert.Null(Parse(assembly, "Plus", "PLUS", out _, out _));
+        Assert.Equal("PLUS", Lexeme(Parse(assembly, "Word", "PLUS", out _, out _), "__SYNTH_PLUS"));
+        Assert.Null(Parse(assembly, "Word", "+", out _, out _));
+
+        var both = Parse(assembly, "Both", "+PLUS+", out _, out var position);
+        Assert.Equal(3, position);
+        Assert.Equal(("+", "PLUS", "+"),
+            (Lexeme(both, "__SYNTH_PLUS"), Lexeme(both, "__SYNTH_PLUS2"), Lexeme(both, "__SYNTH_PLUS3")));
+        Assert.Equal(["__SYNTH_PLUS", "__SYNTH_PLUS_2", "EndOfFile", "Error"], Enum.GetNames(TokenKind(assembly)));
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void ADeclaredTokenKeepsItsNameWhenALiteralHasTheSameStem()
+    {
+        var assembly = Compile("rule Plus=\"+\"; token __SYNTH_PLUS=\"other\"; token __SYNTH_PLUS_2=\"next\"; rule Declared=__SYNTH_PLUS;");
+
+        Assert.Equal("+", Lexeme(Parse(assembly, "Plus", "+", out _, out _), "__SYNTH_PLUS"));
+        Assert.Null(Parse(assembly, "Plus", "other", out _, out _));
+        Assert.Equal("other", Lexeme(Parse(assembly, "Declared", "other", out _, out _), "__SYNTH_PLUS"));
+        Assert.Null(Parse(assembly, "Declared", "+", out _, out _));
+        Assert.Equal(["__SYNTH_PLUS", "__SYNTH_PLUS_2", "__SYNTH_PLUS_3", "EndOfFile", "Error"], Enum.GetNames(TokenKind(assembly)));
+    }
+
+    [Fact]
+    [Trait("Tier", "4")]
+    public void NoncollidingTokenNamesAndOrdinalsFollowDeclarationAndLiteralOrder()
+    {
+        var kind = TokenKind(Parser.Value);
+        string[] names = ["IDENT", "SEMI", "NUMBER", "__SYNTH_COMMA", "EndOfFile", "Error"];
+
+        Assert.Equal(names, Enum.GetNames(kind));
+        Assert.Equal(Enumerable.Range(0, names.Length), names.Select(name => (int)Enum.Parse(kind, name)));
+    }
+
+    private static Type TokenKind(Assembly assembly) => assembly.GetType("Test.Generated.TokenKind")!;
+
     private static string Lexeme(object? node, string property)
     {
-        var token = node!.GetType().GetProperty(property)!.GetValue(node)!;
+        Assert.NotNull(node);
+        var capture = node.GetType().GetProperty(property);
+        Assert.NotNull(capture);
+        var token = capture.GetValue(node);
+        Assert.NotNull(token);
         return (string)token.GetType().GetProperty("Lexeme")!.GetValue(token)!;
     }
 
     private static object? Parse(string rule, string input, out IList lexed, out int position)
     {
-        var source = Activator.CreateInstance(Parser.Value.GetType("Storm.Runtime.SourceText")!, "test.storm", input)!;
-        var diagnostics = Activator.CreateInstance(Parser.Value.GetType("Storm.Runtime.DiagnosticBag")!)!;
-        var tokens = Parser.Value.GetType("Test.Generated.TestLexer")!.GetMethod("Lex")!.Invoke(null, [source, diagnostics])!;
+        return Parse(Parser.Value, rule, input, out lexed, out position);
+    }
+
+    private static object? Parse(Assembly assembly, string rule, string input, out IList lexed, out int position)
+    {
+        var source = Activator.CreateInstance(assembly.GetType("Storm.Runtime.SourceText")!, "test.storm", input)!;
+        var diagnostics = Activator.CreateInstance(assembly.GetType("Storm.Runtime.DiagnosticBag")!)!;
+        var tokens = assembly.GetType("Test.Generated.TestLexer")!.GetMethod("Lex")!.Invoke(null, [source, diagnostics])!;
         lexed = (IList)tokens.GetType().GetProperty("DefaultChannelTokens")!.GetValue(tokens)!;
-        var (parsed, end, _) = GeneratedRule.ParseWithPositions(Parser.Value, rule, tokens, diagnostics);
+        var (parsed, end, _) = GeneratedRule.ParseWithPositions(assembly, rule, tokens, diagnostics);
         position = end;
         return parsed;
     }
@@ -146,25 +204,8 @@ public sealed class RuleLiteralTokenReuseTests
         return new TokenIR("SEMI", pattern, isHidden: false, declarationIndex: 1);
     }
 
-    private static Assembly Compile()
+    private static Assembly Compile(string grammar)
     {
-        var lowering = GrammarIRLowering.Lower(ValidationTestHelpers.BuildGrammar(
-            Tokens + "fragment DIGIT = [0-9];\ntoken NUMBER = DIGIT+;\n" +
-            "rule Item = name:IDENT \";\";\nrule Pair = name:IDENT \",\";\nrule Word = keyword:\"if\";\nrule Name = IDENT;\n" +
-            "rule Zero = \"0\";\nrule Guarded = &\"if\" IDENT;\nrule Choice = op:(\"if\" | \"of\");\nrule Let = \"if\" SEMI IDENT;\n"));
-
-        Assert.True(lowering.Succeeded, string.Join("\n", lowering.Diagnostics.Select(d => d.Message)));
-
-        var context = new EmissionContext("Test.Generated", "Test", lowering.Grammar!, MemoizationPlan.Empty, emitObsoleteShims: false);
-        string[] sources =
-        [
-            AstEmitter.EmitRuntimeTypes(),
-            AstEmitter.EmitAstNodes(context),
-            LexerEmitter.Emit(context),
-            ParserEmitter.Emit(context),
-            "namespace Storm.Testing { public abstract record NodeOrigin { } }",
-        ];
-
         var references = new[] { "System.Runtime", "System.Collections", "System.Collections.Immutable", "System.Linq", "System.Text.RegularExpressions" }
             .Select(name => (MetadataReference)MetadataReference.CreateFromFile(Assembly.Load(name).Location))
             .Append(MetadataReference.CreateFromFile(typeof(object).Assembly.Location))
@@ -172,15 +213,26 @@ public sealed class RuleLiteralTokenReuseTests
 
         var compilation = CSharpCompilation.Create(
             "RuleLiteralParser",
-            sources.Select(source => CSharpSyntaxTree.ParseText(source)),
-            references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            references: references,
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        _ = CSharpGeneratorDriver.Create(new StormIncrementalGenerator())
+            .AddAdditionalTexts([new GrammarFile("grammar Test;\n" + grammar)])
+            .RunGeneratorsAndUpdateCompilation(compilation, out var generated, out var diagnostics);
+        Assert.Empty(diagnostics);
 
         using var stream = new MemoryStream();
-        var emitted = compilation.Emit(stream);
+        var emitted = generated.Emit(stream);
 
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
 
         return Assembly.Load(stream.ToArray());
+    }
+
+    private sealed class GrammarFile(string grammar) : AdditionalText
+    {
+        public override string Path => "Test.storm";
+
+        public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(grammar);
     }
 }

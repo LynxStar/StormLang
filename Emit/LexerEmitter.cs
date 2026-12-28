@@ -46,8 +46,8 @@ public static class LexerEmitter
                 writer.WriteLine($"{SanitizeIdentifier(token.Name)},");
             }
 
-            writer.WriteLine("EndOfFile,");
-            writer.WriteLine("Error,");
+            writer.WriteLine($"{EmittedNames.EndOfFileKind},");
+            writer.WriteLine($"{EmittedNames.ErrorKind},");
         });
     }
 

@@ -50,6 +50,7 @@ public sealed class TokenIR
     /// </summary>
     public ModeActionIR ModeAction { get; }
 
+    /// <summary>The qualified declaration name or the friendly name of a synthetic literal.</summary>
     public string DisplayName { get; }
 
     internal string? DeclarationFile { get; }

@@ -1090,10 +1090,15 @@ public static partial class AstEmitter
         }
     }
 
-    /// <summary>An unlabelled literal a pattern token carries keeps the name its synthetic token once gave it.</summary>
+    /// <summary>Unlabelled literals keep their friendly names even when their token kinds are disambiguated.</summary>
     private static string TokenName(TokenRefIR tokenRef)
     {
-        return tokenRef.Text == null ? tokenRef.Token.Name : GrammarIRLowering.SyntheticTokenName(tokenRef.Text);
+        if(tokenRef.Text is { } text)
+        {
+            return EmittedNames.LiteralStem(text);
+        }
+
+        return tokenRef.Token.IsSynthetic ? tokenRef.Token.DisplayName : tokenRef.Token.Name;
     }
 
     private static string PascalCase(string name)
