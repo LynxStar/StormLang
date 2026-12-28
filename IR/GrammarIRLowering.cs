@@ -52,23 +52,7 @@ public static partial class GrammarIRLowering
         var diagnostics = new List<StormDiagnostic>();
         var identifiers = EmittedNames.Of(grammar);
 
-        // ---------------------------------------------------------------
-        // 0. Scan for StormModeDecl nodes to build mode name list and
-        //    a mapping from declaration name → enclosing mode name.
-        // ---------------------------------------------------------------
         var modeNames = grammar.ModeNames.Select(mode => EmittedNames.Of(identifiers, mode)).ToList();
-        var declNameToMode = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        foreach(var decl in grammar.Declarations)
-        {
-            if(decl is StormModeDecl modeDecl)
-            {
-                foreach(var innerDecl in modeDecl.Declarations)
-                {
-                    declNameToMode[innerDecl.Name] = modeDecl.Name;
-                }
-            }
-        }
 
         // ---------------------------------------------------------------
         // 1. Collect fragments and tokens, whose patterns a token
@@ -79,7 +63,7 @@ public static partial class GrammarIRLowering
         {
             if(decl is StormFragmentDecl or StormTokenDecl or StormHiddenTokenDecl)
             {
-                var mode = declNameToMode.TryGetValue(decl.Name, out var m) ? m : "default";
+                var mode = grammar.EnclosingModeOf(decl) ?? "default";
                 patternsByName[(mode, decl.Name)] = decl;
             }
         }
@@ -96,7 +80,7 @@ public static partial class GrammarIRLowering
             if(decl is StormTokenDecl or StormHiddenTokenDecl)
             {
                 var isHidden = decl is StormHiddenTokenDecl;
-                var mode = declNameToMode.TryGetValue(decl.Name, out var m) ? m : "default";
+                var mode = grammar.EnclosingModeOf(decl) ?? "default";
                 var modeAction = ConvertModeAction(decl, identifiers);
                 var inlinedExpr = InlinePatterns(decl.Body, patternsByName, mode, new HashSet<string>(StringComparer.Ordinal), diagnostics);
                 var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIndex,

@@ -133,6 +133,19 @@ public class GeneratorPipelineTests
     }
 
     [Theory]
+    [InlineData("token")]
+    [InlineData("hidden token")]
+    public void AnUndefinedPushInAModeIsReportedOnce(string declaration)
+    {
+        var result = RunGenerator($"grammar Test; token A=\"a\"; mode M {{ {declaration} B=\"b\" => push Lost; }} rule R=A;");
+
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(StormDiagnosticIds.STORM_UNDEFINED_MODE, diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Contains("'Lost'", diagnostic.GetMessage());
+    }
+
+    [Theory]
     [Trait("Tier", "4")]
     [InlineData("rule Start = X | X;", DiagnosticSeverity.Error, false)]
     [InlineData("rule Prefix = X;\nrule Arm = Prefix Y;\nrule Start = inline Prefix: { Arm as Armed } | X;", DiagnosticSeverity.Warning, true)]

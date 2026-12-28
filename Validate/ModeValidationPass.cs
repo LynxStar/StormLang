@@ -18,25 +18,14 @@ public static class ModeValidationPass
     {
         var diagnostics = new List<StormDiagnostic>();
 
-        // Collect all mode declarations and build the set of declared mode names.
-        // "default" is always implicitly in the mode list.
-        var modeDecls = new List<StormModeDecl>();
-        var declaredModeNames = new HashSet<string> { "default" };
-
-        foreach(var decl in grammar.Declarations)
-        {
-            if(decl is StormModeDecl modeDecl)
-            {
-                modeDecls.Add(modeDecl);
-                _ = declaredModeNames.Add(modeDecl.Name);
-            }
-        }
+        var modeDecls = grammar.Declarations.OfType<StormModeDecl>().ToList();
+        var declaredModeNames = new HashSet<string>(grammar.ModeNames, StringComparer.Ordinal);
 
         ValidateDuplicateModeNames(modeDecls, diagnostics);
         ValidateReservedModeName(modeDecls, diagnostics);
         ValidateRulesInModeBlocks(modeDecls, diagnostics);
-        ValidatePushTargets(grammar.Declarations, modeDecls, declaredModeNames, diagnostics);
-        ValidatePopFromDefault(grammar.Declarations, modeDecls, diagnostics);
+        ValidatePushTargets(grammar.Declarations, declaredModeNames, diagnostics);
+        ValidatePopFromDefault(grammar, diagnostics);
 
         return diagnostics;
     }
@@ -118,48 +107,24 @@ public static class ModeValidationPass
 
     /// <summary>
     /// Reports STORM0013 if a push action references a mode name not in the declared mode set.
-    /// Checks both top-level declarations and declarations inside mode blocks.
     /// </summary>
     private static void ValidatePushTargets(
-        IReadOnlyList<StormDeclaration> topLevelDecls,
-        List<StormModeDecl> modeDecls,
+        IReadOnlyList<StormDeclaration> declarations,
         HashSet<string> declaredModeNames,
         List<StormDiagnostic> diagnostics)
     {
-        // Check top-level token declarations
-        foreach(var decl in topLevelDecls)
+        foreach(var decl in declarations)
         {
-            CheckPushAction(decl, declaredModeNames, diagnostics);
-        }
-
-        // Check declarations inside mode blocks
-        foreach(var modeDecl in modeDecls)
-        {
-            foreach(var innerDecl in modeDecl.Declarations)
+            if(GetModeAction(decl) is StormPushAction pushAction && !declaredModeNames.Contains(pushAction.ModeName))
             {
-                CheckPushAction(innerDecl, declaredModeNames, diagnostics);
+                diagnostics.Add(new StormDiagnostic(
+                    StormDiagnosticIds.STORM_UNDEFINED_MODE,
+                    StormDiagnosticSeverity.Error,
+                    $"Push action references undefined mode '{pushAction.ModeName}'",
+                    null,
+                    decl.Line,
+                    decl.Column));
             }
-        }
-    }
-
-    /// <summary>
-    /// Checks a single declaration for a push action referencing an undefined mode.
-    /// </summary>
-    private static void CheckPushAction(
-        StormDeclaration decl,
-        HashSet<string> declaredModeNames,
-        List<StormDiagnostic> diagnostics)
-    {
-        var action = GetModeAction(decl);
-        if(action is StormPushAction pushAction && !declaredModeNames.Contains(pushAction.ModeName))
-        {
-            diagnostics.Add(new StormDiagnostic(
-                StormDiagnosticIds.STORM_UNDEFINED_MODE,
-                StormDiagnosticSeverity.Error,
-                $"Push action references undefined mode '{pushAction.ModeName}'",
-                null,
-                decl.Line,
-                decl.Column));
         }
     }
 
@@ -169,50 +134,18 @@ public static class ModeValidationPass
     /// is meaningful — it returns the lexer to the mode that pushed.
     /// </summary>
     private static void ValidatePopFromDefault(
-        IReadOnlyList<StormDeclaration> topLevelDecls,
-        List<StormModeDecl> modeDecls,
+        StormGrammar grammar,
         List<StormDiagnostic> diagnostics)
     {
-        // Check whether any token in any mode pushes to "default".
-        // If so, a pop from default is valid — it returns to the pushing mode.
-        var anyPushToDefault = false;
-        foreach(var modeDecl in modeDecls)
+        if(grammar.Declarations.Any(decl =>
+            grammar.EnclosingModeOf(decl) != null && GetModeAction(decl) is StormPushAction { ModeName: "default" }))
         {
-            foreach(var innerDecl in modeDecl.Declarations)
-            {
-                var action = GetModeAction(innerDecl);
-                if(action is StormPushAction pushAction && pushAction.ModeName == "default")
-                {
-                    anyPushToDefault = true;
-                    break;
-                }
-            }
-
-            if(anyPushToDefault)
-            {
-                break;
-            }
-        }
-
-        if(anyPushToDefault)
-        {
-            // Pop from default is valid — another mode pushes to default.
             return;
         }
 
-        // Only top-level declarations are in the default mode.
-        // Declarations inside StormModeDecl are in their enclosing mode.
-        var inModes = new HashSet<StormDeclaration>(modeDecls.SelectMany(modeDecl => modeDecl.Declarations), DeclarationIdentity.Instance);
-        foreach(var decl in topLevelDecls)
+        foreach(var decl in grammar.Declarations)
         {
-            // Skip mode declarations themselves — they aren't tokens
-            if(decl is StormModeDecl || inModes.Contains(decl))
-            {
-                continue;
-            }
-
-            var action = GetModeAction(decl);
-            if(action is StormPopAction)
+            if(GetModeAction(decl) is StormPopAction && grammar.EnclosingModeOf(decl) == null)
             {
                 diagnostics.Add(new StormDiagnostic(
                     StormDiagnosticIds.STORM_POP_FROM_DEFAULT,
