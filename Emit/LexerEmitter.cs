@@ -169,6 +169,8 @@ public static class LexerEmitter
             // Emit Lex method (table-driven with maximal munch)
             EmitDfaLexMethod(writer, tokens, modes);
             writer.WriteEmptyLine();
+            EmitAdvancePositionMethod(writer);
+            writer.WriteEmptyLine();
 
             // IsHidden helper
             writer.WriteBlock("public static bool IsHidden(int tokenKind)", () => writer.WriteLine("return HiddenKinds.Contains(tokenKind);"));
@@ -524,17 +526,7 @@ public static class LexerEmitter
                     writer.WriteLine("var lexeme = input.Substring(pos, length);");
                     writer.WriteLine("var startPos = new LinePosition(line, col);");
 
-                    // Advance line/col
-                    writer.WriteBlock("for (var i = pos; i < lastAcceptPos; i++)", () =>
-                    {
-                        writer.WriteBlock("if (input[i] == '\\n')", () =>
-                        {
-                            writer.WriteLine("line++;");
-                            writer.WriteLine("col = 1;");
-                        });
-                        writer.WriteBlock("else", () => writer.WriteLine("col++;"));
-                    });
-
+                    writer.WriteLine("AdvancePosition(input, pos, lastAcceptPos, ref line, ref col);");
                     writer.WriteLine("var endPos = new LinePosition(line, col);");
                     writer.WriteLine("var channel = IsHidden(lastAcceptKind) ? TokenChannel.Hidden : TokenChannel.Default;");
                     writer.WriteLine("tokens.Add(new Token(lastAcceptKind, span, startPos, endPos, channel, lexeme));");
@@ -549,7 +541,7 @@ public static class LexerEmitter
                     // Error token: no accepting state seen
                     writer.WriteLine("var ch = input[pos];");
                     writer.WriteLine("var startPos = new LinePosition(line, col);");
-                    writer.WriteLine("if (ch == '\\n') { line++; col = 1; } else { col++; }");
+                    writer.WriteLine("AdvancePosition(input, pos, pos + 1, ref line, ref col);");
                     writer.WriteLine("var endPos = new LinePosition(line, col);");
                     writer.WriteLine("diagnostics.Add($\"Unexpected character '{ch}'\", source.Path, startPos.Line, startPos.Column);");
                     writer.WriteLine("tokens.Add(new Token((int)TokenKind.Error, new SourceSpan(pos, 1), startPos, endPos, TokenChannel.Default, ch.ToString()));");
@@ -563,6 +555,22 @@ public static class LexerEmitter
             writer.WriteLine("tokens.Add(new Token((int)TokenKind.EndOfFile, new SourceSpan(pos, 0), eofPos, eofPos, TokenChannel.Default, \"\"));");
             writer.WriteLine("return new TokenStream(source, tokens.ToImmutable());");
         });
+    }
+
+    private static void EmitAdvancePositionMethod(CodeWriter writer)
+    {
+        writer.WriteBlock("private static void AdvancePosition(string input, int start, int end, ref int line, ref int col)", () =>
+            writer.WriteBlock("for (var i = start; i < end; i++)", () =>
+            {
+                writer.WriteLine("var ch = input[i];");
+                writer.WriteLine("// Count CRLF at LF, even when the pair spans two tokens.");
+                writer.WriteBlock("if (ch == '\\n' || (ch == '\\r' && (i + 1 == input.Length || input[i + 1] != '\\n')))", () =>
+                {
+                    writer.WriteLine("line++;");
+                    writer.WriteLine("col = 1;");
+                });
+                writer.WriteBlock("else", () => writer.WriteLine("col++;"));
+            }));
     }
 
     /// <summary>

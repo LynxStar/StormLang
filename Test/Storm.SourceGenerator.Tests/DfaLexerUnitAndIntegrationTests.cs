@@ -1,4 +1,9 @@
+using System.Collections.Immutable;
+using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Storm.SourceGenerator.Emit;
+using Storm.SourceGenerator.Frontend;
 using Storm.SourceGenerator.IR;
 using Storm.SourceGenerator.Resolve;
 
@@ -100,6 +105,74 @@ public class DfaLexerUnitAndIntegrationTests
         Assert.Contains("TokenKind.Error", output);
         Assert.Contains("Unexpected character", output);
         Assert.Contains("pos++;", output);
+    }
+
+    [Theory]
+    [InlineData("\r", @"hidden token WS=[\r\n]+;", "WS")]
+    [InlineData("\n", @"hidden token WS=[\r\n]+;", "WS")]
+    [InlineData("\r\n", @"hidden token WS=[\r\n]+;", "WS")]
+    [InlineData("\r\n", @"hidden token CR=[\r]; hidden token LF=[\n];", "CR LF")]
+    [InlineData("\r\n", @"hidden token CR=[\r];", "CR Error")]
+    [InlineData("\r\n", @"hidden token LF=[\n];", "Error LF")]
+    [InlineData("\r", "", "Error")]
+    [InlineData("\r\n", "", "Error Error")]
+    public void GeneratedLexerMatchesFrontendPositionsAcrossNewlineTokens(string newline, string trivia, string newlineKinds)
+    {
+        var input = newline + "a";
+        var context = CreateContext($"""token A="a"; {trivia} rule R=A;""");
+        var assembly = CompileLexerProbe(context);
+        var result = assembly.GetType("LexerProbe")!.GetMethod("Lex")!.Invoke(null, [input]);
+        var (tokens, errors) = (((string Kind, int Offset, int Length, (int, int) Start, (int, int) End)[] Tokens,
+            (int, int)[] Errors))result!;
+
+        var kinds = newlineKinds.Split(' ');
+        var expectedSpans = kinds.Select((kind, index) => (kind, index, newline.Length / kinds.Length))
+            .Append(("A", newline.Length, 1))
+            .Append(("EndOfFile", input.Length, 0));
+        Assert.Equal(expectedSpans, tokens.Select(token => (token.Kind, token.Offset, token.Length)));
+        Assert.Equal((2, 1), tokens[^2].Start);
+
+        var frontendSource = new StormSourceText("input.txt", input);
+        foreach(var token in tokens)
+        {
+            Assert.Equal(frontendSource.GetLineAndColumn(token.Offset), token.Start);
+            Assert.Equal(frontendSource.GetLineAndColumn(token.Offset + token.Length), token.End);
+        }
+
+        Assert.Equal(tokens.Where(token => token.Kind == "Error").Select(token => token.Start), errors);
+    }
+
+    private static Assembly CompileLexerProbe(EmissionContext context)
+    {
+        var probe = """
+            using System.Linq;
+            using Storm.Runtime;
+            using Test.Generated;
+
+            public static class LexerProbe
+            {
+                public static object Lex(string input)
+                {
+                    var diagnostics = new DiagnosticBag();
+                    var tokens = TestLexer.Lex(new SourceText("input.txt", input), diagnostics).AllTokens;
+                    return (tokens.Select(t => (((TokenKind)t.Kind).ToString(), t.Span.Start, t.Span.Length,
+                                (t.Start.Line, t.Start.Column), (t.End.Line, t.End.Column))).ToArray(),
+                            diagnostics.Entries.Select(d => (d.Line, d.Column)).ToArray());
+                }
+            }
+            """;
+        var references = new[] { "System.Runtime", "System.Collections", "System.Linq" }
+            .Select(name => MetadataReference.CreateFromFile(Assembly.Load(name).Location))
+            .Append(MetadataReference.CreateFromFile(typeof(object).Assembly.Location))
+            .Append(MetadataReference.CreateFromFile(typeof(ImmutableArray).Assembly.Location));
+        var sources = new[] { AstEmitter.EmitRuntimeTypes(), LexerEmitter.Emit(context), probe };
+        var compilation = CSharpCompilation.Create("LexerProbe",
+            sources.Select(source => CSharpSyntaxTree.ParseText(source)),
+            references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emitted = compilation.Emit(stream);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
+        return Assembly.Load(stream.ToArray());
     }
 
     [Fact]
