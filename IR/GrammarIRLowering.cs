@@ -49,6 +49,11 @@ public static partial class GrammarIRLowering
             throw new ArgumentNullException(nameof(grammar));
         }
 
+        if(grammar.InlineBlocks.Diagnostics.Count != 0)
+        {
+            return new LoweringResult(null, grammar.InlineBlocks.Diagnostics);
+        }
+
         var diagnostics = new List<StormDiagnostic>();
         var emittedNames = new EmittedNames(grammar, diagnostics);
         if(diagnostics.Count != 0)
@@ -141,16 +146,9 @@ public static partial class GrammarIRLowering
         // ---------------------------------------------------------------
         var ruleIRs = new List<RuleIR>();
 
-        // Build a name→declaration lookup for inline block lowering
-        var ruleDeclarations = new Dictionary<string, StormDeclaration>(StringComparer.Ordinal);
         foreach(var (name, decl) in ruleOrder)
         {
-            ruleDeclarations[name] = decl;
-        }
-
-        foreach(var (name, decl) in ruleOrder)
-        {
-            var alternatives = LowerRuleAlternatives(decl, tokensByName, ruleShells, literals, ruleDeclarations, diagnostics);
+            var alternatives = LowerRuleAlternatives(decl, tokensByName, ruleShells, literals, grammar.InlineBlocks, diagnostics);
             foreach(var shape in alternatives.SelectMany(alternative => UnemittableShapes.Find(name, alternative)))
             {
                 diagnostics.Add(new StormDiagnostic(
@@ -449,7 +447,7 @@ public static partial class GrammarIRLowering
         Dictionary<string, TokenIR> tokensByName,
         Dictionary<string, RuleIR> rulesByName,
         LiteralTokens literals,
-        Dictionary<string, StormDeclaration> ruleDeclarations,
+        InlineBlocks blocks,
         List<StormDiagnostic> diagnostics)
     {
         var alternatives = new List<RuleAlternativeIR>();
@@ -460,12 +458,12 @@ public static partial class GrammarIRLowering
         {
             foreach(var alt in altExpr.Alternatives)
             {
-                alternatives.Add(LowerSingleAlternative(alt, rule, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics));
+                alternatives.Add(LowerSingleAlternative(alt, rule, tokensByName, rulesByName, literals, blocks, diagnostics));
             }
         }
         else
         {
-            alternatives.Add(LowerSingleAlternative(rule.Body, rule, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics));
+            alternatives.Add(LowerSingleAlternative(rule.Body, rule, tokensByName, rulesByName, literals, blocks, diagnostics));
         }
 
         return alternatives;
@@ -481,7 +479,7 @@ public static partial class GrammarIRLowering
         Dictionary<string, TokenIR> tokensByName,
         Dictionary<string, RuleIR> rulesByName,
         LiteralTokens literals,
-        Dictionary<string, StormDeclaration> ruleDeclarations,
+        InlineBlocks blocks,
         List<StormDiagnostic> diagnostics)
     {
         string? altName = null;
@@ -497,13 +495,13 @@ public static partial class GrammarIRLowering
         // If the body is an inline block, produce an InlineBlockIR with null alt name
         if(bodyExpr is StormInlineBlockExpr inlineBlock)
         {
-            var inlineBlockIR = LowerInlineBlock(inlineBlock, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics);
+            var inlineBlockIR = LowerInlineBlock(inlineBlock, tokensByName, rulesByName, literals, blocks, diagnostics);
             return new RuleAlternativeIR(null, new List<FieldLabelIR>(), inlineBlockIR);
         }
 
         // Collect field labels
         var fieldLabels = new List<FieldLabelIR>();
-        var loweredExpr = LowerRuleExpression(bodyExpr, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+        var loweredExpr = LowerRuleExpression(bodyExpr, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
 
         return new RuleAlternativeIR(altName, fieldLabels, loweredExpr);
     }
@@ -519,7 +517,7 @@ public static partial class GrammarIRLowering
         Dictionary<string, TokenIR> tokensByName,
         Dictionary<string, RuleIR> rulesByName,
         LiteralTokens literals,
-        Dictionary<string, StormDeclaration> ruleDeclarations,
+        InlineBlocks blocks,
         List<FieldLabelIR> fieldLabels,
         List<StormDiagnostic> diagnostics)
     {
@@ -581,7 +579,7 @@ public static partial class GrammarIRLowering
                 var seqElements = new List<ExpressionIR>();
                 foreach(var element in seqExpr.Elements)
                 {
-                    var loweredElement = LowerRuleExpression(element, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                    var loweredElement = LowerRuleExpression(element, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
 
                     // The AST reads a group's values off its direct elements only.
                     if(loweredElement is SequenceIR inner && !fieldLabels.Any(label => ReferenceEquals(label.Expression, inner)))
@@ -600,26 +598,26 @@ public static partial class GrammarIRLowering
                 var altElements = new List<ExpressionIR>();
                 foreach(var alt in altExpr.Alternatives)
                 {
-                    altElements.Add(LowerRuleExpression(alt, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+                    altElements.Add(LowerRuleExpression(alt, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics));
                 }
 
                 return new AlternationIR(altElements);
 
             case StormOptionalExpr optExpr:
-                return new OptionalIR(LowerRuleExpression(optExpr.Inner, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+                return new OptionalIR(LowerRuleExpression(optExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics));
 
             case StormZeroOrMoreExpr zomExpr:
-                return new ZeroOrMoreIR(LowerRuleExpression(zomExpr.Inner, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+                return new ZeroOrMoreIR(LowerRuleExpression(zomExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics));
 
             case StormOneOrMoreExpr oomExpr:
-                return new OneOrMoreIR(LowerRuleExpression(oomExpr.Inner, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+                return new OneOrMoreIR(LowerRuleExpression(oomExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics));
 
             case StormGroupExpr groupExpr:
-                return LowerRuleExpression(groupExpr.Inner, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                return LowerRuleExpression(groupExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
 
             case StormPredicateExpr predicateExpr:
                 var predicateLabels = new List<FieldLabelIR>();
-                var predicateInner = LowerRuleExpression(predicateExpr.Inner, rule, tokensByName, rulesByName, literals, ruleDeclarations, predicateLabels, diagnostics);
+                var predicateInner = LowerRuleExpression(predicateExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, predicateLabels, diagnostics);
                 if(predicateLabels.Count > 0)
                 {
                     diagnostics.Add(new StormDiagnostic(
@@ -632,17 +630,17 @@ public static partial class GrammarIRLowering
                 return LowerPredicate(predicateInner, predicateExpr.IsNegated, rule, diagnostics);
 
             case StormLabeledExpr labeledExpr:
-                var labeledInner = LowerRuleExpression(labeledExpr.Element, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                var labeledInner = LowerRuleExpression(labeledExpr.Element, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
                 fieldLabels.Add(new FieldLabelIR(labeledExpr.Label, labeledInner));
                 return labeledInner;
 
             case StormNamedAlternative namedAlt:
                 // Nested named alternatives shouldn't normally occur at this level,
                 // but handle gracefully
-                return LowerRuleExpression(namedAlt.Expression, rule, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                return LowerRuleExpression(namedAlt.Expression, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
 
             case StormInlineBlockExpr inlineBlock:
-                return LowerInlineBlock(inlineBlock, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics);
+                return LowerInlineBlock(inlineBlock, tokensByName, rulesByName, literals, blocks, diagnostics);
 
             case StormCharClassExpr ccExpr:
                 // Char classes shouldn't appear in rule expressions, but handle gracefully

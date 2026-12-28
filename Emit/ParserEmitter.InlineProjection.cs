@@ -15,15 +15,15 @@ public static partial class ParserEmitter
     {
         var alternative = arm.TargetRule.Alternatives[0];
         var body = SequenceElements(alternative.Expression);
-        var nominal = body.FirstOrDefault() is RuleRefIR reference && reference.Rule == block.PrefixRule ? reference : null;
-        var prefixLength = nominal == null ? block.PrefixElements.Count : 1;
+        var binding = block.Bindings[arm];
+        var nominal = binding.ByReference ? (RuleRefIR)body[0] : null;
         var map = new Dictionary<ExpressionIR, ExpressionIR>();
         if(nominal == null)
         {
-            MapExpressions(body.Take(prefixLength).ToList(), block.PrefixElements, map);
+            MapExpressions(body.Take(binding.Count).ToList(), block.PrefixElements, map);
         }
 
-        MapExpressions(body.Skip(prefixLength).ToList(), SequenceElements(arm.TailExpression), map);
+        MapExpressions(body.Skip(binding.Count).ToList(), SequenceElements(arm.TailExpression), map);
         ResolveAll(map, resolve);
         var mapped = MapAlternative(alternative, map);
         var slots = AstEmitter.NodeSlots(arm.TargetRule, alternative, arm.TargetRule.Name + "Node")

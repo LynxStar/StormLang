@@ -147,12 +147,23 @@ public class InlineBlockReachabilityTests
     // ═══════════════════════════════════════════════════════════════════
 
     [Fact]
+    public void SoleInlineBlockComparesNominalAndStructuralTails()
+    {
+        var diagnostics = RunReachability("""
+            token X="x"; token A="a"; token B="b";
+            rule P=X A; rule Long=head:P B; rule Same=x:X A B;
+            rule R=inline P: { Long as First, Same as Second };
+            """);
+        var warning = Assert.Single(diagnostics);
+        Assert.Equal(StormDiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains("Second", warning.Message);
+    }
+
+    [Fact]
     public void InlineBlock_LaterArmSubsetTail_EmitsSTORM0006()
     {
         // Both arms have the same tail FIRST token (C). The second arm is
         // unreachable because its tail FIRST-k is a subset of the first arm's.
-        // Note: the inline block must be one of multiple alternatives for
-        // CheckInlineBlock to be called (CheckRule returns early for single alt).
         var source = """
             token A = "a";
             token C = "c";
@@ -176,7 +187,6 @@ public class InlineBlockReachabilityTests
     {
         // Arm1 tail starts with B, Arm2 tail starts with C, Arm3 tail starts with B.
         // Arm3's tail FIRST-k is a subset of the union of Arm1+Arm2 tails.
-        // Needs a sibling for CheckInlineBlock to be called.
         var source = """
             token A = "a";
             token B = "b";
@@ -423,7 +433,6 @@ public class InlineBlockReachabilityTests
                 validArms.Add((armName, altName, tailToken));
             }
 
-            // Need a sibling token distinct from all others for CheckInlineBlock to trigger
             if(!allNames.Add(siblingToken) || validArms.Count < 2)
             {
                 return;
@@ -466,7 +475,6 @@ public class InlineBlockReachabilityTests
     {
         // Strategy: generate N-1 arms with distinct tail tokens, then add a final
         // arm whose tail reuses one of the earlier tokens (making it a subset).
-        // A sibling alternative is required for CheckInlineBlock to be invoked.
         var testGen =
             Gen.Choose(2, 4).SelectMany(armCount =>
             GenIdentifier().SelectMany(prefixName =>

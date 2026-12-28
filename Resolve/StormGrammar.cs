@@ -58,6 +58,9 @@ public sealed class StormGrammar
 
     internal IReadOnlyDictionary<StormDeclaration, string> TokenDeclarationPaths { get; }
 
+    internal InlineBlocks InlineBlocks { get; }
+
+
     private readonly IReadOnlyDictionary<StormDeclaration, string> enclosingModes;
     private Dictionary<string, StormDeclaration> declarationsByName;
 
@@ -83,6 +86,7 @@ public sealed class StormGrammar
         RootPath = rootPath;
         TokenDeclarationPaths = tokenDeclarationPaths;
         this.enclosingModes = enclosingModes;
+        InlineBlocks = new InlineBlocks(declarations, LookupByName);
     }
 
     /// <summary>Returns the effective name of the enclosing mode, or null for a top-level declaration.</summary>
