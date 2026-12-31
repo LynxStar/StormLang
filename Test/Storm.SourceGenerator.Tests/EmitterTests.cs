@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Storm.SourceGenerator.Emit;
 using Storm.SourceGenerator.IR;
 using Storm.SourceGenerator.Resolve;
@@ -41,6 +43,13 @@ public class EmitterTests
         Assert.NotNull(loweringResult.Grammar);
 
         return new EmissionContext(ns, grammarName, loweringResult.Grammar!);
+    }
+
+    private static NamespaceDeclarationSyntax EmitLexerNamespace(string grammar)
+    {
+        var output = LexerEmitter.Emit(CreateContext(grammar));
+        var root = CSharpSyntaxTree.ParseText(output).GetCompilationUnitRoot();
+        return Assert.IsType<NamespaceDeclarationSyntax>(Assert.Single(root.Members));
     }
 
     // ---------------------------------------------------------------
@@ -275,6 +284,73 @@ public class EmitterTests
         Assert.Contains("transTable[state, cls]", output);
     }
 
+    [Fact]
+    public void LexerEmitter_ExplicitAndRegexSpellingsEmitEquivalentTablesOnSharedAlphabet()
+    {
+        const string shared = """
+            token IF = "if";
+
+            """;
+
+        var explicitPatterns = EmitLexerNamespace(shared + """
+            hidden token SPACE = [ \t\r\n]+;
+            hidden token COMMENT = "//" [^\n]*;
+            fragment SUFFIX = [uU];
+            token NUMBER = [0-9]+ SUFFIX?;
+            token WORD = [a-zA-Z_][a-zA-Z0-9_]*;
+            rule Start = WORD;
+            """);
+        var regexPatterns = EmitLexerNamespace(shared + """
+            hidden token SPACE = `\s+`;
+            hidden token COMMENT = "//" `[^\n]*`;
+            fragment SUFFIX = `[uU]`;
+            token NUMBER = `[0-9]+` SUFFIX?;
+            token WORD = `[a-zA-Z_][a-zA-Z0-9_]*`;
+            rule Start = WORD;
+            """);
+
+        // Accepting entries are token indexes. Compare the emitted kind order as well as the tables.
+        var explicitKinds = Assert.Single(explicitPatterns.Members.OfType<EnumDeclarationSyntax>());
+        var regexKinds = Assert.Single(regexPatterns.Members.OfType<EnumDeclarationSyntax>());
+        Assert.Equal(explicitKinds.Members.Select(member => member.Identifier.ValueText),
+            regexKinds.Members.Select(member => member.Identifier.ValueText));
+
+        static Dictionary<string, VariableDeclaratorSyntax> lexerFields(NamespaceDeclarationSyntax scope)
+        {
+            var lexer = Assert.Single(scope.Members.OfType<ClassDeclarationSyntax>(),
+                declaration => declaration.Identifier.ValueText == "TestLexer");
+            return lexer.Members.OfType<FieldDeclarationSyntax>()
+                .SelectMany(field => field.Declaration.Variables)
+                .ToDictionary(field => field.Identifier.ValueText);
+        }
+
+        var explicitFields = lexerFields(explicitPatterns);
+        var regexFields = lexerFields(regexPatterns);
+        foreach(var name in new[] { "_trans_default", "_accept_default", "_start_default" })
+        {
+            var explicitInitializer = explicitFields[name].Initializer;
+            var regexInitializer = regexFields[name].Initializer;
+            Assert.NotNull(explicitInitializer);
+            Assert.NotNull(regexInitializer);
+            Assert.Equal(explicitInitializer.Value.ToString(), regexInitializer.Value.ToString());
+        }
+
+        static IEnumerable<string> characterClasses(VariableDeclaratorSyntax field)
+        {
+            var array = Assert.IsType<ArrayCreationExpressionSyntax>(field.Initializer?.Value);
+            Assert.NotNull(array.Initializer);
+            Assert.Equal(char.MaxValue + 1, array.Initializer.Expressions.Count);
+
+            // \s also accepts vertical tab and form feed. The explicit class omits them.
+            return array.Initializer.Expressions
+                .Where((_, character) => character is not ('\v' or '\f'))
+                .Cast<LiteralExpressionSyntax>()
+                .Select(expression => expression.Token.ValueText);
+        }
+
+        Assert.Equal(characterClasses(explicitFields["_charClass"]), characterClasses(regexFields["_charClass"]));
+    }
+
     // ---------------------------------------------------------------
     //  Structural emission tests (Task 11.2)
     // ---------------------------------------------------------------
@@ -310,6 +386,39 @@ public class EmitterTests
         var output = LexerEmitter.Emit(ctx);
 
         Assert.Contains("private static readonly short[] _accept_default = new short[]", output);
+    }
+
+    [Fact]
+    public void LexerEmitter_SelectsTablesFromTopOfModeStack()
+    {
+        var scope = EmitLexerNamespace("""
+            token OPEN = "(" => push Inner;
+            mode Inner {
+                token CLOSE = ")" => pop;
+            }
+            rule Start = OPEN;
+            """);
+
+        var lexer = Assert.Single(scope.Members.OfType<ClassDeclarationSyntax>(),
+            declaration => declaration.Identifier.ValueText == "TestLexer");
+        var lex = Assert.Single(lexer.Members.OfType<MethodDeclarationSyntax>(),
+            method => method.Identifier.ValueText == "Lex");
+        Assert.NotNull(lex.Body);
+        var initializeMode = SyntaxFactory.ParseExpression("modeStack.Push(Mode_default)");
+        Assert.Contains(lex.Body.Statements.OfType<ExpressionStatementSyntax>(),
+            statement => SyntaxFactory.AreEquivalent(initializeMode, statement.Expression));
+
+        var tokenLoop = Assert.Single(lex.Body.Statements.OfType<WhileStatementSyntax>());
+        var loopBody = Assert.IsType<BlockSyntax>(tokenLoop.Statement);
+        var selectTables = Assert.Single(loopBody.Statements.OfType<SwitchStatementSyntax>());
+        var selector = Assert.IsType<IdentifierNameSyntax>(selectTables.Expression);
+        var mode = Assert.Single(loopBody.Statements.OfType<LocalDeclarationStatementSyntax>()
+            .SelectMany(statement => statement.Declaration.Variables),
+            variable => variable.Identifier.ValueText == selector.Identifier.ValueText);
+
+        var peek = Assert.IsType<InvocationExpressionSyntax>(mode.Initializer?.Value);
+        Assert.Equal("modeStack.Peek", peek.Expression.ToString());
+        Assert.Empty(peek.ArgumentList.Arguments);
     }
 
     [Fact]

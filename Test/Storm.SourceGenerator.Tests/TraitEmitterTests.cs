@@ -1,3 +1,6 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Storm.SourceGenerator.Emit;
 using Storm.SourceGenerator.IR;
 using Storm.SourceGenerator.Resolve;
@@ -206,6 +209,23 @@ public class TraitEmitterTests
 
         Assert.Contains("public interface IBaseNode", output);
         Assert.Contains("public interface IExtendedNode : IBaseNode", output);
+    }
+
+    [Fact]
+    public void TraitComposition_WithoutOwnFields_EmitsPublicInterface()
+    {
+        var ctx = CreateContextWithTraits("""
+            token WORD = [a-z]+;
+            trait Named = name:WORD;
+            trait Tagged = tag:WORD;
+            trait Entry : Named, Tagged;
+            """);
+
+        var root = CSharpSyntaxTree.ParseText(AstEmitter.EmitAstNodes(ctx)).GetRoot();
+        var entry = Assert.Single(root.DescendantNodes().OfType<InterfaceDeclarationSyntax>(),
+            declaration => declaration.Identifier.ValueText == "IEntryNode");
+        Assert.Contains(entry.Modifiers, modifier => modifier.IsKind(SyntaxKind.PublicKeyword));
+        Assert.Empty(entry.Members);
     }
 
     [Fact]
