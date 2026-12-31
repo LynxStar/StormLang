@@ -59,6 +59,26 @@ public class TraitEmitterTests
             ruleTraitBindings: traitResult.RuleTraitBindings);
     }
 
+    private static InterfaceDeclarationSyntax GetInterfaceDeclaration(EmissionContext ctx, string interfaceName)
+    {
+        var root = CSharpSyntaxTree.ParseText(AstEmitter.EmitAstNodes(ctx)).GetRoot();
+        var declaration = Assert.Single(root.DescendantNodes().OfType<InterfaceDeclarationSyntax>(),
+            candidate => candidate.Identifier.ValueText == interfaceName);
+        Assert.Contains(declaration.Modifiers, modifier => modifier.IsKind(SyntaxKind.PublicKeyword));
+        return declaration;
+    }
+
+    private static void AssertGetter(InterfaceDeclarationSyntax declaration, string propertyName, string expectedType)
+    {
+        var property = Assert.Single(declaration.Members.OfType<PropertyDeclarationSyntax>(),
+            member => member.Identifier.ValueText == propertyName);
+        Assert.Equal(expectedType, property.Type.ToString());
+
+        var accessorList = Assert.IsType<AccessorListSyntax>(property.AccessorList);
+        var accessor = Assert.Single(accessorList.Accessors);
+        Assert.Equal(SyntaxKind.GetAccessorDeclaration, accessor.Kind());
+    }
+
     // ═══════════════════════════════════════════════════════════════════
     //  Simple trait → interface declaration
     // ═══════════════════════════════════════════════════════════════════
@@ -111,10 +131,7 @@ public class TraitEmitterTests
         var ctx = CreateContextWithTraits(
             "token Num = [0-9]+;\nrule Body = Num;\ntrait HasBody = body:Body;");
 
-        var output = AstEmitter.EmitAstNodes(ctx);
-
-        Assert.Contains("public interface IHasBodyNode", output);
-        Assert.Contains("BodyNode Body { get; }", output);
+        AssertGetter(GetInterfaceDeclaration(ctx, "IHasBodyNode"), "Body", "BodyNode");
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -138,9 +155,7 @@ public class TraitEmitterTests
         var ctx = CreateContextWithTraits(
             "token Num = [0-9]+;\nrule Body = Num;\ntrait Opt = body:Body?;");
 
-        var output = AstEmitter.EmitAstNodes(ctx);
-
-        Assert.Contains("BodyNode? Body { get; }", output);
+        AssertGetter(GetInterfaceDeclaration(ctx, "IOptNode"), "Body", "BodyNode?");
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -164,9 +179,7 @@ public class TraitEmitterTests
         var ctx = CreateContextWithTraits(
             "token Num = [0-9]+;\nrule Stmt = Num;\ntrait Block = stmts:Stmt*;");
 
-        var output = AstEmitter.EmitAstNodes(ctx);
-
-        Assert.Contains("ImmutableArray<StmtNode> Stmts { get; }", output);
+        AssertGetter(GetInterfaceDeclaration(ctx, "IBlockNode"), "Stmts", "ImmutableArray<StmtNode>");
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -221,37 +234,30 @@ public class TraitEmitterTests
             trait Entry : Named, Tagged;
             """);
 
-        var root = CSharpSyntaxTree.ParseText(AstEmitter.EmitAstNodes(ctx)).GetRoot();
-        var entry = Assert.Single(root.DescendantNodes().OfType<InterfaceDeclarationSyntax>(),
-            declaration => declaration.Identifier.ValueText == "IEntryNode");
-        Assert.Contains(entry.Modifiers, modifier => modifier.IsKind(SyntaxKind.PublicKeyword));
+        var entry = GetInterfaceDeclaration(ctx, "IEntryNode");
         Assert.Empty(entry.Members);
     }
 
     [Fact]
     public void TraitComposition_ExtendedInterfaceOnlyEmitsOwnProperties()
     {
-        var ctx = CreateContextWithTraits(
-            "token Ident = [a-z]+;\nrule Body = Ident;\ntrait Base = name:Ident;\ntrait Extended : Base = body:Body;");
+        var ctx = CreateContextWithTraits("""
+            token Ident = [a-z]+;
+            rule Body = Ident;
+            rule WithClause = Ident;
+            rule WhereClause = Ident;
+            trait Base = name:Ident;
+            trait Extended : Base = body:Body withClauses:WithClause* constraints:WhereClause*;
+            """);
 
-        var output = AstEmitter.EmitAstNodes(ctx);
-
-        // Find IExtendedNode interface block and ensure it only has 'body' property, not 'name'
-        var extStart = output.IndexOf("public interface IExtendedNode");
-        Assert.True(extStart >= 0);
-
-        // Find the opening brace after IExtendedNode
-        var braceStart = output.IndexOf('{', extStart);
-        Assert.True(braceStart >= 0);
-
-        // Find the matching closing brace
-        var braceEnd = output.IndexOf('}', braceStart);
-        Assert.True(braceEnd >= 0);
-
-        var interfaceBody = output.Substring(braceStart, braceEnd - braceStart + 1);
-
-        Assert.Contains("BodyNode Body { get; }", interfaceBody);
-        Assert.DoesNotContain("Token Name { get; }", interfaceBody);
+        var extended = GetInterfaceDeclaration(ctx, "IExtendedNode");
+        var baseList = Assert.IsType<BaseListSyntax>(extended.BaseList);
+        Assert.Equal("IBaseNode", Assert.Single(baseList.Types).Type.ToString());
+        AssertGetter(extended, "Body", "BodyNode");
+        AssertGetter(extended, "WithClauses", "ImmutableArray<WithClauseNode>");
+        AssertGetter(extended, "Constraints", "ImmutableArray<WhereClauseNode>");
+        Assert.DoesNotContain(extended.Members.OfType<PropertyDeclarationSyntax>(),
+            property => property.Identifier.ValueText == "Name");
     }
 
     // ═══════════════════════════════════════════════════════════════════
