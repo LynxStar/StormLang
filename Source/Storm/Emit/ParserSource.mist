@@ -9,14 +9,14 @@ public static class ParserSource
     {
         return new List<string>
         {
-            "[ThreadStatic] private static ImmutableArray<Token> _tokens;",
-            "[ThreadStatic] private static ImmutableArray<Token> _allTokens;",
-            "[ThreadStatic] private static int _pos;",
-            "[ThreadStatic] private static int _farthest;",
-            "[ThreadStatic] private static bool _hasError;",
-            "[ThreadStatic] private static DiagnosticBag? _diagnostics;",
-            "[ThreadStatic] private static string? _sourcePath;",
-            "[ThreadStatic] private static int[]? _defaultToAllIndex;",
+            "private readonly ImmutableArray<Token> _tokens;",
+            "private readonly ImmutableArray<Token> _allTokens;",
+            "private int _pos;",
+            "private int _farthest;",
+            "private bool _hasError;",
+            "private readonly DiagnosticBag? _diagnostics;",
+            "private readonly string? _sourcePath;",
+            "private readonly int[] _defaultToAllIndex;",
         };
     }
 
@@ -24,8 +24,8 @@ public static class ParserSource
     {
         return new List<string>
         {
-            "public static int FarthestPosition => _farthest;",
-            "public static int LastPosition => _pos;",
+            "public int Position => _pos;",
+            "public int Farthest => _farthest;",
         };
     }
 
@@ -33,13 +33,10 @@ public static class ParserSource
     {
         return new List<string>
         {
-            "private static void Init(TokenStream ts, DiagnosticBag diag)",
+            "public State(TokenStream ts, DiagnosticBag diag)",
             "{",
             "    _tokens = ts.DefaultChannelTokens;",
             "    _allTokens = ts.AllTokens;",
-            "    _pos = 0;",
-            "    _farthest = 0;",
-            "    _hasError = false;",
             "    _diagnostics = diag;",
             "    _sourcePath = ts.Source.Path;",
             "",
@@ -63,18 +60,18 @@ public static class ParserSource
     {
         return new List<string>
         {
-            "private static int Peek(int offset = 0)",
+            "private int Peek(int offset = 0)",
             "{",
             "    var i = _pos + offset;",
             "    return i < _tokens.Length ? _tokens[i].Kind : (int)TokenKind.EndOfFile;",
             "}",
             "",
-            "private static Token Cur()",
+            "private Token Cur()",
             "{",
             "    return _pos < _tokens.Length ? _tokens[_pos] : _tokens[_tokens.Length - 1];",
             "}",
             "",
-            "private static Token Eat()",
+            "private Token Eat()",
             "{",
             "    var t = Cur();",
             "    if (_pos < _tokens.Length) _pos++;",
@@ -82,13 +79,13 @@ public static class ParserSource
             "    return t;",
             "}",
             "",
-            "private static Token? Match(int kind)",
+            "private Token? Match(int kind)",
             "{",
             "    if (_hasError) return null;",
             "    return Peek() == kind ? Eat() : (Token?)null;",
             "}",
             "",
-            "private static Token Require(int kind)",
+            "private Token Require(int kind)",
             "{",
             "    if (_hasError) return Cur();",
             "    var t = Match(kind);",
@@ -102,7 +99,7 @@ public static class ParserSource
             "    return t.Value;",
             "}",
             "",
-            "private static void Error(string message)",
+            "private void Error(string message)",
             "{",
             "    if (!_hasError)",
             "    {",
@@ -112,7 +109,7 @@ public static class ParserSource
             "    }",
             "}",
             "",
-            "private static SourceSpan Span(int startPos)",
+            "private SourceSpan Span(int startPos)",
             "{",
             "    if (startPos >= _tokens.Length) return new SourceSpan(0, 0);",
             "    var s = _tokens[startPos].Span;",
@@ -120,7 +117,7 @@ public static class ParserSource
             "    return new SourceSpan(s.Start, Math.Max(0, e.End - s.Start));",
             "}",
             "",
-            "private static T AttachHidden<T>(T node, int startDefaultIdx, int endDefaultIdx) where T : SyntaxNode",
+            "private T AttachHidden<T>(T node, int startDefaultIdx, int endDefaultIdx) where T : SyntaxNode",
             "{",
             "    if (_allTokens.Length == 0)",
             "    {",
@@ -128,7 +125,7 @@ public static class ParserSource
             "    }",
             "",
             "    // Map default-channel indices to all-tokens indices via pre-built lookup array",
-            "    var allStart = startDefaultIdx < _defaultToAllIndex!.Length ? _defaultToAllIndex[startDefaultIdx] : _allTokens.Length;",
+            "    var allStart = startDefaultIdx < _defaultToAllIndex.Length ? _defaultToAllIndex[startDefaultIdx] : _allTokens.Length;",
             "    var allEnd = endDefaultIdx > 0 && endDefaultIdx - 1 < _defaultToAllIndex.Length ? _defaultToAllIndex[endDefaultIdx - 1] : _allTokens.Length - 1;",
             "",
             "    // Leading: hidden tokens before the first default-channel token",

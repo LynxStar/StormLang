@@ -81,8 +81,8 @@ public class StormTraitInlineBlockPropagationPropertyTests
             token D = "d";
             trait HasValue = value:A;
             rule Prefix = B C;
-            rule Target1 = value:A Prefix D;
-            rule Target2 = value:A Prefix B;
+            rule Target1 = Prefix value:A D;
+            rule Target2 = Prefix value:A B;
             rule Parent : HasValue = inline Prefix: { Target1 as First, Target2 as Second };
             """;
 
@@ -125,8 +125,8 @@ public class StormTraitInlineBlockPropagationPropertyTests
             token D = "d";
             trait HasValue = value:A;
             rule Prefix = B C;
-            rule Target1 : HasValue = value:A Prefix D;
-            rule Target2 : HasValue = value:A Prefix B;
+            rule Target1 : HasValue = Prefix value:A D;
+            rule Target2 : HasValue = Prefix value:A B;
             rule Parent : HasValue = inline Prefix: { Target1 as First, Target2 as Second };
             """;
 
@@ -161,8 +161,8 @@ public class StormTraitInlineBlockPropagationPropertyTests
             rule Inner = C D;
             trait HasFields = name:A items:Inner*;
             rule Prefix = B;
-            rule Target1 = name:A items:Inner* Prefix C;
-            rule Target2 = name:A items:Inner* Prefix D;
+            rule Target1 = Prefix name:A items:Inner* C;
+            rule Target2 = Prefix name:A items:Inner* D;
             rule Parent : HasFields = inline Prefix: { Target1 as First, Target2 as Second };
             """;
 
@@ -198,8 +198,8 @@ public class StormTraitInlineBlockPropagationPropertyTests
             trait TraitA = name:A;
             trait TraitB = tag:B;
             rule Prefix = C D;
-            rule Target1 : TraitA = name:A tag:B Prefix C;
-            rule Target2 : TraitA = name:A tag:B Prefix D;
+            rule Target1 : TraitA = Prefix name:A tag:B C;
+            rule Target2 : TraitA = Prefix name:A tag:B D;
             rule Parent : TraitB = inline Prefix: { Target1 as First, Target2 as Second };
             """;
 

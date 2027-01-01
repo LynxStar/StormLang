@@ -49,26 +49,20 @@ public static partial class GrammarIRLowering
             throw new ArgumentNullException(nameof(grammar));
         }
 
-        var diagnostics = new List<StormDiagnostic>();
-        var identifiers = EmittedNames.Of(grammar);
-
-        // ---------------------------------------------------------------
-        // 0. Scan for StormModeDecl nodes to build mode name list and
-        //    a mapping from declaration name → enclosing mode name.
-        // ---------------------------------------------------------------
-        var modeNames = grammar.ModeNames.Select(mode => EmittedNames.Of(identifiers, mode)).ToList();
-        var declNameToMode = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        foreach(var decl in grammar.Declarations)
+        if(grammar.InlineBlocks.Diagnostics.Count != 0)
         {
-            if(decl is StormModeDecl modeDecl)
-            {
-                foreach(var innerDecl in modeDecl.Declarations)
-                {
-                    declNameToMode[innerDecl.Name] = modeDecl.Name;
-                }
-            }
+            return new LoweringResult(null, grammar.InlineBlocks.Diagnostics);
         }
+
+        var diagnostics = new List<StormDiagnostic>();
+        var emittedNames = new EmittedNames(grammar, diagnostics);
+        if(diagnostics.Count != 0)
+        {
+            return new LoweringResult(null, diagnostics);
+        }
+
+        var identifiers = emittedNames.Declarations;
+        var modeNames = grammar.ModeNames.Select(mode => EmittedNames.Of(identifiers, mode)).ToList();
 
         // ---------------------------------------------------------------
         // 1. Collect fragments and tokens, whose patterns a token
@@ -79,7 +73,7 @@ public static partial class GrammarIRLowering
         {
             if(decl is StormFragmentDecl or StormTokenDecl or StormHiddenTokenDecl)
             {
-                var mode = declNameToMode.TryGetValue(decl.Name, out var m) ? m : "default";
+                var mode = grammar.EnclosingModeOf(decl) ?? "default";
                 patternsByName[(mode, decl.Name)] = decl;
             }
         }
@@ -89,20 +83,20 @@ public static partial class GrammarIRLowering
         // ---------------------------------------------------------------
         var tokenIRs = new List<TokenIR>();
         var tokensByName = new Dictionary<string, TokenIR>(StringComparer.Ordinal);
-        var tokenIndex = 0;
 
         foreach(var decl in grammar.Declarations)
         {
             if(decl is StormTokenDecl or StormHiddenTokenDecl)
             {
                 var isHidden = decl is StormHiddenTokenDecl;
-                var mode = declNameToMode.TryGetValue(decl.Name, out var m) ? m : "default";
+                var mode = grammar.EnclosingModeOf(decl) ?? "default";
                 var modeAction = ConvertModeAction(decl, identifiers);
                 var inlinedExpr = InlinePatterns(decl.Body, patternsByName, mode, new HashSet<string>(StringComparer.Ordinal), diagnostics);
-                var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIndex, mode: EmittedNames.Of(identifiers, mode), modeAction: modeAction, displayName: decl.Name);
+                var declarationFile = StormImportResolver.GetRootRelativePath(grammar.RootPath, grammar.DeclarationPaths[decl]);
+                var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIRs.Count,
+                    EmittedNames.Of(identifiers, mode), modeAction, decl.Name, declarationFile);
                 tokenIRs.Add(tokenIR);
                 tokensByName[decl.Name] = tokenIR;
-                tokenIndex++;
             }
         }
 
@@ -131,16 +125,14 @@ public static partial class GrammarIRLowering
         // ---------------------------------------------------------------
         var literals = new LiteralTokens(tokenIRs);
 
-        foreach(var (name, decl) in ruleOrder)
+        foreach(var (_, decl) in ruleOrder)
         {
-            CollectAnonymousStringLiterals(decl.Body, literals, tokensByName, ref tokenIndex);
+            CollectAnonymousStringLiterals(decl.Body, collectLiteral);
         }
 
-        // Append synthetic tokens to the token list
-        foreach(var synth in literals.Synthetic.Values)
+        void collectLiteral(string literal)
         {
-            tokenIRs.Add(synth);
-            tokensByName[synth.Name] = synth;
+            literals.Collect(literal, emittedNames, tokenIRs);
         }
 
         // ---------------------------------------------------------------
@@ -154,16 +146,9 @@ public static partial class GrammarIRLowering
         // ---------------------------------------------------------------
         var ruleIRs = new List<RuleIR>();
 
-        // Build a name→declaration lookup for inline block lowering
-        var ruleDeclarations = new Dictionary<string, StormDeclaration>(StringComparer.Ordinal);
         foreach(var (name, decl) in ruleOrder)
         {
-            ruleDeclarations[name] = decl;
-        }
-
-        foreach(var (name, decl) in ruleOrder)
-        {
-            var alternatives = LowerRuleAlternatives(decl.Body, tokensByName, ruleShells, literals, ruleDeclarations, diagnostics);
+            var alternatives = LowerRuleAlternatives(decl, tokensByName, ruleShells, literals, grammar.InlineBlocks, diagnostics);
             foreach(var shape in alternatives.SelectMany(alternative => UnemittableShapes.Find(name, alternative)))
             {
                 diagnostics.Add(new StormDiagnostic(
@@ -374,32 +359,18 @@ public static partial class GrammarIRLowering
     /// </summary>
     private static void CollectAnonymousStringLiterals(
         StormExpression expr,
-        LiteralTokens literals,
-        Dictionary<string, TokenIR> existingTokens,
-        ref int tokenIndex)
+        Action<string> collect)
     {
         switch(expr)
         {
             case StormStringLiteralExpr strExpr:
-                var synthName = SyntheticTokenName(strExpr.Value);
-                if(literals.Lexed(strExpr.Value) == null && !literals.Synthetic.ContainsKey(synthName) && !existingTokens.ContainsKey(synthName))
-                {
-                    var synthToken = new TokenIR(
-                        synthName,
-                        new StringLiteralIR(strExpr.Value),
-                        isHidden: false,
-                        declarationIndex: tokenIndex,
-                        isSynthetic: true);
-                    literals.Synthetic[synthName] = synthToken;
-                    tokenIndex++;
-                }
-
+                collect(strExpr.Value);
                 break;
 
             case StormSequenceExpr seqExpr:
                 foreach(var element in seqExpr.Elements)
                 {
-                    CollectAnonymousStringLiterals(element, literals, existingTokens, ref tokenIndex);
+                    CollectAnonymousStringLiterals(element, collect);
                 }
 
                 break;
@@ -407,37 +378,37 @@ public static partial class GrammarIRLowering
             case StormAlternationExpr altExpr:
                 foreach(var alt in altExpr.Alternatives)
                 {
-                    CollectAnonymousStringLiterals(alt, literals, existingTokens, ref tokenIndex);
+                    CollectAnonymousStringLiterals(alt, collect);
                 }
 
                 break;
 
             case StormOptionalExpr optExpr:
-                CollectAnonymousStringLiterals(optExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(optExpr.Inner, collect);
                 break;
 
             case StormZeroOrMoreExpr zomExpr:
-                CollectAnonymousStringLiterals(zomExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(zomExpr.Inner, collect);
                 break;
 
             case StormOneOrMoreExpr oomExpr:
-                CollectAnonymousStringLiterals(oomExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(oomExpr.Inner, collect);
                 break;
 
             case StormGroupExpr groupExpr:
-                CollectAnonymousStringLiterals(groupExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(groupExpr.Inner, collect);
                 break;
 
             case StormPredicateExpr predicateExpr:
-                CollectAnonymousStringLiterals(predicateExpr.Inner, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(predicateExpr.Inner, collect);
                 break;
 
             case StormLabeledExpr labeledExpr:
-                CollectAnonymousStringLiterals(labeledExpr.Element, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(labeledExpr.Element, collect);
                 break;
 
             case StormNamedAlternative namedAlt:
-                CollectAnonymousStringLiterals(namedAlt.Expression, literals, existingTokens, ref tokenIndex);
+                CollectAnonymousStringLiterals(namedAlt.Expression, collect);
                 break;
 
             case StormInlineBlockExpr inlineBlock:
@@ -451,7 +422,7 @@ public static partial class GrammarIRLowering
                     {
                         if(arm.Expression is StormInlineBlockExpr nestedBlock)
                         {
-                            CollectAnonymousStringLiterals(nestedBlock, literals, existingTokens, ref tokenIndex);
+                            CollectAnonymousStringLiterals(nestedBlock, collect);
                         }
                     }
                 }
@@ -464,59 +435,6 @@ public static partial class GrammarIRLowering
         }
     }
 
-    /// <summary>
-    /// Generates a synthetic token name for an anonymous string literal.
-    /// E.g., <c>"+"</c> → <c>__SYNTH_PLUS</c>, <c>"fn"</c> → <c>__SYNTH_fn</c>.
-    /// </summary>
-    internal static string SyntheticTokenName(string literalValue)
-    {
-        // Build a safe identifier from the literal value
-        var safeName = new System.Text.StringBuilder("__SYNTH_");
-        foreach(var c in literalValue)
-        {
-            if(char.IsLetterOrDigit(c) || c == '_')
-            {
-                _ = safeName.Append(c);
-            }
-            else
-            {
-                // Map common operators to readable names
-                _ = c switch
-                {
-                    '+' => safeName.Append("PLUS"),
-                    '-' => safeName.Append("MINUS"),
-                    '*' => safeName.Append("STAR"),
-                    '/' => safeName.Append("SLASH"),
-                    '=' => safeName.Append("EQ"),
-                    '<' => safeName.Append("LT"),
-                    '>' => safeName.Append("GT"),
-                    '!' => safeName.Append("BANG"),
-                    '&' => safeName.Append("AMP"),
-                    '|' => safeName.Append("PIPE"),
-                    '(' => safeName.Append("LPAREN"),
-                    ')' => safeName.Append("RPAREN"),
-                    '{' => safeName.Append("LBRACE"),
-                    '}' => safeName.Append("RBRACE"),
-                    '[' => safeName.Append("LBRACKET"),
-                    ']' => safeName.Append("RBRACKET"),
-                    '.' => safeName.Append("DOT"),
-                    ',' => safeName.Append("COMMA"),
-                    ':' => safeName.Append("COLON"),
-                    ';' => safeName.Append("SEMI"),
-                    '?' => safeName.Append("QUESTION"),
-                    '@' => safeName.Append("AT"),
-                    '#' => safeName.Append("HASH"),
-                    '%' => safeName.Append("PERCENT"),
-                    '^' => safeName.Append("CARET"),
-                    '~' => safeName.Append("TILDE"),
-                    _ => safeName.Append($"U{(int)c:X4}"),
-                };
-            }
-        }
-
-        return safeName.ToString();
-    }
-
     // ---------------------------------------------------------------
     //  Rule expression lowering
     // ---------------------------------------------------------------
@@ -525,27 +443,27 @@ public static partial class GrammarIRLowering
     /// Lowers a rule's body expression into a list of <see cref="RuleAlternativeIR"/>.
     /// </summary>
     private static IReadOnlyList<RuleAlternativeIR> LowerRuleAlternatives(
-        StormExpression body,
+        StormDeclaration rule,
         Dictionary<string, TokenIR> tokensByName,
         Dictionary<string, RuleIR> rulesByName,
         LiteralTokens literals,
-        Dictionary<string, StormDeclaration> ruleDeclarations,
+        InlineBlocks blocks,
         List<StormDiagnostic> diagnostics)
     {
         var alternatives = new List<RuleAlternativeIR>();
 
         // If the body is an alternation, each alternative becomes a RuleAlternativeIR.
         // Otherwise, the entire body is a single alternative.
-        if(body is StormAlternationExpr altExpr)
+        if(rule.Body is StormAlternationExpr altExpr)
         {
             foreach(var alt in altExpr.Alternatives)
             {
-                alternatives.Add(LowerSingleAlternative(alt, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics));
+                alternatives.Add(LowerSingleAlternative(alt, rule, tokensByName, rulesByName, literals, blocks, diagnostics));
             }
         }
         else
         {
-            alternatives.Add(LowerSingleAlternative(body, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics));
+            alternatives.Add(LowerSingleAlternative(rule.Body, rule, tokensByName, rulesByName, literals, blocks, diagnostics));
         }
 
         return alternatives;
@@ -557,10 +475,11 @@ public static partial class GrammarIRLowering
     /// </summary>
     private static RuleAlternativeIR LowerSingleAlternative(
         StormExpression expr,
+        StormDeclaration rule,
         Dictionary<string, TokenIR> tokensByName,
         Dictionary<string, RuleIR> rulesByName,
         LiteralTokens literals,
-        Dictionary<string, StormDeclaration> ruleDeclarations,
+        InlineBlocks blocks,
         List<StormDiagnostic> diagnostics)
     {
         string? altName = null;
@@ -576,13 +495,13 @@ public static partial class GrammarIRLowering
         // If the body is an inline block, produce an InlineBlockIR with null alt name
         if(bodyExpr is StormInlineBlockExpr inlineBlock)
         {
-            var inlineBlockIR = LowerInlineBlock(inlineBlock, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics);
+            var inlineBlockIR = LowerInlineBlock(inlineBlock, tokensByName, rulesByName, literals, blocks, diagnostics);
             return new RuleAlternativeIR(null, new List<FieldLabelIR>(), inlineBlockIR);
         }
 
         // Collect field labels
         var fieldLabels = new List<FieldLabelIR>();
-        var loweredExpr = LowerRuleExpression(bodyExpr, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+        var loweredExpr = LowerRuleExpression(bodyExpr, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
 
         return new RuleAlternativeIR(altName, fieldLabels, loweredExpr);
     }
@@ -594,10 +513,11 @@ public static partial class GrammarIRLowering
     /// </summary>
     private static ExpressionIR LowerRuleExpression(
         StormExpression expr,
+        StormDeclaration rule,
         Dictionary<string, TokenIR> tokensByName,
         Dictionary<string, RuleIR> rulesByName,
         LiteralTokens literals,
-        Dictionary<string, StormDeclaration> ruleDeclarations,
+        InlineBlocks blocks,
         List<FieldLabelIR> fieldLabels,
         List<StormDiagnostic> diagnostics)
     {
@@ -642,22 +562,11 @@ public static partial class GrammarIRLowering
                 return new StringLiteralIR("");
 
             case StormStringLiteralExpr strExpr:
-                if(literals.Lexed(strExpr.Value) is { } lexed)
+                if(literals.Resolve(strExpr.Value) is { } reference)
                 {
-                    return lexed;
+                    return reference;
                 }
 
-                // Replace with a reference to the synthetic token
-                var synthName = SyntheticTokenName(strExpr.Value);
-                if(literals.Synthetic.TryGetValue(synthName, out var synthToken))
-                {
-                    return new TokenRefIR(synthToken);
-                }
-
-                if(tokensByName.TryGetValue(synthName, out var existingToken))
-                {
-                    return new TokenRefIR(existingToken);
-                }
                 // Should not happen if CollectAnonymousStringLiterals ran correctly
                 diagnostics.Add(new StormDiagnostic(
                     StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
@@ -670,7 +579,7 @@ public static partial class GrammarIRLowering
                 var seqElements = new List<ExpressionIR>();
                 foreach(var element in seqExpr.Elements)
                 {
-                    var loweredElement = LowerRuleExpression(element, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                    var loweredElement = LowerRuleExpression(element, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
 
                     // The AST reads a group's values off its direct elements only.
                     if(loweredElement is SequenceIR inner && !fieldLabels.Any(label => ReferenceEquals(label.Expression, inner)))
@@ -689,26 +598,26 @@ public static partial class GrammarIRLowering
                 var altElements = new List<ExpressionIR>();
                 foreach(var alt in altExpr.Alternatives)
                 {
-                    altElements.Add(LowerRuleExpression(alt, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+                    altElements.Add(LowerRuleExpression(alt, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics));
                 }
 
                 return new AlternationIR(altElements);
 
             case StormOptionalExpr optExpr:
-                return new OptionalIR(LowerRuleExpression(optExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+                return new OptionalIR(LowerRuleExpression(optExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics));
 
             case StormZeroOrMoreExpr zomExpr:
-                return new ZeroOrMoreIR(LowerRuleExpression(zomExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+                return new ZeroOrMoreIR(LowerRuleExpression(zomExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics));
 
             case StormOneOrMoreExpr oomExpr:
-                return new OneOrMoreIR(LowerRuleExpression(oomExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics));
+                return new OneOrMoreIR(LowerRuleExpression(oomExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics));
 
             case StormGroupExpr groupExpr:
-                return LowerRuleExpression(groupExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                return LowerRuleExpression(groupExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
 
             case StormPredicateExpr predicateExpr:
                 var predicateLabels = new List<FieldLabelIR>();
-                var predicateInner = LowerRuleExpression(predicateExpr.Inner, tokensByName, rulesByName, literals, ruleDeclarations, predicateLabels, diagnostics);
+                var predicateInner = LowerRuleExpression(predicateExpr.Inner, rule, tokensByName, rulesByName, literals, blocks, predicateLabels, diagnostics);
                 if(predicateLabels.Count > 0)
                 {
                     diagnostics.Add(new StormDiagnostic(
@@ -718,29 +627,20 @@ public static partial class GrammarIRLowering
                         null, 0, 0));
                 }
 
-                if(predicateInner is not RuleRefIR && !IsFixedWidthTokenExpression(predicateInner))
-                {
-                    diagnostics.Add(new StormDiagnostic(
-                        StormDiagnosticIds.STORM_UNSUPPORTED_CONSTRUCT,
-                        StormDiagnosticSeverity.Error,
-                        "A predicate body must be a rule reference or a fixed-width expression over tokens",
-                        null, 0, 0));
-                }
-
-                return new PredicateIR(predicateInner, predicateExpr.IsNegated);
+                return LowerPredicate(predicateInner, predicateExpr.IsNegated, rule, diagnostics);
 
             case StormLabeledExpr labeledExpr:
-                var labeledInner = LowerRuleExpression(labeledExpr.Element, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                var labeledInner = LowerRuleExpression(labeledExpr.Element, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
                 fieldLabels.Add(new FieldLabelIR(labeledExpr.Label, labeledInner));
                 return labeledInner;
 
             case StormNamedAlternative namedAlt:
                 // Nested named alternatives shouldn't normally occur at this level,
                 // but handle gracefully
-                return LowerRuleExpression(namedAlt.Expression, tokensByName, rulesByName, literals, ruleDeclarations, fieldLabels, diagnostics);
+                return LowerRuleExpression(namedAlt.Expression, rule, tokensByName, rulesByName, literals, blocks, fieldLabels, diagnostics);
 
             case StormInlineBlockExpr inlineBlock:
-                return LowerInlineBlock(inlineBlock, tokensByName, rulesByName, literals, ruleDeclarations, diagnostics);
+                return LowerInlineBlock(inlineBlock, tokensByName, rulesByName, literals, blocks, diagnostics);
 
             case StormCharClassExpr ccExpr:
                 // Char classes shouldn't appear in rule expressions, but handle gracefully
@@ -756,53 +656,6 @@ public static partial class GrammarIRLowering
                     $"Unsupported expression type in rule expression: {expr.GetType().Name}",
                     null, 0, 0));
                 return new StringLiteralIR("");
-        }
-    }
-
-    private static bool IsFixedWidthTokenExpression(ExpressionIR expr)
-    {
-        return TokenWidth(expr) >= 0;
-    }
-
-    private static int TokenWidth(ExpressionIR expr)
-    {
-        switch(expr)
-        {
-            case TokenRefIR:
-                return 1;
-
-            case SequenceIR sequence:
-                var total = 0;
-                foreach(var element in sequence.Elements)
-                {
-                    var width = TokenWidth(element);
-                    if(width < 0)
-                    {
-                        return -1;
-                    }
-
-                    total += width;
-                }
-
-                return total;
-
-            case AlternationIR alternation:
-                var shared = -1;
-                foreach(var alternative in alternation.Alternatives)
-                {
-                    var width = TokenWidth(alternative);
-                    if(width < 0 || (shared >= 0 && width != shared))
-                    {
-                        return -1;
-                    }
-
-                    shared = width;
-                }
-
-                return shared;
-
-            default:
-                return -1;
         }
     }
 }

@@ -4,21 +4,21 @@ name =Nodes
 modes =default
 x cls =[a-z]
 x oom 0
-t =IDENT 1 0 0 0 =default none =IDENT
+t =IDENT 1 0 0 0 =default none =IDENT =Nodes.storm
 x lit =,
-t =COMMA 2 0 1 0 =default none =COMMA
+t =COMMA 2 0 1 0 =default none =COMMA =Nodes.storm
 x lit =;
-t =SEMI 3 0 2 0 =default none =SEMI
+t =SEMI 3 0 2 0 =default none =SEMI =Nodes.storm
 x lit =:
-t =COLON 4 0 3 0 =default none =COLON
+t =COLON 4 0 3 0 =default none =COLON =Nodes.storm
 x lit =.
-t =DOT 5 0 4 0 =default none =DOT
+t =DOT 5 0 4 0 =default none =DOT =Nodes.storm
 x lit =*
-t =STAR 6 0 5 0 =default none =STAR
+t =STAR 6 0 5 0 =default none =STAR =Nodes.storm
 x lit =(
-t =LP 7 0 6 0 =default none =LP
+t =LP 7 0 6 0 =default none =LP =Nodes.storm
 x lit =)
-t =RP 8 0 7 0 =default none =RP
+t =RP 8 0 7 0 =default none =RP =Nodes.storm
 r =Leaf 0 =Leaf
 r =Chain 0 =Chain
 r =Always 0 =Always
@@ -318,6 +318,9 @@ bind =Always 1
 bind =Perhaps 1
 bind =Detail 4
 bind =Whole 5
+bind =Arms.First 0 1
+bind =Arms.Second 0
+bind =Arms.Third 1
 bind =Right 0
 bind =Pick 0
 bind =Left 0
@@ -325,6 +328,3 @@ bind =Nest 0
 bind =InnerLeft 0
 bind =InnerRight 0
 bind =Side 0
-bind =Arms.First 0 1
-bind =Arms.Second 0
-bind =Arms.Third 1

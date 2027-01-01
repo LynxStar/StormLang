@@ -96,6 +96,8 @@ public sealed class ClashParser
     private void Attach(SyntaxNode node, int start, int end)
     {
         node.Span = Span(start, end);
+        node.LeadingHiddenTokens = ImmutableArray<Token>.Empty;
+        node.TrailingHiddenTokens = ImmutableArray<Token>.Empty;
         var before = all.Length;
         if (start < indices.Count) { before = indices[start]; }
         var first = before;
@@ -370,35 +372,36 @@ public sealed class ClashParser
         var _inlinePrefixEnd = _pos;
         if (_inlineOk)
         {
-            var _peek = Peek(0);
-            var _tailOk = true;
-            var _Marks_Builder = ImmutableArray.CreateBuilder<Token>();
-            while (_tailOk)
             {
-                var _s2 = _pos;
-                var _d2 = diagnostics.Count;
-                var _v2_0 = _Marks_Builder.Count;
-                var _ok2 = true;
-                if (_ok2 && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched3)
+                var _tailOk = true;
+                var _Marks_Builder = ImmutableArray.CreateBuilder<Token>();
+                while (_tailOk)
                 {
-                    _Marks_Builder.Add(matched3);
+                    var _s2 = _pos;
+                    var _d2 = diagnostics.Count;
+                    var _v2_0 = _Marks_Builder.Count;
+                    var _ok2 = true;
+                    if (_ok2 && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched3)
+                    {
+                        _Marks_Builder.Add(matched3);
+                    }
+                    else { _ok2 = false; }
+                    if (!_ok2 || _pos == _s2)
+                    {
+                        Restore(_s2, _d2);
+                        _Marks_Builder.Count = _v2_0;
+                        break;
+                    }
                 }
-                else { _ok2 = false; }
-                if (!_ok2 || _pos == _s2)
+                var _Marks_ = _Marks_Builder.ToImmutable();
+                if (_tailOk)
                 {
-                    Restore(_s2, _d2);
-                    _Marks_Builder.Count = _v2_0;
-                    break;
+                    var _inner = new TailNode() { MarksBuilder = _MarksBuilder, Marks = _Marks_ };
+                    _inner.Span = Span(start, _pos);
+                    var node = new FullPickNode(_inner);
+                    Attach(node, start, _pos);
+                    return node;
                 }
-            }
-            var _Marks_ = _Marks_Builder.ToImmutable();
-            if (_tailOk)
-            {
-                var _inner = new TailNode() { MarksBuilder = _MarksBuilder, Marks = _Marks_ };
-                _inner.Span = Span(start, _pos);
-                var node = new FullPickNode(_inner);
-                Attach(node, start, _pos);
-                return node;
             }
         }
         return void;

@@ -61,18 +61,7 @@ public static class LexerSource
             "    var span = new SourceSpan(pos, length);",
             "    var lexeme = input.Substring(pos, length);",
             "    var startPos = new LinePosition(line, col);",
-            "    for (var i = pos; i < lastAcceptPos; i++)",
-            "    {",
-            "        if (input[i] == '\\n')",
-            "        {",
-            "            line++;",
-            "            col = 1;",
-            "        }",
-            "        else",
-            "        {",
-            "            col++;",
-            "        }",
-            "    }",
+            "    AdvancePosition(input, pos, lastAcceptPos, ref line, ref col);",
             "    var endPos = new LinePosition(line, col);",
             "    var channel = IsHidden(lastAcceptKind) ? TokenChannel.Hidden : TokenChannel.Default;",
             "    tokens.Add(new Token(lastAcceptKind, span, startPos, endPos, channel, lexeme));",
@@ -86,11 +75,35 @@ public static class LexerSource
         {
             "var ch = input[pos];",
             "var startPos = new LinePosition(line, col);",
-            "if (ch == '\\n') { line++; col = 1; } else { col++; }",
+            "AdvancePosition(input, pos, pos + 1, ref line, ref col);",
             "var endPos = new LinePosition(line, col);",
             "diagnostics.Add($\"Unexpected character '{ch}'\", source.Path, startPos.Line, startPos.Column);",
             "tokens.Add(new Token((int)TokenKind.Error, new SourceSpan(pos, 1), startPos, endPos, TokenChannel.Default, ch.ToString()));",
             "pos++;",
+        };
+    }
+
+    public static List<string> Advance()
+    {
+        return new List<string>
+        {
+            "private static void AdvancePosition(string input, int start, int end, ref int line, ref int col)",
+            "{",
+            "    for (var i = start; i < end; i++)",
+            "    {",
+            "        var ch = input[i];",
+            "        // Count CRLF at LF, even when the pair spans two tokens.",
+            "        if (ch == '\\n' || (ch == '\\r' && (i + 1 == input.Length || input[i + 1] != '\\n')))",
+            "        {",
+            "            line++;",
+            "            col = 1;",
+            "        }",
+            "        else",
+            "        {",
+            "            col++;",
+            "        }",
+            "    }",
+            "}",
         };
     }
 

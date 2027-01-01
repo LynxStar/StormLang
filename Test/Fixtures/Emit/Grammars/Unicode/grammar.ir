@@ -3,23 +3,23 @@ namespace =Unicode.Generated
 name =Unicode
 modes =default
 x regex =[\ff00-\ffff]+
-t =HIGH 0 0 0 0 =default none =HIGH
+t =HIGH 0 0 0 0 =default none =HIGH =Unicode.storm
 x regex =[\d7ff-\e000]
-t =SURROGATE 1 0 1 0 =default none =SURROGATE
+t =SURROGATE 1 0 1 0 =default none =SURROGATE =Unicode.storm
 x lit =\d83d\de00
-t =EMOJI 2 0 2 0 =default none =EMOJI
+t =EMOJI 2 0 2 0 =default none =EMOJI =Unicode.storm
 x regex =[\005c0]
-t =NUL 3 0 3 0 =default none =NUL
+t =NUL 3 0 3 0 =default none =NUL =Unicode.storm
 x regex =[\0370-\03ff]+
-t =GREEK 4 0 4 0 =default none =GREEK
+t =GREEK 4 0 4 0 =default none =GREEK =Unicode.storm
 x lit =\212a
-t =KELVIN 5 0 5 0 =default none =KELVIN
+t =KELVIN 5 0 5 0 =default none =KELVIN =Unicode.storm
 x regex =[\2028\2029\0085]
-t =LINE 6 0 6 0 =default none =LINE
+t =LINE 6 0 6 0 =default none =LINE =Unicode.storm
 x regex =[^\005c0-\2030\2100-\ffff]
-t =REST 7 0 7 0 =default none =REST
+t =REST 7 0 7 0 =default none =REST =Unicode.storm
 x regex =\005cW
-t =OTHER 8 0 8 0 =default none =OTHER
+t =OTHER 8 0 8 0 =default none =OTHER =Unicode.storm
 r =Text 0 =Text
 r =Mark 0 =Mark
 x tok 4 -

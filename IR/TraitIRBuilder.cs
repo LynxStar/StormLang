@@ -1,269 +1,136 @@
 using System.Collections.Generic;
+using System.Linq;
 using Storm.SourceGenerator.Frontend;
 using Storm.SourceGenerator.Resolve;
 
 namespace Storm.SourceGenerator.IR;
 
-/// <summary>
-/// Builds <see cref="TraitIR"/> objects from a resolved <see cref="StormGrammar"/>.
-/// Runs after <see cref="Validate.TraitValidationPass"/> succeeds. Resolves field types
-/// to determine whether they reference tokens or rules (needed for emission to produce
-/// the correct C# property type).
-/// </summary>
+/// <summary>Resolve traits and their implementation sites after declaration validation.</summary>
 public static class TraitIRBuilder
 {
-    /// <summary>
-    /// The result of building trait IR from a grammar.
-    /// Contains both the trait definitions and the rule-to-traits mapping.
-    /// </summary>
     public sealed class BuildResult
     {
-        /// <summary>
-        /// All trait declarations in the grammar, lowered to IR in declaration order.
-        /// </summary>
         public IReadOnlyList<TraitIR> Traits { get; }
-
-        /// <summary>
-        /// Maps rule names to their bound traits (resolved, including propagated inline block traits).
-        /// </summary>
         public IReadOnlyDictionary<string, IReadOnlyList<TraitIR>> RuleTraitBindings { get; }
 
+        // Keep the binding site for diagnostics even when an inline leaf implements
+        // a trait on behalf of another rule.
+        internal IReadOnlyDictionary<(string Key, TraitIR Trait), StormRuleDecl> Origins { get; }
+
         public BuildResult(IReadOnlyList<TraitIR> traits,
-                          IReadOnlyDictionary<string, IReadOnlyList<TraitIR>> ruleTraitBindings)
+            IReadOnlyDictionary<string, IReadOnlyList<TraitIR>> ruleTraitBindings)
+            : this(traits, ruleTraitBindings, new Dictionary<(string, TraitIR), StormRuleDecl>())
+        {
+        }
+
+        internal BuildResult(IReadOnlyList<TraitIR> traits,
+            IReadOnlyDictionary<string, IReadOnlyList<TraitIR>> ruleTraitBindings,
+            IReadOnlyDictionary<(string, TraitIR), StormRuleDecl> origins)
         {
             Traits = traits;
             RuleTraitBindings = ruleTraitBindings;
+            Origins = origins;
         }
     }
 
-    /// <summary>
-    /// Builds trait IR from the given grammar. The grammar must have passed
-    /// <see cref="Validate.TraitValidationPass"/> without errors before calling this method.
-    /// </summary>
     public static BuildResult Build(StormGrammar grammar)
     {
         var identifiers = EmittedNames.Of(grammar);
+        var declarations = grammar.Declarations.OfType<StormTraitDecl>().ToList();
+        var definitions = declarations.ToDictionary(trait => trait.Name);
+        var resolved = new Dictionary<string, TraitIR>();
 
-        // Step 1: Build TraitIR for each StormTraitDecl (resolve field types to IsToken flag)
-        var traitIRsByName = new Dictionary<string, TraitIR>();
-        var traitDeclOrder = new List<StormTraitDecl>();
-
-        foreach(var decl in grammar.Declarations)
+        // Resolve parents before constructing a child, including forward references
+        // through multiple levels of composition. Declaration validation rejects cycles.
+        TraitIR resolve(string name)
         {
-            if(decl is StormTraitDecl traitDecl)
+            if(resolved.TryGetValue(name, out var trait))
             {
-                traitDeclOrder.Add(traitDecl);
-            }
-        }
-
-        // Build TraitIR objects. Composed traits are resolved by name, so we build
-        // in declaration order and resolve composed references after all are built.
-        // First pass: build without composed trait references.
-        foreach(var traitDecl in traitDeclOrder)
-        {
-            var fields = new List<TraitFieldIR>();
-            foreach(var field in traitDecl.Fields)
-            {
-                var isToken = ResolveIsToken(field.TypeName, grammar);
-                fields.Add(new TraitFieldIR(field.FieldName, EmittedNames.Of(identifiers, field.TypeName), isToken, field.Cardinality));
+                return trait;
             }
 
-            // Placeholder with empty composed traits; resolved in second pass
-            var traitIR = new TraitIR(EmittedNames.Of(identifiers, traitDecl.Name), fields, new List<TraitIR>());
-            traitIRsByName[traitDecl.Name] = traitIR;
+            var declaration = definitions[name];
+            var fields = declaration.Fields.Select(field => new TraitFieldIR(
+                field.FieldName, EmittedNames.Of(identifiers, field.TypeName),
+                grammar.LookupByName(field.TypeName) is StormTokenDecl or StormHiddenTokenDecl, field.Cardinality)).ToList();
+            var parents = declaration.ComposedTraits.Distinct().Select(resolve).ToList();
+            return resolved[name] = new TraitIR(EmittedNames.Of(identifiers, name), fields, parents, name);
         }
 
-        // Second pass: resolve composed trait references
-        var traits = new List<TraitIR>();
-        foreach(var traitDecl in traitDeclOrder)
+        var traits = declarations.Select(trait => resolve(trait.Name)).ToList();
+        var bindings = new Dictionary<string, List<TraitIR>>();
+        var origins = new Dictionary<(string, TraitIR), StormRuleDecl>();
+        foreach(var rule in grammar.Declarations.OfType<StormRuleDecl>())
         {
-            var composedTraits = new List<TraitIR>();
-            foreach(var composedName in traitDecl.ComposedTraits)
+            if(rule.TraitBindings is { Count: > 0 } names)
             {
-                if(traitIRsByName.TryGetValue(composedName, out var composedIR))
+                bind(rule, names, rule);
+            }
+
+            foreach(var alternative in Alternatives(rule))
+            {
+                var named = alternative as StormNamedAlternative;
+                if((named?.Expression ?? alternative) is StormInlineBlockExpr block)
                 {
-                    composedTraits.Add(composedIR);
-                }
-            }
-
-            // Rebuild with resolved composed traits
-            var existing = traitIRsByName[traitDecl.Name];
-            var resolved = new TraitIR(existing.Name, existing.Fields, composedTraits);
-            traitIRsByName[traitDecl.Name] = resolved;
-            traits.Add(resolved);
-        }
-
-        // Step 2: Build rule→traits mapping for each StormRuleDecl with TraitBindings
-        var ruleTraitBindings = new Dictionary<string, List<TraitIR>>();
-
-        foreach(var decl in grammar.Declarations)
-        {
-            if(decl is StormRuleDecl { TraitBindings.Count: > 0 } ruleDecl)
-            {
-                var resolvedTraits = ResolveBindings(ruleDecl.TraitBindings!, traitIRsByName);
-                if(resolvedTraits.Count > 0)
-                {
-                    AddTraitsToRule(ruleTraitBindings, EmittedNames.Of(identifiers, ruleDecl.Name), resolvedTraits);
-
-                    // Step 3: Resolve inline block propagation
-                    PropagateInlineBlockTraits(ruleDecl, resolvedTraits, grammar, identifiers, ruleTraitBindings);
-                }
-            }
-        }
-
-        // Step 4: Build per-alternative trait bindings (as Name : Trait)
-        foreach(var decl in grammar.Declarations)
-        {
-            if(decl is StormRuleDecl ruleDecl && ruleDecl.Body is StormAlternationExpr altExpr)
-            {
-                foreach(var alt in altExpr.Alternatives)
-                {
-                    if(alt is StormNamedAlternative { TraitBindings.Count: > 0 } namedAlt)
+                    var inherited = (rule.TraitBindings ?? []).Concat(named?.TraitBindings ?? []).Distinct().ToList();
+                    if(inherited.Count != 0 && grammar.InlineBlocks.Find(block) is { } plan)
                     {
-                        var resolvedTraits = ResolveBindings(namedAlt.TraitBindings!, traitIRsByName);
-                        if(resolvedTraits.Count > 0)
-                        {
-                            // Key format: "RuleName.AlternativeName" to distinguish from rule-level bindings
-                            var key = $"{EmittedNames.Of(identifiers, ruleDecl.Name)}.{namedAlt.AlternativeName}";
-                            AddTraitsToRule(ruleTraitBindings, key, resolvedTraits);
-                        }
+                        propagate(plan, inherited, rule);
                     }
                 }
-            }
-        }
-
-        // Convert to IReadOnlyList values
-        var finalBindings = new Dictionary<string, IReadOnlyList<TraitIR>>();
-        foreach(var kvp in ruleTraitBindings)
-        {
-            finalBindings[kvp.Key] = kvp.Value;
-        }
-
-        return new BuildResult(traits, finalBindings);
-    }
-
-    private static bool ResolveIsToken(string typeName, StormGrammar grammar)
-    {
-        var resolved = grammar.LookupByName(typeName);
-        return resolved is StormTokenDecl or StormHiddenTokenDecl;
-    }
-
-    private static List<TraitIR> ResolveBindings(
-        IReadOnlyList<string> bindingNames,
-        Dictionary<string, TraitIR> traitIRsByName)
-    {
-        var resolved = new List<TraitIR>();
-        foreach(var name in bindingNames)
-        {
-            if(traitIRsByName.TryGetValue(name, out var traitIR))
-            {
-                resolved.Add(traitIR);
-            }
-        }
-
-        return resolved;
-    }
-
-    private static void PropagateInlineBlockTraits(
-        StormRuleDecl ruleDecl,
-        List<TraitIR> resolvedTraits,
-        StormGrammar grammar,
-        IReadOnlyDictionary<string, string> identifiers,
-        Dictionary<string, List<TraitIR>> ruleTraitBindings)
-    {
-        var inlineBlock = GetInlineBlockExpr(ruleDecl.Body);
-        if(inlineBlock == null)
-        {
-            return;
-        }
-
-        foreach(var arm in inlineBlock.LeafArms())
-        {
-            var targetName = GetArmTargetRuleName(arm);
-            if(targetName == null)
-            {
-                continue;
-            }
-
-            // Verify the target is actually a rule in the grammar
-            var targetDecl = grammar.LookupByName(targetName);
-            if(targetDecl is not StormRuleDecl)
-            {
-                continue;
-            }
-
-            AddTraitsToRule(ruleTraitBindings, EmittedNames.Of(identifiers, targetName), resolvedTraits);
-        }
-    }
-
-    private static StormInlineBlockExpr? GetInlineBlockExpr(StormExpression body)
-    {
-        if(body is StormInlineBlockExpr ib)
-        {
-            return ib;
-        }
-
-        if(body is StormAlternationExpr altExpr)
-        {
-            foreach(var alt in altExpr.Alternatives)
-            {
-                var expr = alt is StormNamedAlternative na ? na.Expression : alt;
-                if(expr is StormInlineBlockExpr inlineBlock)
+                else if(named?.TraitBindings is { Count: > 0 } local)
                 {
-                    return inlineBlock;
+                    bind(rule, local, rule, named.AlternativeName);
                 }
             }
         }
 
-        return null;
-    }
+        return new BuildResult(traits, bindings.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<TraitIR>)pair.Value), origins);
 
-    private static string? GetArmTargetRuleName(StormInlineArm arm)
-    {
-        if(arm.Expression is StormReferenceExpr refExpr)
+        void propagate(ResolvedBlock block, IReadOnlyList<string> names, StormRuleDecl origin)
         {
-            return refExpr.Name;
-        }
-
-        // Labeled arm: label:RuleRef
-        if(arm.Expression is StormLabeledExpr { Element: StormReferenceExpr labeledRef })
-        {
-            return labeledRef.Name;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Adds traits to a rule's binding list, deduplicating by trait name.
-    /// </summary>
-    private static void AddTraitsToRule(
-        Dictionary<string, List<TraitIR>> ruleTraitBindings,
-        string ruleName,
-        List<TraitIR> traitsToAdd)
-    {
-        if(!ruleTraitBindings.TryGetValue(ruleName, out var existing))
-        {
-            existing = new List<TraitIR>();
-            ruleTraitBindings[ruleName] = existing;
-        }
-
-        foreach(var trait in traitsToAdd)
-        {
-            var alreadyPresent = false;
-            foreach(var existingTrait in existing)
+            foreach(var arm in block.Arms)
             {
-                if(existingTrait.Name == trait.Name)
+                if(arm.Nested != null)
                 {
-                    alreadyPresent = true;
-                    break;
+                    propagate(arm.Nested, names, origin);
+                }
+                else
+                {
+                    bind(arm.Target, names, origin);
                 }
             }
+        }
 
-            if(!alreadyPresent)
+        void bind(StormRuleDecl target, IReadOnlyList<string> names, StormRuleDecl origin, string? alternative = null)
+        {
+            alternative ??= (target.Body as StormNamedAlternative)?.AlternativeName;
+            var key = EmittedNames.Of(identifiers, target.Name);
+            if(alternative != null)
             {
-                existing.Add(trait);
+                key += "." + alternative;
+            }
+
+            if(!bindings.TryGetValue(key, out var list))
+            {
+                list = [];
+                bindings[key] = list;
+            }
+
+            foreach(var name in names)
+            {
+                var trait = resolved[name];
+                if(!list.Contains(trait))
+                {
+                    list.Add(trait);
+                    origins[(key, trait)] = origin;
+                }
             }
         }
+    }
+
+    internal static IReadOnlyList<StormExpression> Alternatives(StormRuleDecl rule)
+    {
+        return rule.Body is StormAlternationExpr choice ? choice.Alternatives : [rule.Body];
     }
 }

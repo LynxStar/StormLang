@@ -17,7 +17,17 @@ Generated AST captures follow the grammar's child order across labelled referenc
 
 Unnamed alternatives share the union of their captures. Matching public property names and types remain shared; conflicting types receive numeric name suffixes. Anonymous groups with matching field shapes share their `GroupN` property and struct. A different shape at the same group index receives an alternative suffix, such as `Group0Alternative2` and `RNodeGroup0Alternative2`. The parser records the selected alternative internally so its capture order and ownership determine `Children()`; a manually constructed shared node defaults to the first alternative's plan.
 
+Inside an inline block, Storm parses the prefix once and tries the remaining parts of the arms in source order. Lookahead skips an arm only when its first token cannot match. If an arm fails, the next candidate starts at the end of the shared prefix.
+
+A rule with a named alternative or inline block has an abstract base node. Each named alternative and each leaf arm gets its own subtype. One unnamed sibling is allowed and uses the `Default` prefix, so `rule R = inline P: { Long as Big } | B;` produces `BigRNode` and `DefaultRNode`. Two alternatives that would declare the same type cause error STORM0003. Give them distinct names with `as`.
+
 Inline arms retain the target rule's captures. Structural prefix matching ignores labels, and the parsed values fill the target's own labels. A direct `head:Prefix` reference retains a `Head` prefix node owning its descendants. Both project the shared parsed prefix without parsing it again. This does not extend which prefix structures validation accepts. An arm may itself be an inline block whose prefix rule begins with the enclosing one, by reference or by matching its elements; the nested block parses only what its prefix adds, and each of its arms becomes a node of the enclosing rule exactly as a standalone arm would, with no node for the nested block. Forwarding-only manually constructed aliases remain outside this capture guarantee.
+
+## Parsing rules and reading positions
+
+Each parse owns its cursor, token references, and any memoized results for the duration of the call. **Breaking change** — the generated parser no longer exposes the static properties `LastPosition` and `FarthestPosition`. Use `WithPositions` and read `EndPosition` and `FarthestPosition` from the returned tuple. Calls that only need the node can keep using `ParseExpr`.
+
+Each `ExampleParser.ParseExpr(tokens, diagnostics)` has a counterpart `ExampleParser.WithPositions.ParseExpr(tokens, diagnostics)` returning a named tuple `(ExprNode? Node, int EndPosition, int FarthestPosition)`. Deconstruct it with `var (node, end, farthest) = ExampleParser.WithPositions.ParseExpr(tokens, diagnostics);`. The positions count default-channel tokens from the start of the supplied stream. `EndPosition` is where the rule stopped and `FarthestPosition` includes tokens consumed by alternatives that later backtracked. A failed parse returns a null node with both positions. The tuple keeps its values across subsequent parse calls.
 
 ## Tokens and literals
 
@@ -31,7 +41,11 @@ A string literal in a rule matches the token the lexer produces for its text. Th
 
 Declarations reached only through an alias are generated after the root's, under their qualified name joined with underscores: `L.Foo` becomes `L_FooNode` and `ParseL_Foo`, numbered past any identifier the grammar already uses, so `ParseL_Foo2` when the root itself declares `L_Foo`. Root declarations keep their own names, so adding a namespaced import never renames the root grammar's generated API. Diagnostics name declarations by their qualified names.
 
+Use `ExampleLexer.IsDeclaredIn(TokenKind.IF, "tokens/keywords.storm")` to check which grammar file owns a token kind. Pass a normalized path relative to the root grammar's directory, using `/` for separators and `../` for parent directories. For the root itself, pass its file name, such as `example.storm`. Paths compare case-insensitively, and a token imported through an alias or through several files still belongs to its declaring file. Hidden tokens and tokens declared in lexer modes count. Synthetic literal kinds, end-of-file, error, and unknown kinds return `false` for every path. The answers are independent of import order and token numbering.
+
 ## Validation
+
+A trait field requires a matching labelled property on the implementing node, including its token or rule and cardinality. Storm checks the final property names on a shared node and follows composed traits and inline arms to their concrete implementations. For example, with `trait T = x:A;` and token `A`, `rule R : T = (x:A)?;` reports STORM0021 because `X` is nullable. Use `x:A?` in the trait to accept that capture. In `rule R : T = (x:A b:B)?;`, the group owns `X`, so the rule reports STORM0020. A forwarding label on the group itself can satisfy a field when its public property matches.
 
 An alternative that an earlier alternative of the same rule wins on every input it can match is unreachable under ordered choice and is reported as error STORM0006, which stops generation. The proof stops at its conservative limits, so an alternative it cannot settle is not reported.
 

@@ -29,7 +29,7 @@ internal sealed class EffectiveNames
 
     internal Dictionary<StormDeclaration, string> Names { get; } = new(DeclarationIdentity.Instance);
 
-    internal List<(StormDeclaration Declaration, ImportScope Scope, string FilePath)> Owners { get; } = [];
+    internal List<(StormDeclaration Declaration, ImportScope Scope, string FilePath, StormModeDecl? EnclosingMode)> Owners { get; } = [];
 
     internal Dictionary<string, StormDeclaration> Spellings { get; } = new(StringComparer.Ordinal);
 
@@ -65,12 +65,12 @@ internal sealed class EffectiveNames
 
     private void Enter(string? qualifier, ImportScope scope)
     {
-        foreach(var (name, filePath, declaration) in scope.Declarations)
+        foreach(var (name, filePath, declaration, enclosingMode) in scope.Declarations)
         {
             if(!Names.ContainsKey(declaration))
             {
                 Names[declaration] = qualifier == null ? name : qualifier + "." + name;
-                Owners.Add((declaration, scope, filePath));
+                Owners.Add((declaration, scope, filePath, enclosingMode));
             }
         }
 
@@ -78,7 +78,7 @@ internal sealed class EffectiveNames
         {
             var prefix = qualifier == null ? alias : qualifier + "." + alias;
             var imported = ScopeOf(path);
-            foreach(var (name, filePath, declaration) in imported.Declarations)
+            foreach(var (name, filePath, declaration, _) in imported.Declarations)
             {
                 Spell(prefix + "." + name, filePath, declaration);
             }

@@ -3,25 +3,25 @@ namespace =Modes.Generated
 name =Modes
 modes =default =Interpolation =Unused
 x regex =[\0020\005ct\005cr\005cn]+
-t =WS 0 1 0 0 =default none =WS
+t =WS 0 1 0 0 =default none =WS =Modes.storm
 x regex =[a-zA-Z_][a-zA-Z0-9_]*
-t =IDENT 1 0 1 0 =default none =IDENT
+t =IDENT 1 0 1 0 =default none =IDENT =Modes.storm
 x regex =\005cd+(\005c.\005cd+)?
-t =NUMBER 2 0 2 0 =default none =NUMBER
+t =NUMBER 2 0 2 0 =default none =NUMBER =Modes.storm
 x lit ={
-t =LBRACE 3 0 3 0 =default push=default =LBRACE
+t =LBRACE 3 0 3 0 =default push=default =LBRACE =Modes.storm
 x lit =}
-t =RBRACE 4 0 4 0 =default pop =RBRACE
+t =RBRACE 4 0 4 0 =default pop =RBRACE =Modes.storm
 x lit =$"
-t =INTERP_START 5 0 5 0 =default push=Interpolation =INTERP_START
+t =INTERP_START 5 0 5 0 =default push=Interpolation =INTERP_START =Modes.storm
 x regex =[^"\005c\005c{]+
-t =INTERP_TEXT 6 0 6 0 =Interpolation none =INTERP_TEXT
+t =INTERP_TEXT 6 0 6 0 =Interpolation none =INTERP_TEXT =Modes.storm
 x regex =\005c\005c.
-t =INTERP_ESCAPE 7 0 7 0 =Interpolation none =INTERP_ESCAPE
+t =INTERP_ESCAPE 7 0 7 0 =Interpolation none =INTERP_ESCAPE =Modes.storm
 x lit ={
-t =INTERP_OPEN 8 0 8 0 =Interpolation push=default =INTERP_OPEN
+t =INTERP_OPEN 8 0 8 0 =Interpolation push=default =INTERP_OPEN =Modes.storm
 x lit ="
-t =INTERP_END 9 0 9 0 =Interpolation pop =INTERP_END
+t =INTERP_END 9 0 9 0 =Interpolation pop =INTERP_END =Modes.storm
 r =Part 0 =Part
 r =Expr 0 =Expr
 x tok 6 -

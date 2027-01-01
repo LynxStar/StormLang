@@ -4,20 +4,20 @@ name =Predicates
 modes =default
 x cls =[a-z]
 x oom 0
-t =IDENT 1 0 0 0 =default none =IDENT
+t =IDENT 1 0 0 0 =default none =IDENT =Predicates.storm
 x lit =<
-t =LT 2 0 1 0 =default none =LT
+t =LT 2 0 1 0 =default none =LT =Predicates.storm
 x lit =>
-t =GT 3 0 2 0 =default none =GT
+t =GT 3 0 2 0 =default none =GT =Predicates.storm
 x lit =;
-t =SEMI 4 0 3 0 =default none =SEMI
+t =SEMI 4 0 3 0 =default none =SEMI =Predicates.storm
 x lit =,
-t =COMMA 5 0 4 0 =default none =COMMA
+t =COMMA 5 0 4 0 =default none =COMMA =Predicates.storm
 x lit =(
-t =LP 6 0 5 0 =default none =LP
+t =LP 6 0 5 0 =default none =LP =Predicates.storm
 x cls =[\0020]
 x oom 7
-t =WS 8 1 6 0 =default none =WS
+t =WS 8 1 6 0 =default none =WS =Predicates.storm
 r =Args 0 =Args
 r =Item 0 =Item
 r =Ahead 0 =Ahead

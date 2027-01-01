@@ -29,10 +29,15 @@ internal sealed class UnemittableShapes
         }
         else
         {
-            new UnemittableShapes(rule, alternative.FieldLabels, AstEmitter.DetectAnonymousGroups(alternative), found).Walk(alternative.Expression, null);
+            new UnemittableShapes(rule, alternative.FieldLabels, CapturePlan.DetectAnonymousGroups(alternative), found).Walk(alternative.Expression, null);
         }
 
         return found.Distinct().ToList();
+    }
+
+    internal static string HiddenTokenMessage(string rule, TokenIR token)
+    {
+        return $"Rule '{rule}' names the hidden token '{token.DisplayName}', which the parser never sees";
     }
 
     private static void InlineBlock(string rule, InlineBlockIR block, List<string> found)
@@ -61,7 +66,7 @@ internal sealed class UnemittableShapes
         var label = LabelOf(expr);
         if(Inner(expr) is SequenceIR wrapped && groups.TryGetValue(wrapped, out var group))
         {
-            Group(wrapped, group.Labels, "");
+            Group(wrapped, group.Labels);
             return;
         }
 
@@ -102,7 +107,7 @@ internal sealed class UnemittableShapes
                 break;
 
             case TokenRefIR { Token.IsHidden: true } tokenRef:
-                found.Add($"Rule '{rule}' names the hidden token '{tokenRef.Token.DisplayName}', which the parser never sees");
+                found.Add(HiddenTokenMessage(rule, tokenRef.Token));
                 break;
 
             case TokenRefIR or StringLiteralIR or RuleRefIR or PredicateIR:
@@ -122,27 +127,22 @@ internal sealed class UnemittableShapes
         }
     }
 
-    private void Group(SequenceIR sequence, IReadOnlyList<FieldLabelIR> groupLabels, string structName)
+    private void Group(SequenceIR sequence, IReadOnlyList<FieldLabelIR> groupLabels)
     {
-        var fields = AstEmitter.GetGroupStructFields(structName, sequence, groupLabels);
         foreach(var element in sequence.Elements)
         {
-            var field = fields.FirstOrDefault(candidate => ReferenceEquals(candidate.Element, element));
-            if(field.Element == null)
+            if(CapturePlan.TryGetNestedGroup(element, groupLabels) is { } nested)
             {
-                Walk(element, sequence);
+                Group(nested.Sequence, groupLabels);
             }
-            else if(field.Kind == GroupFieldKind.NestedGroup)
+            else if(element is RuleRefIR)
             {
-                Group(field.NestedSequence!, groupLabels, field.NestedStructName!);
-            }
-            else if(field.Kind == GroupFieldKind.Other)
-            {
-                Walk(element, AstEmitter.Representative(element, []) ?? sequence);
+                Walk(element, null);
             }
             else
             {
-                Walk(element, null);
+                var home = LabelOf(element) != null ? CapturePlan.Representative(element, []) : null;
+                Walk(element, home ?? sequence);
             }
         }
     }

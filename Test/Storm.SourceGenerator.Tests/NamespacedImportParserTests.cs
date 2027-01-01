@@ -44,7 +44,7 @@ public sealed class NamespacedImportParserTests
         ["root/inner/inner.storm"] = "import \"../tokens.storm\";\nrule Leaf = Foo;\nrule Foo = C;\n",
     };
 
-    private static readonly Lazy<Assembly> Parser = new(Compile);
+    private static readonly Lazy<Assembly> Parser = new(() => Compile(Files));
 
     [Theory]
     [InlineData("Start", "b c a", "StartNode", 3)]
@@ -61,9 +61,7 @@ public sealed class NamespacedImportParserTests
         var source = Activator.CreateInstance(Parser.Value.GetType("Storm.Runtime.SourceText")!, "test.storm", input)!;
         var diagnostics = Activator.CreateInstance(Parser.Value.GetType("Storm.Runtime.DiagnosticBag")!)!;
         var tokens = Parser.Value.GetType("Test.Generated.TestLexer")!.GetMethod("Lex")!.Invoke(null, [source, diagnostics]);
-        var parser = Parser.Value.GetType("Test.Generated.TestParser")!;
-        var parsed = parser.GetMethod("Parse" + rule)!.Invoke(null, [tokens, diagnostics]);
-        var position = (int)parser.GetProperty("LastPosition")!.GetValue(null)!;
+        var (parsed, position, _) = GeneratedRule.ParseWithPositions(Parser.Value, rule, tokens!, diagnostics);
 
         Assert.Equal((node, consumed), (parsed?.GetType().Name, position));
     }
@@ -87,7 +85,77 @@ public sealed class NamespacedImportParserTests
         Assert.Contains(Parser.Value.GetType("Test.Generated.L_MarkNode")!.GetInterfaces(), type => type.Name == "IL_MarkedNode");
     }
 
-    private static Assembly Compile()
+    [Fact]
+    public void TokenKindNamesReserveTheEmittedNamesOfNamespacedTokens()
+    {
+        var assembly = Compile(new Dictionary<string, string>
+        {
+            ["root/main.storm"] = "grammar Test; import \"operators.storm\" as _; import \"other.storm\" as value; rule R=_.SYNTH_PLUS \"+\" value._;",
+            ["root/operators.storm"] = "token SYNTH_PLUS=\"other\";",
+            ["root/other.storm"] = "token _=\"end\";",
+        });
+
+        var kindType = assembly.GetType("Test.Generated.TokenKind")!;
+        Assert.Equal(["__SYNTH_PLUS", "value__2", "__SYNTH_PLUS_2", "EndOfFile", "Error"], Enum.GetNames(kindType));
+    }
+
+    [Fact]
+    public void DeclarationFileMembershipSurvivesRenumberingTheTokenKinds()
+    {
+        const string keywords = "import \"keywords/tokens.storm\";\n";
+        const string operators = "import \"operators/tokens.storm\";\n";
+        var files = new Dictionary<string, string>
+        {
+            ["root/main.storm"] = "grammar Test;\n" + keywords + operators +
+                "import \"../shared/library.storm\" as Lib;\n" +
+                "token ROOT = \"root\";\nrule Start = KEY PLUS Lib.OPEN ROOT \"!\";\n",
+            ["root/keywords/tokens.storm"] = "token KEY = \"key\";\nhidden token WS = [ ]+;",
+            ["root/operators/tokens.storm"] = "token PLUS = \"+\";",
+            ["shared/library.storm"] = "token OPEN = \"{\" => push Inner;\nmode Inner { token CLOSE = \"}\" => pop; }",
+        };
+        var first = Compile(files);
+        files["root/main.storm"] = files["root/main.storm"].Replace(keywords + operators, operators + keywords, StringComparison.Ordinal);
+        var second = Compile(files);
+
+        var declarationFiles = new Dictionary<string, string?>
+        {
+            ["KEY"] = "keywords/tokens.storm",
+            ["WS"] = "keywords/tokens.storm",
+            ["PLUS"] = "operators/tokens.storm",
+            ["ROOT"] = "main.storm",
+            ["Lib_OPEN"] = "../shared/library.storm",
+            ["Lib_CLOSE"] = "../shared/library.storm",
+            ["EndOfFile"] = null,
+            ["Error"] = null,
+        };
+        var queryPaths = declarationFiles.Values.OfType<string>().Distinct().Concat(["tokens.storm", "missing.storm", null]);
+        foreach(var assembly in new[] { first, second })
+        {
+            var kindType = assembly.GetType("Test.Generated.TokenKind")!;
+            var query = assembly.GetType("Test.Generated.TestLexer")!.GetMethod("IsDeclaredIn")!;
+            var syntheticName = Assert.Single(Enum.GetNames(kindType), name => name.StartsWith("__SYNTH_", StringComparison.Ordinal));
+            foreach(var (name, declaredIn) in declarationFiles.Append(new(syntheticName, null)))
+            {
+                var kind = Enum.Parse(kindType, name);
+                foreach(var file in queryPaths)
+                {
+                    Assert.Equal(file != null && file == declaredIn, query.Invoke(null, [kind, file]));
+                }
+            }
+
+            Assert.Equal(true, query.Invoke(null, [Enum.Parse(kindType, "KEY"), "KEYWORDS/TOKENS.STORM"]));
+            Assert.Equal(false, query.Invoke(null, [Enum.ToObject(kindType, int.MaxValue), "main.storm"]));
+        }
+
+        foreach(var name in new[] { "KEY", "PLUS" })
+        {
+            Assert.NotEqual(
+                (int)Enum.Parse(first.GetType("Test.Generated.TokenKind")!, name),
+                (int)Enum.Parse(second.GetType("Test.Generated.TokenKind")!, name));
+        }
+    }
+
+    private static Assembly Compile(Dictionary<string, string> files)
     {
         var references = new[] { "System.Runtime", "System.Collections", "System.Collections.Immutable", "System.Linq", "System.Text.RegularExpressions" }
             .Select(name => (MetadataReference)MetadataReference.CreateFromFile(Assembly.Load(name).Location))
@@ -96,7 +164,7 @@ public sealed class NamespacedImportParserTests
         var compilation = CSharpCompilation.Create("NamespacedImportParser", [], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         _ = CSharpGeneratorDriver.Create(new StormIncrementalGenerator())
-            .AddAdditionalTexts([.. Files.Select(file => (AdditionalText)new GrammarFile(file.Key, file.Value))])
+            .AddAdditionalTexts([.. files.Select(file => (AdditionalText)new GrammarFile(file.Key, file.Value))])
             .RunGeneratorsAndUpdateCompilation(compilation, out var generated, out var generatorDiagnostics);
 
         Assert.Empty(generatorDiagnostics);

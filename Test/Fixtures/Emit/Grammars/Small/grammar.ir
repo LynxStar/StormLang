@@ -3,15 +3,15 @@ namespace =Small.Generated
 name =Small
 modes =default
 x lit =if
-t =IF 0 0 0 0 =default none =IF
+t =IF 0 0 0 0 =default none =IF =Small.storm
 x cls =[a-z]
 x oom 1
-t =IDENT 2 0 1 0 =default none =IDENT
+t =IDENT 2 0 1 0 =default none =IDENT =Small.storm
 x lit =,
-t =COMMA 3 0 2 0 =default none =COMMA
+t =COMMA 3 0 2 0 =default none =COMMA =Small.storm
 x cls =[\0020]
 x oom 4
-t =WS 5 1 3 0 =default none =WS
+t =WS 5 1 3 0 =default none =WS =Small.storm
 r =Elem 0 =Elem
 r =List 0 =List
 x tok 1 -

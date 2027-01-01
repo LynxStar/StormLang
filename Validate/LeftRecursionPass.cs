@@ -17,12 +17,12 @@ public static class LeftRecursionPass
 {
     public static List<StormDiagnostic> Run(StormGrammar grammar)
     {
-        return Run(grammar.Declarations, grammar.LookupByName);
+        return Run(grammar.Declarations, grammar.LookupByName, grammar.InlineBlocks);
     }
 
-    internal static List<StormDiagnostic> Run(IReadOnlyList<StormDeclaration> declarations, Func<string, StormDeclaration?> lookup)
+    internal static List<StormDiagnostic> Run(IReadOnlyList<StormDeclaration> declarations, Func<string, StormDeclaration?> lookup, InlineBlocks? blocks = null)
     {
-        var graph = new LeftCallGraph(declarations, lookup);
+        var graph = new LeftCallGraph(declarations, lookup, blocks ?? new InlineBlocks(declarations, lookup));
         var search = new CycleSearch(graph, graph.Rules.Select(rule => rule.Name).ToList());
         for(var rule = 0; rule < graph.Rules.Count; rule++)
         {

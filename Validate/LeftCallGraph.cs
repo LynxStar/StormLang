@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Storm.SourceGenerator.Frontend;
+using Storm.SourceGenerator.Resolve;
 
 namespace Storm.SourceGenerator.Validate;
 
@@ -15,15 +16,17 @@ namespace Storm.SourceGenerator.Validate;
 /// </summary>
 internal sealed class LeftCallGraph
 {
+    private readonly InlineBlocks blocks;
     private readonly Func<string, StormDeclaration?> lookup;
     private readonly Dictionary<StormRuleDecl, int> ids = new(ReferenceIdentity.Instance);
     private readonly HashSet<StormInlineBlockExpr> expanding = new(ReferenceIdentity.Instance);
     private readonly bool[] mayBeEmpty;
     private readonly List<int>[] calls;
 
-    public LeftCallGraph(IEnumerable<StormDeclaration> declarations, Func<string, StormDeclaration?> lookup)
+    public LeftCallGraph(IEnumerable<StormDeclaration> declarations, Func<string, StormDeclaration?> lookup, InlineBlocks blocks)
     {
         this.lookup = lookup;
+        this.blocks = blocks;
         var rules = new List<StormRuleDecl>();
         foreach(var rule in declarations.OfType<StormRuleDecl>())
         {
@@ -158,88 +161,28 @@ internal sealed class LeftCallGraph
 
     private bool WalkInlineBlock(StormInlineBlockExpr block, List<int>? found)
     {
-        if(block.Prefix is not StormReferenceExpr prefixReference
-            || lookup(prefixReference.Name) is not StormRuleDecl prefix
-            || prefix.Body is StormAlternationExpr
-            || !expanding.Add(block))
+        if(blocks.Find(block) is not { } plan || !expanding.Add(block))
         {
             return false;
         }
 
-        var empty = Walk(prefix.Body, found) && WalkArms(block.Arms, prefixReference.Name, Elements(prefix.Body), found);
+        var empty = WalkSequence(plan.Elements, found) && WalkArms(plan, found);
         _ = expanding.Remove(block);
         return empty;
     }
 
-    private bool WalkArms(IEnumerable<StormInlineArm> arms, string prefixName, IReadOnlyList<StormExpression> prefixElements, List<int>? found)
+    private bool WalkArms(ResolvedBlock block, List<int>? found)
     {
         var any = false;
-        foreach(var arm in arms)
+        foreach(var arm in block.Arms)
         {
-            var empty = arm.Expression is StormInlineBlockExpr nested
-                ? WalkInlineBlock(nested, found)
-                : Tail(arm, prefixName, prefixElements) is { } tail && WalkSequence(tail, found);
-            if(empty)
+            if(WalkSequence(arm.Tail, found) && (arm.Nested == null || WalkArms(arm.Nested, found)))
             {
                 any = true;
             }
         }
 
         return any;
-    }
-
-    private IEnumerable<StormExpression>? Tail(StormInlineArm arm, string prefixName, IReadOnlyList<StormExpression> prefixElements)
-    {
-        if(arm.Expression is not StormReferenceExpr armReference
-            || lookup(armReference.Name) is not StormRuleDecl target
-            || target.Body is StormAlternationExpr)
-        {
-            return null;
-        }
-
-        var elements = Elements(target.Body);
-        if(elements.Count > 0 && Unlabelled(elements[0]) is StormReferenceExpr first && first.Name == prefixName)
-        {
-            return elements.Skip(1);
-        }
-
-        if(elements.Count < prefixElements.Count)
-        {
-            return null;
-        }
-
-        for(var i = 0; i < prefixElements.Count; i++)
-        {
-            if(!SameShape(Unlabelled(prefixElements[i]), Unlabelled(elements[i])))
-            {
-                return null;
-            }
-        }
-
-        return elements.Skip(prefixElements.Count);
-    }
-
-    private static IReadOnlyList<StormExpression> Elements(StormExpression body)
-    {
-        return body is StormSequenceExpr sequence ? sequence.Elements : [body];
-    }
-
-    private static StormExpression Unlabelled(StormExpression element)
-    {
-        return element is StormLabeledExpr labeled ? labeled.Element : element;
-    }
-
-    private static bool SameShape(StormExpression left, StormExpression right)
-    {
-        return (left, right) switch
-        {
-            (StormReferenceExpr a, StormReferenceExpr b) => a.Name == b.Name,
-            (StormStringLiteralExpr a, StormStringLiteralExpr b) => a.Value == b.Value,
-            (StormOneOrMoreExpr a, StormOneOrMoreExpr b) => SameShape(a.Inner, b.Inner),
-            (StormZeroOrMoreExpr a, StormZeroOrMoreExpr b) => SameShape(a.Inner, b.Inner),
-            (StormOptionalExpr a, StormOptionalExpr b) => SameShape(a.Inner, b.Inner),
-            _ => false,
-        };
     }
 
     private sealed class ReferenceIdentity : IEqualityComparer<object>

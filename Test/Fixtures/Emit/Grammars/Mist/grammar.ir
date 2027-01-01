@@ -3,279 +3,279 @@ namespace =Mist.Generated
 name =Mist
 modes =default =Interpolation
 x lit =namespace
-t =NAMESPACE 0 0 0 0 =default none =NAMESPACE
+t =NAMESPACE 0 0 0 0 =default none =NAMESPACE =tokens/keywords.storm
 x lit =using
-t =USING 1 0 1 0 =default none =USING
+t =USING 1 0 1 0 =default none =USING =tokens/keywords.storm
 x lit =class
-t =CLASS 2 0 2 0 =default none =CLASS
+t =CLASS 2 0 2 0 =default none =CLASS =tokens/keywords.storm
 x lit =struct
-t =STRUCT 3 0 3 0 =default none =STRUCT
+t =STRUCT 3 0 3 0 =default none =STRUCT =tokens/keywords.storm
 x lit =abstract
-t =ABSTRACT 4 0 4 0 =default none =ABSTRACT
+t =ABSTRACT 4 0 4 0 =default none =ABSTRACT =tokens/keywords.storm
 x lit =public
-t =PUBLIC 5 0 5 0 =default none =PUBLIC
+t =PUBLIC 5 0 5 0 =default none =PUBLIC =tokens/keywords.storm
 x lit =private
-t =PRIVATE 6 0 6 0 =default none =PRIVATE
+t =PRIVATE 6 0 6 0 =default none =PRIVATE =tokens/keywords.storm
 x lit =protected
-t =PROTECTED 7 0 7 0 =default none =PROTECTED
+t =PROTECTED 7 0 7 0 =default none =PROTECTED =tokens/keywords.storm
 x lit =internal
-t =INTERNAL 8 0 8 0 =default none =INTERNAL
+t =INTERNAL 8 0 8 0 =default none =INTERNAL =tokens/keywords.storm
 x lit =sealed
-t =SEALED 9 0 9 0 =default none =SEALED
+t =SEALED 9 0 9 0 =default none =SEALED =tokens/keywords.storm
 x lit =static
-t =STATIC 10 0 10 0 =default none =STATIC
+t =STATIC 10 0 10 0 =default none =STATIC =tokens/keywords.storm
 x lit =intrinsic
-t =INTRINSIC 11 0 11 0 =default none =INTRINSIC
+t =INTRINSIC 11 0 11 0 =default none =INTRINSIC =tokens/keywords.storm
 x lit =operator
-t =OPERATOR 12 0 12 0 =default none =OPERATOR
+t =OPERATOR 12 0 12 0 =default none =OPERATOR =tokens/keywords.storm
 x lit =void
-t =VOID 13 0 13 0 =default none =VOID
+t =VOID 13 0 13 0 =default none =VOID =tokens/keywords.storm
 x lit =new
-t =NEW 14 0 14 0 =default none =NEW
+t =NEW 14 0 14 0 =default none =NEW =tokens/keywords.storm
 x lit =return
-t =RETURN 15 0 15 0 =default none =RETURN
+t =RETURN 15 0 15 0 =default none =RETURN =tokens/keywords.storm
 x lit =if
-t =IF 16 0 16 0 =default none =IF
+t =IF 16 0 16 0 =default none =IF =tokens/keywords.storm
 x lit =else
-t =ELSE 17 0 17 0 =default none =ELSE
+t =ELSE 17 0 17 0 =default none =ELSE =tokens/keywords.storm
 x lit =while
-t =WHILE 18 0 18 0 =default none =WHILE
+t =WHILE 18 0 18 0 =default none =WHILE =tokens/keywords.storm
 x lit =for
-t =FOR 19 0 19 0 =default none =FOR
+t =FOR 19 0 19 0 =default none =FOR =tokens/keywords.storm
 x lit =foreach
-t =FOREACH 20 0 20 0 =default none =FOREACH
+t =FOREACH 20 0 20 0 =default none =FOREACH =tokens/keywords.storm
 x lit =in
-t =IN 21 0 21 0 =default none =IN
+t =IN 21 0 21 0 =default none =IN =tokens/keywords.storm
 x lit =break
-t =BREAK 22 0 22 0 =default none =BREAK
+t =BREAK 22 0 22 0 =default none =BREAK =tokens/keywords.storm
 x lit =var
-t =VAR 23 0 23 0 =default none =VAR
+t =VAR 23 0 23 0 =default none =VAR =tokens/keywords.storm
 x lit =true
-t =TRUE 24 0 24 0 =default none =TRUE
+t =TRUE 24 0 24 0 =default none =TRUE =tokens/keywords.storm
 x lit =false
-t =FALSE 25 0 25 0 =default none =FALSE
+t =FALSE 25 0 25 0 =default none =FALSE =tokens/keywords.storm
 x lit =this
-t =THIS 26 0 26 0 =default none =THIS
+t =THIS 26 0 26 0 =default none =THIS =tokens/keywords.storm
 x lit =base
-t =BASE 27 0 27 0 =default none =BASE
+t =BASE 27 0 27 0 =default none =BASE =tokens/keywords.storm
 x lit =enum
-t =ENUM 28 0 28 0 =default none =ENUM
+t =ENUM 28 0 28 0 =default none =ENUM =tokens/keywords.storm
 x lit =with
-t =WITH 29 0 29 0 =default none =WITH
+t =WITH 29 0 29 0 =default none =WITH =tokens/keywords.storm
 x lit =as
-t =AS 30 0 30 0 =default none =AS
+t =AS 30 0 30 0 =default none =AS =tokens/keywords.storm
 x lit =extension
-t =EXTENSION 31 0 31 0 =default none =EXTENSION
+t =EXTENSION 31 0 31 0 =default none =EXTENSION =tokens/keywords.storm
 x lit =type
-t =TYPE 32 0 32 0 =default none =TYPE
+t =TYPE 32 0 32 0 =default none =TYPE =tokens/keywords.storm
 x lit =get
-t =GET 33 0 33 0 =default none =GET
+t =GET 33 0 33 0 =default none =GET =tokens/keywords.storm
 x lit =set
-t =SET 34 0 34 0 =default none =SET
+t =SET 34 0 34 0 =default none =SET =tokens/keywords.storm
 x lit =init
-t =INIT 35 0 35 0 =default none =INIT
+t =INIT 35 0 35 0 =default none =INIT =tokens/keywords.storm
 x lit =field
-t =FIELD 36 0 36 0 =default none =FIELD
+t =FIELD 36 0 36 0 =default none =FIELD =tokens/keywords.storm
 x lit =implicit
-t =IMPLICIT 37 0 37 0 =default none =IMPLICIT
+t =IMPLICIT 37 0 37 0 =default none =IMPLICIT =tokens/keywords.storm
 x lit =explicit
-t =EXPLICIT 38 0 38 0 =default none =EXPLICIT
+t =EXPLICIT 38 0 38 0 =default none =EXPLICIT =tokens/keywords.storm
 x lit =default
-t =DEFAULT 39 0 39 0 =default none =DEFAULT
+t =DEFAULT 39 0 39 0 =default none =DEFAULT =tokens/keywords.storm
 x lit =int
-t =INT 40 0 40 0 =default none =INT
+t =INT 40 0 40 0 =default none =INT =tokens/keywords.storm
 x lit =uint
-t =UINT 41 0 41 0 =default none =UINT
+t =UINT 41 0 41 0 =default none =UINT =tokens/keywords.storm
 x lit =long
-t =LONG 42 0 42 0 =default none =LONG
+t =LONG 42 0 42 0 =default none =LONG =tokens/keywords.storm
 x lit =ulong
-t =ULONG 43 0 43 0 =default none =ULONG
+t =ULONG 43 0 43 0 =default none =ULONG =tokens/keywords.storm
 x lit =short
-t =SHORT 44 0 44 0 =default none =SHORT
+t =SHORT 44 0 44 0 =default none =SHORT =tokens/keywords.storm
 x lit =ushort
-t =USHORT 45 0 45 0 =default none =USHORT
+t =USHORT 45 0 45 0 =default none =USHORT =tokens/keywords.storm
 x lit =byte
-t =BYTE 46 0 46 0 =default none =BYTE
+t =BYTE 46 0 46 0 =default none =BYTE =tokens/keywords.storm
 x lit =sbyte
-t =SBYTE 47 0 47 0 =default none =SBYTE
+t =SBYTE 47 0 47 0 =default none =SBYTE =tokens/keywords.storm
 x lit =float
-t =FLOAT 48 0 48 0 =default none =FLOAT
+t =FLOAT 48 0 48 0 =default none =FLOAT =tokens/keywords.storm
 x lit =double
-t =DOUBLE 49 0 49 0 =default none =DOUBLE
+t =DOUBLE 49 0 49 0 =default none =DOUBLE =tokens/keywords.storm
 x lit =decimal
-t =DECIMAL 50 0 50 0 =default none =DECIMAL
+t =DECIMAL 50 0 50 0 =default none =DECIMAL =tokens/keywords.storm
 x lit =bool
-t =BOOL 51 0 51 0 =default none =BOOL
+t =BOOL 51 0 51 0 =default none =BOOL =tokens/keywords.storm
 x lit =char
-t =CHAR 52 0 52 0 =default none =CHAR
+t =CHAR 52 0 52 0 =default none =CHAR =tokens/keywords.storm
 x lit =string
-t =STRING 53 0 53 0 =default none =STRING
+t =STRING 53 0 53 0 =default none =STRING =tokens/keywords.storm
 x lit =regex
-t =REGEX 54 0 54 0 =default none =REGEX
+t =REGEX 54 0 54 0 =default none =REGEX =tokens/keywords.storm
 x lit =unknown
-t =UNKNOWN 55 0 55 0 =default none =UNKNOWN
+t =UNKNOWN 55 0 55 0 =default none =UNKNOWN =tokens/keywords.storm
 x lit =func
-t =FUNC 56 0 56 0 =default none =FUNC
+t =FUNC 56 0 56 0 =default none =FUNC =tokens/keywords.storm
 x lit =where
-t =WHERE 57 0 57 0 =default none =WHERE
+t =WHERE 57 0 57 0 =default none =WHERE =tokens/keywords.storm
 x lit =stampable
-t =STAMPABLE 58 0 58 0 =default none =STAMPABLE
+t =STAMPABLE 58 0 58 0 =default none =STAMPABLE =tokens/keywords.storm
 x lit =readonly
-t =READONLY 59 0 59 0 =default none =READONLY
+t =READONLY 59 0 59 0 =default none =READONLY =tokens/keywords.storm
 x lit =mutable
-t =MUTABLE 60 0 60 0 =default none =MUTABLE
+t =MUTABLE 60 0 60 0 =default none =MUTABLE =tokens/keywords.storm
 x lit =pure
-t =PURE 61 0 61 0 =default none =PURE
+t =PURE 61 0 61 0 =default none =PURE =tokens/keywords.storm
 x lit =local
-t =LOCAL 62 0 62 0 =default none =LOCAL
+t =LOCAL 62 0 62 0 =default none =LOCAL =tokens/keywords.storm
 x lit =owned
-t =OWNED 63 0 63 0 =default none =OWNED
+t =OWNED 63 0 63 0 =default none =OWNED =tokens/keywords.storm
 x lit =frozen
-t =FROZEN 64 0 64 0 =default none =FROZEN
+t =FROZEN 64 0 64 0 =default none =FROZEN =tokens/keywords.storm
 x lit =ref
-t =REF 65 0 65 0 =default none =REF
+t =REF 65 0 65 0 =default none =REF =tokens/keywords.storm
 x lit =borrow
-t =BORROW 66 0 66 0 =default none =BORROW
+t =BORROW 66 0 66 0 =default none =BORROW =tokens/keywords.storm
 x lit =borrowed
-t =BORROWED 67 0 67 0 =default none =BORROWED
+t =BORROWED 67 0 67 0 =default none =BORROWED =tokens/keywords.storm
 x lit =@discipline
-t =DISCIPLINE_SLOT 68 0 68 0 =default none =DISCIPLINE_SLOT
+t =DISCIPLINE_SLOT 68 0 68 0 =default none =DISCIPLINE_SLOT =tokens/keywords.storm
 x lit =affine
-t =AFFINE 69 0 69 0 =default none =AFFINE
+t =AFFINE 69 0 69 0 =default none =AFFINE =tokens/keywords.storm
 x lit =linear
-t =LINEAR 70 0 70 0 =default none =LINEAR
+t =LINEAR 70 0 70 0 =default none =LINEAR =tokens/keywords.storm
 x lit =relevant
-t =RELEVANT 71 0 71 0 =default none =RELEVANT
+t =RELEVANT 71 0 71 0 =default none =RELEVANT =tokens/keywords.storm
 x lit =is
-t =IS 72 0 72 0 =default none =IS
+t =IS 72 0 72 0 =default none =IS =tokens/keywords.storm
 x lit =and
-t =AND 73 0 73 0 =default none =AND
+t =AND 73 0 73 0 =default none =AND =tokens/keywords.storm
 x lit =or
-t =OR 74 0 74 0 =default none =OR
+t =OR 74 0 74 0 =default none =OR =tokens/keywords.storm
 x lit =not
-t =NOT 75 0 75 0 =default none =NOT
+t =NOT 75 0 75 0 =default none =NOT =tokens/keywords.storm
 x lit =switch
-t =SWITCH 76 0 76 0 =default none =SWITCH
+t =SWITCH 76 0 76 0 =default none =SWITCH =tokens/keywords.storm
 x lit =when
-t =WHEN 77 0 77 0 =default none =WHEN
+t =WHEN 77 0 77 0 =default none =WHEN =tokens/keywords.storm
 x lit =_
-t =DISCARD 78 0 78 0 =default none =DISCARD
+t =DISCARD 78 0 78 0 =default none =DISCARD =tokens/keywords.storm
 x lit =async
-t =ASYNC 79 0 79 0 =default none =ASYNC
+t =ASYNC 79 0 79 0 =default none =ASYNC =tokens/keywords.storm
 x lit =await
-t =AWAIT 80 0 80 0 =default none =AWAIT
+t =AWAIT 80 0 80 0 =default none =AWAIT =tokens/keywords.storm
 x lit =stackalloc
-t =STACKALLOC 81 0 81 0 =default none =STACKALLOC
+t =STACKALLOC 81 0 81 0 =default none =STACKALLOC =tokens/keywords.storm
 x lit =params
-t =PARAMS 82 0 82 0 =default none =PARAMS
+t =PARAMS 82 0 82 0 =default none =PARAMS =tokens/keywords.storm
 x regex =\005cs+
-t =WHITESPACE 83 1 83 0 =default none =WHITESPACE
+t =WHITESPACE 83 1 83 0 =default none =WHITESPACE =tokens/operators.storm
 x lit =//
 x regex =[^\005cn]*
 x seq 84 85
-t =LINE_COMMENT 86 1 84 0 =default none =LINE_COMMENT
+t =LINE_COMMENT 86 1 84 0 =default none =LINE_COMMENT =tokens/operators.storm
 x lit =&&
-t =LOGICAL_AND 87 0 85 0 =default none =LOGICAL_AND
+t =LOGICAL_AND 87 0 85 0 =default none =LOGICAL_AND =tokens/operators.storm
 x lit =&
-t =AMPERSAND 88 0 86 0 =default none =AMPERSAND
+t =AMPERSAND 88 0 86 0 =default none =AMPERSAND =tokens/operators.storm
 x lit =~
-t =TILDE 89 0 87 0 =default none =TILDE
+t =TILDE 89 0 87 0 =default none =TILDE =tokens/operators.storm
 x lit =&=
-t =AMPERSAND_EQUAL 90 0 88 0 =default none =AMPERSAND_EQUAL
+t =AMPERSAND_EQUAL 90 0 88 0 =default none =AMPERSAND_EQUAL =tokens/operators.storm
 x lit =|=
-t =PIPE_EQUAL 91 0 89 0 =default none =PIPE_EQUAL
+t =PIPE_EQUAL 91 0 89 0 =default none =PIPE_EQUAL =tokens/operators.storm
 x lit =^=
-t =CARET_EQUAL 92 0 90 0 =default none =CARET_EQUAL
+t =CARET_EQUAL 92 0 90 0 =default none =CARET_EQUAL =tokens/operators.storm
 x lit =<<=
-t =LEFT_SHIFT_EQUAL 93 0 91 0 =default none =LEFT_SHIFT_EQUAL
+t =LEFT_SHIFT_EQUAL 93 0 91 0 =default none =LEFT_SHIFT_EQUAL =tokens/operators.storm
 x lit =>>=
-t =RIGHT_SHIFT_EQUAL 94 0 92 0 =default none =RIGHT_SHIFT_EQUAL
+t =RIGHT_SHIFT_EQUAL 94 0 92 0 =default none =RIGHT_SHIFT_EQUAL =tokens/operators.storm
 x lit =|
-t =PIPE 95 0 93 0 =default none =PIPE
+t =PIPE 95 0 93 0 =default none =PIPE =tokens/operators.storm
 x lit =||
-t =LOGICAL_OR 96 0 94 0 =default none =LOGICAL_OR
+t =LOGICAL_OR 96 0 94 0 =default none =LOGICAL_OR =tokens/operators.storm
 x lit ===
-t =EQUAL_EQUAL 97 0 95 0 =default none =EQUAL_EQUAL
+t =EQUAL_EQUAL 97 0 95 0 =default none =EQUAL_EQUAL =tokens/operators.storm
 x lit =!=
-t =NOT_EQUAL 98 0 96 0 =default none =NOT_EQUAL
+t =NOT_EQUAL 98 0 96 0 =default none =NOT_EQUAL =tokens/operators.storm
 x lit =<=
-t =LESS_THAN_OR_EQUAL 99 0 97 0 =default none =LESS_THAN_OR_EQUAL
+t =LESS_THAN_OR_EQUAL 99 0 97 0 =default none =LESS_THAN_OR_EQUAL =tokens/operators.storm
 x lit =>=
-t =GREATER_THAN_OR_EQUAL 100 0 98 0 =default none =GREATER_THAN_OR_EQUAL
+t =GREATER_THAN_OR_EQUAL 100 0 98 0 =default none =GREATER_THAN_OR_EQUAL =tokens/operators.storm
 x lit ==>
-t =SUCH_THAT 101 0 99 0 =default none =SUCH_THAT
+t =SUCH_THAT 101 0 99 0 =default none =SUCH_THAT =tokens/operators.storm
 x lit =??=
-t =QUESTION_QUESTION_EQUAL 102 0 100 0 =default none =QUESTION_QUESTION_EQUAL
+t =QUESTION_QUESTION_EQUAL 102 0 100 0 =default none =QUESTION_QUESTION_EQUAL =tokens/operators.storm
 x lit =??
-t =QUESTION_QUESTION 103 0 101 0 =default none =QUESTION_QUESTION
+t =QUESTION_QUESTION 103 0 101 0 =default none =QUESTION_QUESTION =tokens/operators.storm
 x lit =?.
-t =QUESTION_DOT 104 0 102 0 =default none =QUESTION_DOT
+t =QUESTION_DOT 104 0 102 0 =default none =QUESTION_DOT =tokens/operators.storm
 x lit =?
-t =QUESTION 105 0 103 0 =default none =QUESTION
+t =QUESTION 105 0 103 0 =default none =QUESTION =tokens/operators.storm
 x lit =++
-t =PLUS_PLUS 106 0 104 0 =default none =PLUS_PLUS
+t =PLUS_PLUS 106 0 104 0 =default none =PLUS_PLUS =tokens/operators.storm
 x lit =--
-t =MINUS_MINUS 107 0 105 0 =default none =MINUS_MINUS
+t =MINUS_MINUS 107 0 105 0 =default none =MINUS_MINUS =tokens/operators.storm
 x lit =+=
-t =PLUS_EQUAL 108 0 106 0 =default none =PLUS_EQUAL
+t =PLUS_EQUAL 108 0 106 0 =default none =PLUS_EQUAL =tokens/operators.storm
 x lit =-=
-t =MINUS_EQUAL 109 0 107 0 =default none =MINUS_EQUAL
+t =MINUS_EQUAL 109 0 107 0 =default none =MINUS_EQUAL =tokens/operators.storm
 x lit =*=
-t =STAR_EQUAL 110 0 108 0 =default none =STAR_EQUAL
+t =STAR_EQUAL 110 0 108 0 =default none =STAR_EQUAL =tokens/operators.storm
 x lit =/=
-t =SLASH_EQUAL 111 0 109 0 =default none =SLASH_EQUAL
+t =SLASH_EQUAL 111 0 109 0 =default none =SLASH_EQUAL =tokens/operators.storm
 x lit =%=
-t =PERCENT_EQUAL 112 0 110 0 =default none =PERCENT_EQUAL
+t =PERCENT_EQUAL 112 0 110 0 =default none =PERCENT_EQUAL =tokens/operators.storm
 x lit =+
-t =PLUS 113 0 111 0 =default none =PLUS
+t =PLUS 113 0 111 0 =default none =PLUS =tokens/operators.storm
 x lit =-
-t =MINUS 114 0 112 0 =default none =MINUS
+t =MINUS 114 0 112 0 =default none =MINUS =tokens/operators.storm
 x lit =*
-t =STAR 115 0 113 0 =default none =STAR
+t =STAR 115 0 113 0 =default none =STAR =tokens/operators.storm
 x lit =/
-t =SLASH 116 0 114 0 =default none =SLASH
+t =SLASH 116 0 114 0 =default none =SLASH =tokens/operators.storm
 x lit =%
-t =MODULO 117 0 115 0 =default none =MODULO
+t =MODULO 117 0 115 0 =default none =MODULO =tokens/operators.storm
 x lit ==:
-t =EQUAL_COLON 118 0 116 0 =default none =EQUAL_COLON
+t =EQUAL_COLON 118 0 116 0 =default none =EQUAL_COLON =tokens/operators.storm
 x lit ==
-t =EQUAL 119 0 117 0 =default none =EQUAL
+t =EQUAL 119 0 117 0 =default none =EQUAL =tokens/operators.storm
 x lit =<
-t =LESS_THAN 120 0 118 0 =default none =LESS_THAN
+t =LESS_THAN 120 0 118 0 =default none =LESS_THAN =tokens/operators.storm
 x lit =>
-t =GREATER_THAN 121 0 119 0 =default none =GREATER_THAN
+t =GREATER_THAN 121 0 119 0 =default none =GREATER_THAN =tokens/operators.storm
 x lit =!
-t =EXCLAMATION 122 0 120 0 =default none =EXCLAMATION
+t =EXCLAMATION 122 0 120 0 =default none =EXCLAMATION =tokens/operators.storm
 x lit =...
-t =ELLIPSIS 123 0 121 0 =default none =ELLIPSIS
+t =ELLIPSIS 123 0 121 0 =default none =ELLIPSIS =tokens/operators.storm
 x lit =^
-t =CARET 124 0 122 0 =default none =CARET
+t =CARET 124 0 122 0 =default none =CARET =tokens/operators.storm
 x lit =..
-t =DOTDOT 125 0 123 0 =default none =DOTDOT
+t =DOTDOT 125 0 123 0 =default none =DOTDOT =tokens/operators.storm
 x lit =.
-t =DOT 126 0 124 0 =default none =DOT
+t =DOT 126 0 124 0 =default none =DOT =tokens/operators.storm
 x lit =,
-t =COMMA 127 0 125 0 =default none =COMMA
+t =COMMA 127 0 125 0 =default none =COMMA =tokens/operators.storm
 x lit =;
-t =SEMICOLON 128 0 126 0 =default none =SEMICOLON
+t =SEMICOLON 128 0 126 0 =default none =SEMICOLON =tokens/operators.storm
 x lit =:=:
-t =COLON_EQUAL_COLON 129 0 127 0 =default none =COLON_EQUAL_COLON
+t =COLON_EQUAL_COLON 129 0 127 0 =default none =COLON_EQUAL_COLON =tokens/operators.storm
 x lit =:=
-t =COLON_EQUAL 130 0 128 0 =default none =COLON_EQUAL
+t =COLON_EQUAL 130 0 128 0 =default none =COLON_EQUAL =tokens/operators.storm
 x lit =:
-t =COLON 131 0 129 0 =default none =COLON
+t =COLON 131 0 129 0 =default none =COLON =tokens/operators.storm
 x lit =(
-t =LEFT_PARENTHESIS 132 0 130 0 =default none =LEFT_PARENTHESIS
+t =LEFT_PARENTHESIS 132 0 130 0 =default none =LEFT_PARENTHESIS =tokens/operators.storm
 x lit =)
-t =RIGHT_PARENTHESIS 133 0 131 0 =default none =RIGHT_PARENTHESIS
+t =RIGHT_PARENTHESIS 133 0 131 0 =default none =RIGHT_PARENTHESIS =tokens/operators.storm
 x lit ={
-t =LEFT_BRACE 134 0 132 0 =default push=default =LEFT_BRACE
+t =LEFT_BRACE 134 0 132 0 =default push=default =LEFT_BRACE =tokens/operators.storm
 x lit =}
-t =RIGHT_BRACE 135 0 133 0 =default pop =RIGHT_BRACE
+t =RIGHT_BRACE 135 0 133 0 =default pop =RIGHT_BRACE =tokens/operators.storm
 x lit =[
-t =LEFT_BRACKET 136 0 134 0 =default none =LEFT_BRACKET
+t =LEFT_BRACKET 136 0 134 0 =default none =LEFT_BRACKET =tokens/operators.storm
 x lit =]
-t =RIGHT_BRACKET 137 0 135 0 =default none =RIGHT_BRACKET
+t =RIGHT_BRACKET 137 0 135 0 =default none =RIGHT_BRACKET =tokens/operators.storm
 x lit =0
 x regex =[xX]
 x regex =[0-9a-fA-F]
@@ -300,7 +300,7 @@ x alt 149 150 151 152 153 154 155 156 157
 x frag =INT_SUFFIX 158
 x opt 159
 x seq 138 139 142 148 160
-t =HEX_LITERAL 161 0 136 0 =default none =HEX_LITERAL
+t =HEX_LITERAL 161 0 136 0 =default none =HEX_LITERAL =tokens/literals.storm
 x lit =0
 x regex =[bB]
 x regex =[01]
@@ -325,7 +325,7 @@ x alt 173 174 175 176 177 178 179 180 181
 x frag =INT_SUFFIX 182
 x opt 183
 x seq 162 163 166 172 184
-t =BINARY_LITERAL 185 0 137 0 =default none =BINARY_LITERAL
+t =BINARY_LITERAL 185 0 137 0 =default none =BINARY_LITERAL =tokens/literals.storm
 x regex =[0-9]+
 x lit =_
 x regex =[0-9]+
@@ -344,7 +344,7 @@ x alt 191 192 193 194 195 196 197 198 199
 x frag =INT_SUFFIX 200
 x opt 201
 x seq 186 190 202
-t =INTEGER_LITERAL 203 0 138 0 =default none =INTEGER_LITERAL
+t =INTEGER_LITERAL 203 0 138 0 =default none =INTEGER_LITERAL =tokens/literals.storm
 x regex =[0-9]+
 x lit =_
 x regex =[0-9]+
@@ -369,7 +369,7 @@ x regex =[fFdDmM]
 x frag =FLOAT_SUFFIX 224
 x seq 219 223 225
 x alt 218 226
-t =FLOAT_LITERAL 227 0 139 0 =default none =FLOAT_LITERAL
+t =FLOAT_LITERAL 227 0 139 0 =default none =FLOAT_LITERAL =tokens/literals.storm
 x lit ='
 x lit =\005c\005c
 x lit =\005c"
@@ -384,7 +384,7 @@ x regex =[^'\005c\005c]
 x alt 237 238
 x lit ='
 x seq 228 239 240
-t =CHAR_LITERAL 241 0 140 0 =default none =CHAR_LITERAL
+t =CHAR_LITERAL 241 0 140 0 =default none =CHAR_LITERAL =tokens/literals.storm
 x lit ="
 x lit =\005c\005c
 x lit =\005c"
@@ -400,7 +400,7 @@ x alt 251 252
 x zom 253
 x lit ="
 x seq 242 254 255
-t =STRING_LITERAL 256 0 141 0 =default none =STRING_LITERAL
+t =STRING_LITERAL 256 0 141 0 =default none =STRING_LITERAL =tokens/literals.storm
 x lit =`
 x regex =\005c\005c\005c\005c
 x lit =\005c`
@@ -409,9 +409,9 @@ x alt 258 259 260
 x zom 261
 x lit =`
 x seq 257 262 263
-t =REGEX_LITERAL 264 0 142 0 =default none =REGEX_LITERAL
+t =REGEX_LITERAL 264 0 142 0 =default none =REGEX_LITERAL =tokens/literals.storm
 x lit =$"
-t =INTERPOLATED_STRING_START 265 0 143 0 =default push=Interpolation =INTERPOLATED_STRING_START
+t =INTERPOLATED_STRING_START 265 0 143 0 =default push=Interpolation =INTERPOLATED_STRING_START =tokens/literals.storm
 x regex =[^"\005c\005c{]
 x lit =\005c\005c
 x lit =\005c"
@@ -424,13 +424,13 @@ x alt 267 268 269 270 271 272 273
 x frag =INTERP_ESCAPE_SEQUENCE 274
 x alt 266 275
 x oom 276
-t =INTERPOLATED_STRING_TEXT 277 0 144 0 =Interpolation none =INTERPOLATED_STRING_TEXT
+t =INTERPOLATED_STRING_TEXT 277 0 144 0 =Interpolation none =INTERPOLATED_STRING_TEXT =tokens/literals.storm
 x lit ={
-t =INTERPOLATION_OPEN 278 0 145 0 =Interpolation push=default =INTERPOLATION_OPEN
+t =INTERPOLATION_OPEN 278 0 145 0 =Interpolation push=default =INTERPOLATION_OPEN =tokens/literals.storm
 x lit ="
-t =INTERPOLATED_STRING_END 279 0 146 0 =Interpolation pop =INTERPOLATED_STRING_END
+t =INTERPOLATED_STRING_END 279 0 146 0 =Interpolation pop =INTERPOLATED_STRING_END =tokens/literals.storm
 x regex =[a-zA-Z_][a-zA-Z0-9_]*
-t =IDENTIFIER 280 0 147 0 =default none =IDENTIFIER
+t =IDENTIFIER 280 0 147 0 =default none =IDENTIFIER =tokens/tokens.storm
 r =LambdaExpression 0 =LambdaExpression
 r =LambdaModifier 0 =LambdaModifier
 r =LambdaParameterList 0 =LambdaParameterList
@@ -2979,11 +2979,11 @@ bind =TypeBodyDeclaration 1
 bind =AssociatedTypeSlotDeclaration 1
 bind =EnumDeclaration 1
 bind =FieldDeclaration 1
+bind =PropertyDeclaration.BlockProperty 1
+bind =PropertyDeclaration.ExpressionBodiedProperty 1
 bind =IndexerDeclaration 1
 bind =ConstructorDeclaration 5
 bind =MethodDeclaration 5
 bind =OperatorDeclaration 4
 bind =CastOperatorDeclaration 4
 bind =LocalFunctionDeclaration 1
-bind =PropertyDeclaration.BlockProperty 1
-bind =PropertyDeclaration.ExpressionBodiedProperty 1

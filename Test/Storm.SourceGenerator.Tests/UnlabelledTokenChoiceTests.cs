@@ -59,17 +59,14 @@ public sealed class UnlabelledTokenChoiceTests
     }
 
     [Fact]
-    [Trait("Tier", "1")]
+    [Trait("Tier", "3")]
     public void AChoiceInsideAPredicateIsLeftToThePredicate()
     {
-        // &(COMMA SEMI | SEMI COMMA) is a valid predicate: a fixed-width lookahead, not a token to consume.
-        var lookahead = new AlternationIR(
-        [
-            Sequence(new TokenRefIR(Comma), new TokenRefIR(Semi)),
-            Sequence(new TokenRefIR(Semi), new TokenRefIR(Comma)),
-        ]);
+        var result = GrammarIRLowering.Lower(ValidationTestHelpers.BuildGrammar(
+            "token IDENT = [a-z]+; token SEMI = \";\"; token COMMA = \",\";\n" +
+            "rule Item = IDENT &(COMMA SEMI | SEMI COMMA);"));
 
-        Assert.Empty(Refusals(Sequence(new TokenRefIR(Ident), new PredicateIR(lookahead, isNegated: false))));
+        Assert.True(result.Succeeded, string.Join("\n", result.Diagnostics.Select(d => d.Message)));
     }
 
     [Theory]

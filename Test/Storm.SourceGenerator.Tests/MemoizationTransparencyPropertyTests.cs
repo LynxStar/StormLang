@@ -392,9 +392,9 @@ public class MemoizationTransparencyPropertyTests
     {
         var (tokens, diagnostics) = Lex(asm, "Memoization.Generated", "Memoization", input);
         var parser = asm.GetType("Memoization.Generated.MemoizationParser")!;
-        var node = parser.GetMethod("Parse" + rule)!.Invoke(null, [tokens, diagnostics]);
+        var (node, end, farthest) = GeneratedRule.ParseWithPositions(parser, rule, tokens, diagnostics);
         var entries = (System.Collections.IEnumerable)diagnostics.GetType().GetProperty("Entries")!.GetValue(diagnostics)!;
-        var positions = new[] { "LastPosition", "FarthestPosition" }.Select(name => parser.GetProperty(name)!.GetValue(null));
+        var positions = new[] { end, farthest };
 
         return (node is null ? "none" : StructuralKey(node)) + " at " + string.Join("/", positions) + " | " + string.Join(" | ", entries.Cast<dynamic>().Select(entry => $"{entry.FilePath}:{entry.Line}:{entry.Column} {entry.Message}"));
     }

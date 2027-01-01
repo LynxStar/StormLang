@@ -46,6 +46,8 @@ public sealed class IRComparison
             var right = actual.Tokens[i];
             Assert.Equal(left.Name, right.Name);
             Assert.Equal(left.DisplayName, right.DisplayName);
+            Assert.Equal(left.DeclarationFile is string, right.DeclarationFile is string);
+            Assert.Equal(left.DeclarationFile ?? "", right.DeclarationFile ?? "");
             Assert.Equal(left.DeclarationIndex, right.DeclarationIndex);
             Assert.Equal(left.IsHidden, right.IsHidden);
             Assert.Equal(left.IsSynthetic, right.IsSynthetic);

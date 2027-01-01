@@ -21,7 +21,7 @@ internal sealed class ImportScope
 
     internal string EntryPath { get; }
 
-    internal List<(string Name, string FilePath, StormDeclaration Declaration)> Declarations { get; } = [];
+    internal List<(string Name, string FilePath, StormDeclaration Declaration, StormModeDecl? EnclosingMode)> Declarations { get; } = [];
 
     internal List<(string Alias, string Path)> Aliases { get; } = [];
 
@@ -65,18 +65,18 @@ internal sealed class ImportScope
 
         foreach(var declaration in file.Declarations)
         {
-            Declare(filePath, declaration, diagnostics);
+            Declare(filePath, declaration, null, diagnostics);
             if(declaration is StormModeDecl mode)
             {
                 foreach(var inner in mode.Declarations)
                 {
-                    Declare(filePath, inner, diagnostics);
+                    Declare(filePath, inner, mode, diagnostics);
                 }
             }
         }
     }
 
-    private void Declare(string filePath, StormDeclaration declaration, List<StormDiagnostic> diagnostics)
+    private void Declare(string filePath, StormDeclaration declaration, StormModeDecl? enclosingMode, List<StormDiagnostic> diagnostics)
     {
         if(names.TryGetValue(declaration.Name, out var existing))
         {
@@ -91,6 +91,6 @@ internal sealed class ImportScope
         }
 
         names[declaration.Name] = (filePath, declaration);
-        Declarations.Add((declaration.Name, filePath, declaration));
+        Declarations.Add((declaration.Name, filePath, declaration, enclosingMode));
     }
 }

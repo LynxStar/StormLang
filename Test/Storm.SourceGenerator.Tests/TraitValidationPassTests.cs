@@ -200,8 +200,8 @@ public class TraitValidationPassTests
             "token Y = \"y\";\n" +
             "trait T = name:X;\n" +
             "rule Prefix = Y;\n" +
-            "rule TargetA = name:X;\n" +
-            "rule TargetB = other:Y;\n" +
+            "rule TargetA = Prefix name:X;\n" +
+            "rule TargetB = Prefix other:Y;\n" +
             "rule R : T = inline Prefix: { TargetA as ArmA, TargetB as ArmB };");
 
         var diagnostics = TraitValidationPass.Run(grammar);

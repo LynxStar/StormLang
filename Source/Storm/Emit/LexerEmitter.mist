@@ -97,9 +97,38 @@ public sealed class LexerEmitter
         writer.WriteEmptyLine();
         writer.WriteBlock("public static TokenStream Lex(SourceText source, DiagnosticBag diagnostics)", () => LexBody());
         writer.WriteEmptyLine();
+        writer.WriteLines(LexerSource.Advance());
+        writer.WriteEmptyLine();
         writer.WriteBlock("public static bool IsHidden(int tokenKind)", () => writer.WriteLine("return HiddenKinds.Contains(tokenKind);"));
         writer.WriteEmptyLine();
         writer.WriteLine("public static int GetTokenMode(int tokenKind) => TokenModes[tokenKind];");
+        writer.WriteEmptyLine();
+        writer.WriteBlock("public static bool IsDeclaredIn(TokenKind kind, string? grammarFile)", () =>
+            writer.WriteBlock("switch (kind)", () => DeclarationFiles()));
+    }
+
+    private void DeclarationFiles()
+    {
+        var groups = new Dictionary<string, List<TokenIR>>();
+        foreach (var token in plan.Tokens)
+        {
+            if (token.DeclarationFile is string file)
+            {
+                if (!groups.ContainsKey(file)) { groups.Add(file, new List<TokenIR>()); }
+                groups[file].Add(token);
+            }
+        }
+        foreach (var group in groups)
+        {
+            foreach (var token in group.Value)
+            {
+                writer.WriteLine($"case TokenKind.{Names.Identifier(token.Name)}:");
+            }
+            writer.Indent();
+            writer.WriteLine($"return string.Equals(grammarFile, {CSharpText.Quote(group.Key)}, StringComparison.OrdinalIgnoreCase);");
+            writer.Dedent();
+        }
+        writer.WriteLine("default: return false;");
     }
 
     private static string Rows(ModeTable table)

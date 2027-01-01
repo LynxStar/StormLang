@@ -43,100 +43,36 @@ internal sealed class ParserInline
 
     private void Dispatch(InlineLevel level)
     {
-        var byFirstToken = new Dictionary<string, List<InlineArmPlan>>();
-        var others = new List<InlineArmPlan>();
-        foreach (var arm in level.Arms)
+        var conditions = tokens.ArmConditions(level);
+        if (conditions.Any(condition => condition.Length > 0))
         {
-            var opening = Opening(arm);
-            if (opening.Count == 0)
-            {
-                others.Add(arm);
-            }
-
-            foreach (var token in opening)
-            {
-                if (!byFirstToken.ContainsKey(token))
-                {
-                    byFirstToken[token] = new List<InlineArmPlan>();
-                }
-
-                byFirstToken[token].Add(arm);
-            }
+            writer.WriteLine($"var {level.Name("_peek")} = Peek(0);");
         }
 
-        if (level.Arms.Count > 0)
-        {
-            var peek = level.Name("_peek");
-            var keyword = "if";
-            writer.WriteLine($"var {peek} = Peek(0);");
-            foreach (var entry in byFirstToken)
-            {
-                writer.WriteBlock($"{keyword} ({peek} == (int){TokenMatching.Kind(entry.Key)})", () => ArmsInOrder(level, entry.Value));
-                keyword = "else if";
-            }
-
-            if (byFirstToken.Count == 0)
-            {
-                ArmsInOrder(level, others);
-            }
-            else if (others.Count > 0)
-            {
-                writer.WriteBlock("else", () => ArmsInOrder(level, others));
-            }
-        }
-    }
-
-    private List<string> Opening(InlineArmPlan arm)
-    {
-        if (arm.Nested is InlineLevel nested)
-        {
-            if (nested.Own.Count > 0)
-            {
-                return tokens.Opening(nested.Own[0]);
-            }
-
-            var opening = new List<string>();
-            foreach (var inner in nested.Arms)
-            {
-                var names = Opening(inner);
-                if (names.Count == 0)
-                {
-                    return names;
-                }
-
-                opening.AddRange(names);
-            }
-
-            return opening.Distinct().ToList();
-        }
-
-        return tokens.Opening(arm.Arm.TailExpression);
-    }
-
-    private void ArmsInOrder(InlineLevel level, List<InlineArmPlan> arms)
-    {
         var saved = level.Name("_armSaved");
         var count = level.Name("_armCount");
-        if (arms.Count > 1)
+        if (level.Arms.Count > 1)
         {
             writer.WriteLine($"var {saved} = _pos;");
             writer.WriteLine($"var {count} = diagnostics.Count;");
         }
-        for (var i = 0; i < arms.Count; i += 1)
+
+        for (var i = 0; i < level.Arms.Count; i += 1)
         {
+            if (conditions[i].Length > 0)
+            {
+                writer.WriteLine($"if ({conditions[i]})");
+            }
+
+            writer.WriteLine("{");
+            writer.Indent();
             if (i > 0)
             {
                 writer.WriteLine($"Restore({saved}, {count});");
             }
-            var arm = arms[i];
-            if (arms.Count == 1)
-            {
-                Arm(level, arm);
-            }
-            else
-            {
-                writer.WriteBlock($"if ({level.Name("_inlineOk")})", () => Arm(level, arm));
-            }
+            Arm(level, level.Arms[i]);
+            writer.Dedent();
+            writer.WriteLine("}");
         }
     }
 

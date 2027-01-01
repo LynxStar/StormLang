@@ -25,7 +25,7 @@ Each line is a kind and space-separated fields. Text is `=` followed by its char
 | --- | --- |
 | `namespace`, `name`, `modes` | text, or the mode names |
 | `x` | an expression: `seq`, `alt`, `opt`, `zom`, `oom` with expression ids; `pred` negated, id; `lit`, `cls`, `regex` text; `tok` token id, required text; `ref` rule id; `frag` name, id; `inline` prefix rule, elements, labels, arms |
-| `t` | name, expression, hidden, declaration index, synthetic, mode, action (`none`, `pop`, `push=Mode`), display name |
+| `t` | name, expression, hidden, declaration index, synthetic, mode, action (`none`, `pop`, `push=Mode`), display name, root-relative declaration file |
 | `r` | name, memo, display name |
 | `a` | an alternative: rule, name, expression, labels |
 | `i` | a trait: name, composed traits, then name, type, token flag and cardinality of each field |

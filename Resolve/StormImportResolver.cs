@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Storm.SourceGenerator.Diagnostics;
 using Storm.SourceGenerator.Frontend;
 
@@ -173,6 +174,21 @@ public sealed class StormImportResolver
         var importingDir = GetDirectoryName(importingFilePath);
         var combined = CombinePath(importingDir, importPath);
         return CanonicalizePath(combined);
+    }
+
+    internal static string GetRootRelativePath(string rootFilePath, string filePath)
+    {
+        var rootParts = rootFilePath.Split('/');
+        var fileParts = filePath.Split('/');
+        var rootDirectoryLength = rootParts.Length - 1;
+        var common = 0;
+        while(common < rootDirectoryLength && common < fileParts.Length - 1 &&
+            string.Equals(rootParts[common], fileParts[common], StringComparison.OrdinalIgnoreCase))
+        {
+            common++;
+        }
+
+        return string.Join("/", Enumerable.Repeat("..", rootDirectoryLength - common).Concat(fileParts.Skip(common)));
     }
 
     /// <summary>

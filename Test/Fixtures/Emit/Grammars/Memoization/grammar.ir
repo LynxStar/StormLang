@@ -4,22 +4,22 @@ name =Memoization
 modes =default
 x cls =[0-9]
 x oom 0
-t =NUM 1 0 0 0 =default none =NUM
+t =NUM 1 0 0 0 =default none =NUM =Memoization.storm
 x cls =[a-z]
 x oom 2
-t =IDENT 3 0 1 0 =default none =IDENT
+t =IDENT 3 0 1 0 =default none =IDENT =Memoization.storm
 x lit =(
-t =LPAREN 4 0 2 0 =default none =LPAREN
+t =LPAREN 4 0 2 0 =default none =LPAREN =Memoization.storm
 x lit =)
-t =RPAREN 5 0 3 0 =default none =RPAREN
+t =RPAREN 5 0 3 0 =default none =RPAREN =Memoization.storm
 x lit =,
-t =COMMA 6 0 4 0 =default none =COMMA
+t =COMMA 6 0 4 0 =default none =COMMA =Memoization.storm
 x lit =+
-t =PLUS 7 0 5 0 =default none =PLUS
+t =PLUS 7 0 5 0 =default none =PLUS =Memoization.storm
 x lit =*
-t =STAR 8 0 6 0 =default none =STAR
+t =STAR 8 0 6 0 =default none =STAR =Memoization.storm
 x lit =;
-t =SEMI 9 0 7 0 =default none =SEMI
+t =SEMI 9 0 7 0 =default none =SEMI =Memoization.storm
 r =Start 0 =Start
 r =Expr 0 =Expr
 r =List 0 =List

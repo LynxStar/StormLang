@@ -96,6 +96,8 @@ public sealed class ShapesPlainParser
     private void Attach(SyntaxNode node, int start, int end)
     {
         node.Span = Span(start, end);
+        node.LeadingHiddenTokens = ImmutableArray<Token>.Empty;
+        node.TrailingHiddenTokens = ImmutableArray<Token>.Empty;
         var before = all.Length;
         if (start < indices.Count) { before = indices[start]; }
         var first = before;
@@ -1075,6 +1077,8 @@ public sealed class ShapesPlainParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             if (_peek == (int)TokenKind.IDENT)
             {
                 var _tailOk = true;
@@ -1099,8 +1103,9 @@ public sealed class ShapesPlainParser
                     return node;
                 }
             }
-            else if (_peek == (int)TokenKind.SEMI)
+            if (_peek == (int)TokenKind.SEMI)
             {
+                Restore(_armSaved, _armCount);
                 var _tailOk = true;
                 Token _SEMI = default;
                 if (_tailOk && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched5)
@@ -1689,43 +1694,45 @@ public sealed class ShapesPlainParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
-            if (_peek == (int)TokenKind.LP)
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             {
                 var _tailOk = true;
-                Token _LP = default;
-                if (_tailOk && Match(Peek(0) == (int)TokenKind.LP) is Token matched3)
+                ElemNode? _C = void;
+                if (_tailOk && ReadElem() is ElemNode matched3)
                 {
-                    _LP = matched3;
+                    _C = matched3;
                 }
                 else { _tailOk = false; }
                 if (_tailOk)
                 {
-                    if (_A is ElemNode required4)
+                    if (_A is ElemNode required4 && _C is ElemNode required5)
                     {
-                        var _inner = new OtherNode(required4) { SEMI = _SEMI, LP = _LP };
+                        var _inner = new RelabelNode(required4, required5) { SEMI = _SEMI };
                         _inner.Span = Span(start, _pos);
-                        var node = new OtherArmProjectionNode(_inner);
+                        var node = new RelabelArmProjectionNode(_inner);
                         Attach(node, start, _pos);
                         return node;
                     }
                 }
             }
-            else
+            if (_peek == (int)TokenKind.LP)
             {
+                Restore(_armSaved, _armCount);
                 var _tailOk = true;
-                ElemNode? _C = void;
-                if (_tailOk && ReadElem() is ElemNode matched5)
+                Token _LP = default;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.LP) is Token matched6)
                 {
-                    _C = matched5;
+                    _LP = matched6;
                 }
                 else { _tailOk = false; }
                 if (_tailOk)
                 {
-                    if (_A is ElemNode required6 && _C is ElemNode required7)
+                    if (_A is ElemNode required7)
                     {
-                        var _inner = new RelabelNode(required6, required7) { SEMI = _SEMI };
+                        var _inner = new OtherNode(required7) { SEMI = _SEMI, LP = _LP };
                         _inner.Span = Span(start, _pos);
-                        var node = new RelabelArmProjectionNode(_inner);
+                        var node = new OtherArmProjectionNode(_inner);
                         Attach(node, start, _pos);
                         return node;
                     }
@@ -1803,50 +1810,52 @@ public sealed class ShapesPlainParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
-            if (_peek == (int)TokenKind.LP)
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             {
                 var _tailOk = true;
-                Token _LP = default;
-                if (_tailOk && Match(Peek(0) == (int)TokenKind.LP) is Token matched3)
+                ElemNode? _Tail = void;
+                if (_tailOk && ReadElem() is ElemNode matched3)
                 {
-                    _LP = matched3;
+                    _Tail = matched3;
                 }
                 else { _tailOk = false; }
                 if (_tailOk)
                 {
                     if (_A is ElemNode required4)
                     {
-                        var _inner = new OtherNode(required4) { SEMI = _SEMI, LP = _LP };
-                        _inner.Span = Span(start, _pos);
-                        var node = new OtherArmNominalNode(_inner);
-                        Attach(node, start, _pos);
-                        return node;
-                    }
-                }
-            }
-            else
-            {
-                var _tailOk = true;
-                ElemNode? _Tail = void;
-                if (_tailOk && ReadElem() is ElemNode matched5)
-                {
-                    _Tail = matched5;
-                }
-                else { _tailOk = false; }
-                if (_tailOk)
-                {
-                    if (_A is ElemNode required6)
-                    {
-                        var _prefixNode = new PrefixNode(required6) { SEMI = _SEMI };
+                        var _prefixNode = new PrefixNode(required4) { SEMI = _SEMI };
                         Attach(_prefixNode, start, _inlinePrefixEnd);
-                        if (_prefixNode is PrefixNode required7 && _Tail is ElemNode required8)
+                        if (_prefixNode is PrefixNode required5 && _Tail is ElemNode required6)
                         {
-                            var _inner = new DirectNode(required7, required8);
+                            var _inner = new DirectNode(required5, required6);
                             _inner.Span = Span(start, _pos);
                             var node = new DirectArmNominalNode(_inner);
                             Attach(node, start, _pos);
                             return node;
                         }
+                    }
+                }
+            }
+            if (_peek == (int)TokenKind.LP)
+            {
+                Restore(_armSaved, _armCount);
+                var _tailOk = true;
+                Token _LP = default;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.LP) is Token matched7)
+                {
+                    _LP = matched7;
+                }
+                else { _tailOk = false; }
+                if (_tailOk)
+                {
+                    if (_A is ElemNode required8)
+                    {
+                        var _inner = new OtherNode(required8) { SEMI = _SEMI, LP = _LP };
+                        _inner.Span = Span(start, _pos);
+                        var node = new OtherArmNominalNode(_inner);
+                        Attach(node, start, _pos);
+                        return node;
                     }
                 }
             }
@@ -2011,6 +2020,8 @@ public sealed class ShapesPlainParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             if (_peek == (int)TokenKind.COMMA)
             {
                 Token _B = default;
@@ -2054,8 +2065,9 @@ public sealed class ShapesPlainParser
                     }
                 }
             }
-            else if (_peek == (int)TokenKind.GT)
+            if (_peek == (int)TokenKind.GT)
             {
+                Restore(_armSaved, _armCount);
                 var _tailOk = true;
                 Token _D = default;
                 if (_tailOk && Match(Peek(0) == (int)TokenKind.GT) is Token matched6)
@@ -2179,6 +2191,8 @@ public sealed class ShapesPlainParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             if (_peek == (int)TokenKind.COMMA)
             {
                 Token _B = default;
@@ -2214,8 +2228,9 @@ public sealed class ShapesPlainParser
                     }
                 }
             }
-            else if (_peek == (int)TokenKind.GT)
+            if (_peek == (int)TokenKind.GT)
             {
+                Restore(_armSaved, _armCount);
                 var _tailOk = true;
                 Token _D = default;
                 if (_tailOk && Match(Peek(0) == (int)TokenKind.GT) is Token matched4)

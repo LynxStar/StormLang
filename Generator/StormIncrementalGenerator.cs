@@ -182,8 +182,8 @@ public sealed class StormIncrementalGenerator : IIncrementalGenerator
             return;
         }
 
-        // Step 3b: Trait validation
-        var traitValidationDiags = TraitValidationPass.Run(grammar);
+        // Step 3b: Validate trait declarations and binding names before lowering
+        var traitValidationDiags = TraitValidationPass.CheckDeclarations(grammar);
         foreach(var diag in traitValidationDiags)
         {
             context.ReportDiagnostic(diag.ToRoslynDiagnostic());
@@ -227,6 +227,18 @@ public sealed class StormIncrementalGenerator : IIncrementalGenerator
             consumerNamespace, grammarName, loweringResult.Grammar, memoizationPlan,
             traitBuildResult.Traits, traitBuildResult.RuleTraitBindings,
             emitObsoleteShims: EmitObsoleteShims);
+
+        var shapeErrors = NodeNameValidation.Check(grammar, emissionContext);
+        shapeErrors.AddRange(TraitValidationPass.CheckCaptures(grammar, emissionContext, traitBuildResult));
+        foreach(var conflict in shapeErrors)
+        {
+            context.ReportDiagnostic(conflict.ToRoslynDiagnostic());
+        }
+
+        if(shapeErrors.Count != 0)
+        {
+            return;
+        }
 
         // Emit runtime types
         var runtimeSource = AstEmitter.EmitRuntimeTypes(originType);

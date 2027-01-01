@@ -96,6 +96,8 @@ public sealed class MistParser
     private void Attach(SyntaxNode node, int start, int end)
     {
         node.Span = Span(start, end);
+        node.LeadingHiddenTokens = ImmutableArray<Token>.Empty;
+        node.TrailingHiddenTokens = ImmutableArray<Token>.Empty;
         var before = all.Length;
         if (start < indices.Count) { before = indices[start]; }
         var first = before;
@@ -3361,6 +3363,8 @@ public sealed class MistParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             if (_peek == (int)TokenKind.NEW)
             {
                 var _tailOk = true;
@@ -3394,8 +3398,8 @@ public sealed class MistParser
                     }
                 }
             }
-            else
             {
+                Restore(_armSaved, _armCount);
                 var _tailOk = true;
                 RefinableTypeExpressionNode? _Type = void;
                 var _ConstraintsBuilder = ImmutableArray.CreateBuilder<WhereClauseNode>();
@@ -8266,6 +8270,8 @@ public sealed class MistParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             if (_peek == (int)TokenKind.NEW)
             {
                 var _tailOk = true;
@@ -8299,8 +8305,8 @@ public sealed class MistParser
                     }
                 }
             }
-            else
             {
+                Restore(_armSaved, _armCount);
                 var _tailOk = true;
                 RefinableTypeExpressionNode? _Type = void;
                 var _ConstraintsBuilder = ImmutableArray.CreateBuilder<WhereClauseNode>();

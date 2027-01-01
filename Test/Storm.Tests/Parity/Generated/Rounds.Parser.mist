@@ -96,6 +96,8 @@ public sealed class RoundsParser
     private void Attach(SyntaxNode node, int start, int end)
     {
         node.Span = Span(start, end);
+        node.LeadingHiddenTokens = ImmutableArray<Token>.Empty;
+        node.TrailingHiddenTokens = ImmutableArray<Token>.Empty;
         var before = all.Length;
         if (start < indices.Count) { before = indices[start]; }
         var first = before;
@@ -468,58 +470,55 @@ public sealed class RoundsParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             if (_peek == (int)TokenKind.COMMA)
             {
-                var _armSaved = _pos;
-                var _armCount = diagnostics.Count;
-                if (_inlineOk)
+                var _tailOk = true;
+                Token _COMMA = default;
+                Token _Last = default;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
                 {
-                    var _tailOk = true;
-                    Token _COMMA = default;
-                    Token _Last = default;
-                    if (_tailOk && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched2)
-                    {
-                        _COMMA = matched2;
-                    }
-                    else { _tailOk = false; }
-                    if (_tailOk && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched3)
-                    {
-                        _Last = matched3;
-                    }
-                    else { _tailOk = false; }
-                    if (_tailOk)
-                    {
-                        var _inner = new PairNode() { First = _First, COMMA = _COMMA, Last = _Last };
-                        _inner.Span = Span(start, _pos);
-                        var node = new FullPickNode(_inner);
-                        Attach(node, start, _pos);
-                        return node;
-                    }
+                    _COMMA = matched2;
                 }
-                Restore(_armSaved, _armCount);
-                if (_inlineOk)
+                else { _tailOk = false; }
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.IDENT) is Token matched3)
                 {
-                    var _tailOk = true;
-                    Token _COMMA = default;
-                    Token _SEMI = default;
-                    if (_tailOk && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched4)
-                    {
-                        _COMMA = matched4;
-                    }
-                    else { _tailOk = false; }
-                    if (_tailOk && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched5)
-                    {
-                        _SEMI = matched5;
-                    }
-                    else { _tailOk = false; }
-                    if (_tailOk)
-                    {
-                        var _inner = new EndingNode() { First = _First, COMMA = _COMMA, SEMI = _SEMI };
-                        _inner.Span = Span(start, _pos);
-                        var node = new ShortPickNode(_inner);
-                        Attach(node, start, _pos);
-                        return node;
-                    }
+                    _Last = matched3;
+                }
+                else { _tailOk = false; }
+                if (_tailOk)
+                {
+                    var _inner = new PairNode() { First = _First, COMMA = _COMMA, Last = _Last };
+                    _inner.Span = Span(start, _pos);
+                    var node = new FullPickNode(_inner);
+                    Attach(node, start, _pos);
+                    return node;
+                }
+            }
+            if (_peek == (int)TokenKind.COMMA)
+            {
+                Restore(_armSaved, _armCount);
+                var _tailOk = true;
+                Token _COMMA = default;
+                Token _SEMI = default;
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.COMMA) is Token matched4)
+                {
+                    _COMMA = matched4;
+                }
+                else { _tailOk = false; }
+                if (_tailOk && Match(Peek(0) == (int)TokenKind.SEMI) is Token matched5)
+                {
+                    _SEMI = matched5;
+                }
+                else { _tailOk = false; }
+                if (_tailOk)
+                {
+                    var _inner = new EndingNode() { First = _First, COMMA = _COMMA, SEMI = _SEMI };
+                    _inner.Span = Span(start, _pos);
+                    var node = new ShortPickNode(_inner);
+                    Attach(node, start, _pos);
+                    return node;
                 }
             }
         }

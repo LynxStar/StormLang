@@ -9,39 +9,47 @@ public static partial class ParserEmitter
 {
     // Lowering creates fresh expression instances for the shared prefix and each tail.
     // Keep the target rule's capture names/types, but feed them from those parsed instances.
-    private sealed record InlineArmProjection(RuleAlternativeIR Alternative, IReadOnlyList<NodeSlot> Slots, RuleRefIR? PrefixReference);
+    private sealed record InlineArmProjection(string TypeName, IReadOnlyList<NodeSlot> Slots, RuleRefIR? PrefixReference);
 
-    private static InlineArmProjection ProjectInlineArm(InlineBlockIR block, InlineArmIR arm, Func<ExpressionIR, ExpressionIR> resolve)
+    private static InlineArmProjection ProjectInlineArm(CapturePlan.NodeShape row, InlineBlockIR block, InlineArmIR arm, Func<ExpressionIR, ExpressionIR> resolve)
     {
-        var alternative = arm.TargetRule.Alternatives[0];
+        var alternative = row.Alternative;
         var body = SequenceElements(alternative.Expression);
-        var nominal = body.FirstOrDefault() is RuleRefIR reference && reference.Rule == block.PrefixRule ? reference : null;
-        var prefixLength = nominal == null ? block.PrefixElements.Count : 1;
+        var binding = block.Bindings[arm];
+        var nominal = binding.ByReference ? (RuleRefIR)body[0] : null;
         var map = new Dictionary<ExpressionIR, ExpressionIR>();
         if(nominal == null)
         {
-            MapExpressions(body.Take(prefixLength).ToList(), block.PrefixElements, map);
+            MapExpressions(body.Take(binding.Count).ToList(), block.PrefixElements, map);
         }
 
-        MapExpressions(body.Skip(prefixLength).ToList(), SequenceElements(arm.TailExpression), map);
+        MapExpressions(body.Skip(binding.Count).ToList(), SequenceElements(arm.TailExpression), map);
         ResolveAll(map, resolve);
-        var mapped = MapAlternative(alternative, map);
-        var slots = AstEmitter.NodeSlots(arm.TargetRule, alternative, arm.TargetRule.Name + "Node")
-            .Select(slot => slot with { Source = map.TryGetValue(slot.Source, out var source) ? source : slot.Source })
-            .ToList();
-        return new InlineArmProjection(mapped, slots, nominal);
+        return new InlineArmProjection(row.TypeName, ProjectSlots(row, map), nominal);
     }
 
-    private static InlineArmProjection ProjectInlinePrefix(InlineBlockIR block, Func<ExpressionIR, ExpressionIR> resolve)
+    private static InlineArmProjection ProjectInlinePrefix(CapturePlan.NodeShape row, InlineBlockIR block, Func<ExpressionIR, ExpressionIR> resolve)
     {
-        var alternative = block.PrefixRule.Alternatives[0];
+        var alternative = row.Alternative;
         var map = new Dictionary<ExpressionIR, ExpressionIR>();
         MapExpressions(SequenceElements(alternative.Expression), block.PrefixElements, map);
         ResolveAll(map, resolve);
-        var slots = AstEmitter.NodeSlots(block.PrefixRule, alternative, block.PrefixRule.Name + "Node")
-            .Select(slot => slot with { Source = map.TryGetValue(slot.Source, out var source) ? source : slot.Source })
-            .ToList();
-        return new InlineArmProjection(MapAlternative(alternative, map), slots, null);
+        return new InlineArmProjection(row.TypeName, ProjectSlots(row, map), null);
+    }
+
+    private static List<NodeSlot> ProjectSlots(CapturePlan.NodeShape row, Dictionary<ExpressionIR, ExpressionIR> map)
+    {
+        // Remap only source identities, including those inside group structs.
+        Capture project(Capture member)
+        {
+            return member with
+            {
+                Source = member.Source != null && map.TryGetValue(member.Source, out var parsed) ? parsed : member.Source,
+                Group = member.Group is { } group ? group with { Fields = group.Fields.Select(project).ToList() } : null,
+            };
+        }
+
+        return row.Slots.Select(slot => new NodeSlot(project(slot.Member))).ToList();
     }
 
     private static void ResolveAll(Dictionary<ExpressionIR, ExpressionIR> map, Func<ExpressionIR, ExpressionIR> resolve)
@@ -80,19 +88,8 @@ public static partial class ParserEmitter
             OptionalIR optional => [optional.Inner],
             ZeroOrMoreIR repetition => [repetition.Inner],
             OneOrMoreIR repetition => [repetition.Inner],
-            PredicateIR predicate => [predicate.Inner],
             _ => Array.Empty<ExpressionIR>(),
         };
-    }
-
-    private static RuleAlternativeIR MapAlternative(RuleAlternativeIR alternative, Dictionary<ExpressionIR, ExpressionIR> map)
-    {
-        var expression = alternative.Expression is SequenceIR sequence
-            ? new SequenceIR(sequence.Elements.Select(element => map.TryGetValue(element, out var parsed) ? parsed : element).ToList())
-            : map.TryGetValue(alternative.Expression, out var parsed) ? parsed : alternative.Expression;
-        var labels = alternative.FieldLabels.Select(label => new FieldLabelIR(label.Label,
-            map.TryGetValue(label.Expression, out var source) ? source : label.Expression)).ToList();
-        return new RuleAlternativeIR(alternative.AlternativeName, labels, expression);
     }
 
     private static Frame MergeInlineFrames(IEnumerable<Frame> frames, HashSet<ExpressionIR> prefixSources, string groupPrefix)
@@ -111,7 +108,7 @@ public static partial class ParserEmitter
                         merged.Groups[group.Key] = plans;
                     }
 
-                    plans.Add(new GroupPlan(plan.StructName, plan.StructName, groupPrefix + groupIndex++, group.Key, plan.Labels));
+                    plans.Add(plan with { Prefix = groupPrefix + groupIndex++ });
                 }
             }
 
@@ -124,7 +121,7 @@ public static partial class ParserEmitter
             {
                 foreach(var feed in frame.FeedsOf(source))
                 {
-                    merged.Feed(source, feed.Slot, feed.Appends);
+                    merged.Feed(source, feed);
                 }
             }
         }

@@ -41,11 +41,6 @@ public static class ReachabilityPass
         List<StormDiagnostic> diagnostics)
     {
         var alternatives = GetTopLevelAlternatives(rule.Body);
-        if(alternatives.Count <= 1)
-        {
-            return;
-        }
-
         var shadowing = new AlternativeShadowing(grammar);
         for(var i = 0; i < alternatives.Count; i++)
         {
@@ -67,164 +62,44 @@ public static class ReachabilityPass
                 altExpr = namedAlt.Expression;
             }
 
-            if(altExpr is StormInlineBlockExpr inlineBlock)
+            if(altExpr is StormInlineBlockExpr syntax && grammar.InlineBlocks.Find(syntax) is { } inlineBlock)
             {
-                CheckInlineBlock(inlineBlock, rule, grammar, diagnostics);
+                _ = CheckInlineBlock(inlineBlock, rule, grammar, diagnostics);
             }
         }
     }
 
-    /// <summary>
-    /// Performs intra-block reachability analysis for an inline block.
-    /// For each arm, computes FIRST-k of the tail (arm's rule body minus the prefix
-    /// elements). The prefix length is determined by resolving the inline block's
-    /// prefix rule and counting its body elements. If a later arm's tail FIRST-k set
-    /// is a subset of the union of all earlier arms' tail FIRST-k sets, emits STORM0006.
-    /// Handles nested inline blocks recursively.
-    /// </summary>
-    private static void CheckInlineBlock(
-        StormInlineBlockExpr inlineBlock,
+    // FIRST-k is only a warning heuristic. Executable dispatch never uses it.
+    private static StormAlternationExpr CheckInlineBlock(
+        ResolvedBlock inlineBlock,
         StormRuleDecl rule,
         StormGrammar grammar,
         List<StormDiagnostic> diagnostics)
     {
-        var tailSequenceSets = new List<HashSet<string>>();
-
+        var tails = new List<StormExpression>();
+        var tailUnionSoFar = new HashSet<string>();
         foreach(var arm in inlineBlock.Arms)
         {
-            // If the arm is a nested inline block, recursively check it
-            if(arm.Expression is StormInlineBlockExpr nestedBlock)
+            var tail = arm.Nested == null
+                ? new StormSequenceExpr(arm.Tail)
+                : new StormSequenceExpr([.. arm.Tail, CheckInlineBlock(arm.Nested, rule, grammar, diagnostics)]);
+            tails.Add(tail);
+            var sequences = ComputeFirstKSequences(tail, grammar, MaxLookahead);
+            if(sequences.Count > 0 && sequences.IsSubsetOf(tailUnionSoFar))
             {
-                CheckInlineBlock(nestedBlock, rule, grammar, diagnostics);
-                // For nested blocks, compute the FIRST-k of the nested block's prefix
-                // as the tail contribution (opaque treatment)
-                var nestedPrefixSet = ComputeFirstKSequences(nestedBlock.Prefix, grammar, MaxLookahead);
-                tailSequenceSets.Add(nestedPrefixSet);
-                continue;
-            }
-
-            // The arm's Expression should be a StormReferenceExpr naming the target rule
-            if(arm.Expression is not StormReferenceExpr armRef)
-            {
-                tailSequenceSets.Add(new HashSet<string>());
-                continue;
-            }
-
-            // Resolve the arm's target rule
-            var armDecl = grammar.LookupByName(armRef.Name);
-            if(armDecl is not StormRuleDecl armRuleDecl)
-            {
-                tailSequenceSets.Add(new HashSet<string>());
-                continue;
-            }
-
-            // Get the tail: the arm's rule body minus the prefix elements.
-            // The prefix may appear as a single rule reference or as inline elements.
-            var armPrefixLength = GetArmPrefixLength(armRuleDecl.Body, inlineBlock.Prefix, grammar);
-            var tailExpr = GetTailExpression(armRuleDecl.Body, armPrefixLength);
-            var tailSet = ComputeFirstKSequences(tailExpr, grammar, MaxLookahead);
-            tailSequenceSets.Add(tailSet);
-        }
-
-        // Check each arm's tail against the union of earlier arms' tails
-        var tailUnionSoFar = new HashSet<string>();
-        for(var i = 0; i < inlineBlock.Arms.Count; i++)
-        {
-            if(i > 0 && tailSequenceSets[i].Count > 0 && tailSequenceSets[i].IsSubsetOf(tailUnionSoFar))
-            {
-                var arm = inlineBlock.Arms[i];
                 diagnostics.Add(new StormDiagnostic(
                     StormDiagnosticIds.STORM_UNREACHABLE_ALTERNATIVE,
                     StormDiagnosticSeverity.Warning,
-                    $"Arm '{arm.AlternativeName}' in inline block of rule '{rule.Name}' is unreachable; its tail lookahead sequences are covered by earlier arms",
+                    $"Arm '{arm.Syntax.AlternativeName}' in inline block of rule '{rule.Name}' is unreachable; its tail lookahead sequences are covered by earlier arms",
                     null,
-                    inlineBlock.Line,
-                    inlineBlock.Column));
+                    inlineBlock.Syntax.Line,
+                    inlineBlock.Syntax.Column));
             }
 
-            foreach(var seq in tailSequenceSets[i])
-            {
-                _ = tailUnionSoFar.Add(seq);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Determines how many leading elements in an arm's body correspond to the inline
-    /// block's prefix. Two cases:
-    /// 1. The arm starts with a single reference to the prefix rule → strip 1 element.
-    /// 2. The arm's leading elements structurally match the prefix rule's body → strip N elements.
-    /// Falls back to 1 if neither case matches cleanly.
-    /// </summary>
-    private static int GetArmPrefixLength(StormExpression armBody, StormExpression prefixExpr, StormGrammar grammar)
-    {
-        // Get the arm's body elements
-        var armElements = armBody is StormSequenceExpr seq ? seq.Elements : new List<StormExpression> { armBody };
-        if(armElements.Count == 0)
-        {
-            return 0;
+            tailUnionSoFar.UnionWith(sequences);
         }
 
-        // Case 1: The first element is a reference to the prefix rule
-        if(prefixExpr is StormReferenceExpr prefixRef)
-        {
-            var firstElement = armElements[0];
-            if(firstElement is StormLabeledExpr labeled)
-            {
-                firstElement = labeled.Element;
-            }
-
-            if(firstElement is StormReferenceExpr firstRef && firstRef.Name == prefixRef.Name)
-            {
-                return 1;
-            }
-
-            // Case 2: The arm inlines the prefix elements structurally
-            var prefixDecl = grammar.LookupByName(prefixRef.Name);
-            if(prefixDecl is StormRuleDecl prefixRuleDecl)
-            {
-                var prefixElements = prefixRuleDecl.Body is StormSequenceExpr prefixSeq
-                    ? prefixSeq.Elements.Count
-                    : 1;
-
-                if(armElements.Count >= prefixElements)
-                {
-                    return prefixElements;
-                }
-            }
-        }
-
-        return 1;
-    }
-
-    /// <summary>
-    /// Gets the tail expression of a rule body — the body with the first N elements removed,
-    /// where N is the prefix length. Used by inline block analysis to strip the shared prefix.
-    /// If the body is a sequence, returns a new sequence without the first N elements.
-    /// If the body has fewer than N elements or is not a sequence, returns an empty sequence.
-    /// </summary>
-    private static StormExpression GetTailExpression(StormExpression body, int prefixLength)
-    {
-        if(body is StormSequenceExpr seq)
-        {
-            if(seq.Elements.Count <= prefixLength)
-            {
-                // Only the prefix elements, no tail
-                return new StormSequenceExpr(new List<StormExpression>());
-            }
-
-            // Return everything after the prefix elements
-            var tailElements = seq.Elements.Skip(prefixLength).ToList();
-            if(tailElements.Count == 1)
-            {
-                return tailElements[0];
-            }
-
-            return new StormSequenceExpr(tailElements);
-        }
-
-        // The body is a single expression — empty tail
-        return new StormSequenceExpr(new List<StormExpression>());
+        return new StormAlternationExpr(tails);
     }
 
     /// <summary>

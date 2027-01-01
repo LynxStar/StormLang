@@ -106,7 +106,7 @@ public static class RoundsLexer
             var from = new LinePosition(line, column);
             while (pos < end)
             {
-                if (input[pos] == '\n') { line += 1; column = 1; }
+                if (input[pos] == '\n' || (input[pos] == '\r' && (pos + 1 == input.Length || input[pos + 1] != '\n'))) { line += 1; column = 1; }
                 else { column += 1; }
                 pos += 1;
             }

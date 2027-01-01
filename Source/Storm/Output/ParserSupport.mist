@@ -98,6 +98,8 @@ internal static class ParserSupport
             "private void Attach(SyntaxNode node, int start, int end)",
             "{",
             "    node.Span = Span(start, end);",
+            "    node.LeadingHiddenTokens = ImmutableArray<Token>.Empty;",
+            "    node.TrailingHiddenTokens = ImmutableArray<Token>.Empty;",
             "    var before = all.Length;",
             "    if (start < indices.Count) { before = indices[start]; }",
             "    var first = before;",

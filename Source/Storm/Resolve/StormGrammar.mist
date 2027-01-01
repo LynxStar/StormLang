@@ -26,6 +26,7 @@ public sealed class StormGrammar
     public IReadOnlyList<StormDiagnostic> Diagnostics { get; }
     public bool Succeeded { get; }
     public string? GrammarName { get; }
+    public string RootPath { get; private set; } = "";
     public IReadOnlyList<string> ModeNames { get; }
     private readonly Dictionary<string, StormDeclaration> declarationsByName;
 
@@ -127,6 +128,8 @@ public sealed class StormGrammar
         foreach(var symbol in naming.Root.Declarations) { names[symbol.Declaration.Name] = rewritten[symbol.Id]; }
         var namespaced = new Dictionary<string, StormDeclaration>();
         foreach(var spelling in naming.Spellings) { namespaced[spelling.Key] = rewritten[spelling.Value.Id]; }
-        return new StormGrammar(declarations, symbols, namespaced, names, diagnostics, grammarName, modeNames);
+        var result = new StormGrammar(declarations, symbols, namespaced, names, diagnostics, grammarName, modeNames);
+        result.RootPath = resolution.RootPath;
+        return result;
     }
 }

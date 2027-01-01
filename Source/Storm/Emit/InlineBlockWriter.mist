@@ -44,107 +44,40 @@ public sealed class InlineBlockWriter
 
     private void Dispatch(InlineLevel level)
     {
-        var byFirstToken = new Dictionary<string, List<InlineArmPlan>>();
-        var others = new List<InlineArmPlan>();
-        foreach (var arm in level.Arms)
+        var conditions = tokens.ArmConditions(level);
+        if (conditions.Any(condition => condition.Length > 0))
         {
-            var opening = Opening(arm);
-            if (opening.Count == 0)
-            {
-                others.Add(arm);
-            }
-
-            foreach (var token in opening)
-            {
-                if (!byFirstToken.ContainsKey(token))
-                {
-                    byFirstToken[token] = new List<InlineArmPlan>();
-                }
-
-                byFirstToken[token].Add(arm);
-            }
+            writer.WriteLine($"var {level.Name("_peek")} = Peek();");
         }
 
-        if (level.Arms.Count > 0)
+        var saved = level.Name("_armSaved");
+        var savedError = level.Name("_armSavedError");
+        var savedDiagCount = level.Name("_armSavedDiagCount");
+        if (level.Arms.Count > 1)
         {
-            var peek = level.Name("_peek");
-            var keyword = "if";
-            writer.WriteLine($"var {peek} = Peek();");
-            foreach (var entry in byFirstToken)
-            {
-                writer.WriteBlock($"{keyword} ({peek} == (int){TokenMatching.Kind(entry.Key)})", () => ArmsInOrder(level, entry.Value));
-                keyword = "else if";
-            }
-
-            if (byFirstToken.Count == 0)
-            {
-                ArmsInOrder(level, others);
-            }
-            else if (others.Count > 0)
-            {
-                writer.WriteBlock("else", () => ArmsInOrder(level, others));
-            }
-        }
-    }
-
-    private List<string> Opening(InlineArmPlan arm)
-    {
-        if (arm.Nested is InlineLevel nested)
-        {
-            if (nested.Own.Count > 0)
-            {
-                return tokens.Opening(nested.Own[0]);
-            }
-
-            var opening = new List<string>();
-            foreach (var inner in nested.Arms)
-            {
-                var names = Opening(inner);
-                if (names.Count == 0)
-                {
-                    return names;
-                }
-
-                opening.AddRange(names);
-            }
-
-            return opening.Distinct().ToList();
-        }
-
-        return tokens.Opening(arm.Arm.TailExpression);
-    }
-
-    private void ArmsInOrder(InlineLevel level, List<InlineArmPlan> arms)
-    {
-        if (arms.Count == 1)
-        {
-            Arm(level, arms[0]);
-        }
-        else
-        {
-            var saved = level.Name("_armSaved");
-            var savedError = level.Name("_armSavedError");
-            var savedDiagCount = level.Name("_armSavedDiagCount");
             writer.WriteLine($"var {saved} = _pos;");
             writer.WriteLine($"var {savedError} = _hasError;");
             writer.WriteLine($"var {savedDiagCount} = _diagnostics?.Count ?? 0;");
-            for (var i = 0; i < arms.Count; i = i + 1)
-            {
-                if (i > 0)
-                {
-                    writer.WriteEmptyLine();
-                    writer.WriteLine($"// Try next arm: {arms[i].Arm.AlternativeName}");
-                    writer.WriteLine($"_pos = {saved};");
-                    writer.WriteLine($"_hasError = {savedError};");
-                    writer.WriteLine($"_diagnostics?.TruncateTo({savedDiagCount});");
-                }
+        }
 
-                writer.WriteLine("{");
-                writer.Indent();
-                Arm(level, arms[i]);
-                writer.Dedent();
-                writer.WriteLine("}");
+        for (var i = 0; i < level.Arms.Count; i += 1)
+        {
+            if (conditions[i].Length > 0)
+            {
+                writer.WriteLine($"if ({conditions[i]})");
             }
+
+            writer.WriteLine("{");
+            writer.Indent();
+            if (i > 0)
+            {
+                writer.WriteLine($"_pos = {saved};");
+                writer.WriteLine($"_hasError = {savedError};");
+                writer.WriteLine($"_diagnostics?.TruncateTo({savedDiagCount});");
+            }
+            Arm(level, level.Arms[i]);
+            writer.Dedent();
+            writer.WriteLine("}");
         }
     }
 

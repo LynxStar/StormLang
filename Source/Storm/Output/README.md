@@ -50,13 +50,17 @@ Call `LexerRenderer.Render(context)` with a lowered `Storm.Emit.EmissionContext`
 
 `LexerPlan.Build` supplies the declaration-ordered tokens, a shared map for all 65,536 UTF-16 code units and a minimized DFA per mode. The renderer stores runs as decimal `count:value,` pairs, adding one to each value so a missing transition or acceptance encodes as zero. Static initialization expands the runs once into flat `List<int>` tables. The scan indexes a transition at `state * classCount + characterClass`. It keeps the last nonempty acceptance and applies mode actions only after consuming that match. A pop at the base of the stack leaves the default mode active.
 
-`TokenKind` is an enum. Cast its members to `int` for the runtime's `Token.Kind`. `GLexer.GetTokenMode` takes a declared token ordinal. `GLexer.IsHidden` also accepts Error and EndOfFile. The scanner preserves the winning token's entire lexeme for literal guards. It advances the line only on LF, so a lone CR increments the column. An unmatched code unit produces one Error and a diagnostic at its starting position.
+`TokenKind` is an enum. Cast its members to `int` for the runtime's `Token.Kind`. `GLexer.GetTokenMode` takes a declared token ordinal. `GLexer.IsHidden` also accepts Error and EndOfFile. The scanner preserves the winning token's entire lexeme for literal guards. The scanner counts CR, LF and CRLF as line breaks. It counts a CRLF pair at the LF even across token boundaries. An unmatched code unit produces one Error and a diagnostic at its starting position.
+
+Pass `true` as the second argument to `LexerRenderer.Render` to emit `GLexer.IsDeclaredIn(kind, grammarFile)`. Its file names are relative to the directory of the root grammar. Synthetic tokens have no declaration file.
 
 ## Parser
 
 Call `ParserRenderer.Render(context)` for `G.Parser.mist` or an `EmissionError`. Supply the same lowered `EmissionContext` to the AST and lexer renderers. The parser uses the shared slot, anonymous group and inline projection plans. Compile all four artifacts together. After lexing, call `GParser.ParseRuleName(stream, diagnostics)` for any rule. The result is optional. A successful parse can leave tokens unconsumed.
 
-Each entry creates its own cursor, default-to-all token map, diagnostic state and caches. Read static `LastPosition` and `FarthestPosition` on the calling thread after the call. They report the most recently completed entry on that thread, in default-channel token indices. A failed attempt restores the cursor, diagnostic count and affected captures. The farthest position retains speculative reads. As in the reference, ordinary token mismatches are silent. An unsuccessful single alternative can leave the cursor partway through its input.
+Pass `true` as the second argument to `ParserRenderer.Render` to include `GParser.WithPositions.ParseRuleName(stream, diagnostics)`. It returns the node, final position and farthest position from one invocation. Inline alternatives keep their grammar order. A token guard can skip a known mismatch, while an arm with no known first token remains eligible at every position.
+
+Each entry creates its own cursor, default-to-all token map, diagnostic state and caches. For plain parse entries, read static `LastPosition` and `FarthestPosition` on the calling thread after the call. They report the most recently completed entry on that thread, in default-channel token indices. A failed attempt restores the cursor, diagnostic count and affected captures. The farthest position retains speculative reads. As in the reference, ordinary token mismatches are silent. An unsuccessful single alternative can leave the cursor partway through its input.
 
 Nodes receive spans and adjacent hidden tokens. Inline arms attach trivia to the wrapper and give the projected inner node the shared span. Consumers can call `SetParentLinks()` and stamp `Origin` after parsing. A parser does neither automatically.
 

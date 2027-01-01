@@ -10,6 +10,7 @@ public sealed class TokenIR
     public string Mode { get; }
     public ModeActionIR ModeAction { get; }
     public string DisplayName { get; }
+    public string? DeclarationFile { get; set; }
 
     public TokenIR(string name, ExpressionIR expression, bool isHidden, int declarationIndex)
     {

@@ -77,6 +77,45 @@ public sealed class TokenMatching
         return names;
     }
 
+    public List<string> ArmConditions(InlineLevel level)
+    {
+        var conditions = new List<string>();
+        var peek = level.Name("_peek");
+        foreach (var arm in level.Arms)
+        {
+            var names = Opening(arm);
+            conditions.Add(TextOps.Join(" || ", names.Select(name => $"{peek} == (int){Kind(name)}")));
+        }
+        return conditions;
+    }
+
+    private List<string> Opening(InlineArmPlan arm)
+    {
+        if (arm.Nested is InlineLevel nested)
+        {
+            if (nested.Own.Count > 0)
+            {
+                return Opening(nested.Own[0]);
+            }
+
+            var opening = new List<string>();
+            foreach (var inner in nested.Arms)
+            {
+                var names = Opening(inner);
+                if (names.Count == 0)
+                {
+                    return names;
+                }
+
+                opening.AddRange(names);
+            }
+
+            return opening.Distinct().ToList();
+        }
+
+        return Opening(arm.Arm.TailExpression);
+    }
+
     public string? Lookahead(ExpressionIR expression)
     {
         var offset = 0;

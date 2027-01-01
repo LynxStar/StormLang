@@ -51,11 +51,36 @@ public sealed class ParserEmitter
 
     private void Parser()
     {
+        if (context.Grammar.Rules.Count == 0) { return; }
+        foreach (var rule in context.Grammar.Rules)
+        {
+            writer.WriteLine($"public static {Names.NodeOf(rule)}? Parse{rule.Name}(TokenStream tokens, DiagnosticBag diagnostics) => WithPositions.Parse{rule.Name}(tokens, diagnostics).Node;");
+        }
+
+        writer.WriteEmptyLine();
+        writer.WriteBlock("public static class WithPositions", () =>
+        {
+            foreach (var rule in context.Grammar.Rules)
+            {
+                writer.WriteBlock($"public static ({Names.NodeOf(rule)}? Node, int EndPosition, int FarthestPosition) Parse{rule.Name}(TokenStream tokens, DiagnosticBag diagnostics)", () =>
+                {
+                    writer.WriteLine("var state = new State(tokens, diagnostics);");
+                    writer.WriteLine($"var node = state.Parse{rule.Name}();");
+                    writer.WriteLine("return (node, state.Position, state.Farthest);");
+                });
+            }
+        });
+        writer.WriteEmptyLine();
+        writer.WriteBlock("private sealed class State", () => State());
+    }
+
+    private void State()
+    {
         var isMemoizing = context.Memoization.Count > 0;
         writer.WriteLines(ParserSource.State());
         if (isMemoizing)
         {
-            writer.WriteLine("[ThreadStatic] private static Dictionary<long, (SyntaxNode? Node, int End)>? _memo;");
+            writer.WriteLine("private readonly Dictionary<long, (SyntaxNode? Node, int End)> _memo;");
         }
 
         writer.WriteEmptyLine();
@@ -73,17 +98,13 @@ public sealed class ParserEmitter
         if (isMemoizing)
         {
             writer.WriteEmptyLine();
-            writer.WriteLine("private static long MemoKey(int ruleId, int pos) => ((long)ruleId << 32) | (uint)pos;");
+            writer.WriteLine("private long MemoKey(int ruleId, int pos) => ((long)ruleId << 32) | (uint)pos;");
         }
 
         foreach (var rule in context.Grammar.Rules)
         {
             writer.WriteEmptyLine();
             EntryPoint(rule);
-        }
-
-        foreach (var rule in context.Grammar.Rules)
-        {
             writer.WriteEmptyLine();
             RuleMethod(rule);
         }
@@ -91,9 +112,8 @@ public sealed class ParserEmitter
 
     private void EntryPoint(RuleIR rule)
     {
-        writer.WriteBlock($"public static {Names.NodeOf(rule)}? Parse{rule.Name}(TokenStream tokens, DiagnosticBag diagnostics)", () =>
+        writer.WriteBlock($"public {Names.NodeOf(rule)}? Parse{rule.Name}()", () =>
         {
-            writer.WriteLine("Init(tokens, diagnostics);");
             writer.WriteLine($"var result = _Parse{rule.Name}();");
             writer.WriteBlock("if (_hasError)", () => writer.WriteLine("return null;"));
             writer.WriteBlock("if (result != null)", () => writer.WriteLine("result = AttachHidden(result, 0, _pos);"));
@@ -107,12 +127,12 @@ public sealed class ParserEmitter
         var method = $"_Parse{rule.Name}";
         if (context.Memoization.IsMemoized(rule.Name))
         {
-            writer.WriteBlock($"private static {node}? {method}()", () => MemoizedBody(rule, node, method + "_Body"));
+            writer.WriteBlock($"private {node}? {method}()", () => MemoizedBody(rule, node, method + "_Body"));
             writer.WriteEmptyLine();
             method = method + "_Body";
         }
 
-        writer.WriteBlock($"private static {node}? {method}()", () =>
+        writer.WriteBlock($"private {node}? {method}()", () =>
         {
             writer.WriteLine("if (_hasError) return null;");
             if (rule.Alternatives.Count == 1 && !HasNamedAlternative(rule))
@@ -132,7 +152,7 @@ public sealed class ParserEmitter
         writer.WriteLine("if (_hasError) return null;");
         writer.WriteEmptyLine();
         writer.WriteLine($"var _key = MemoKey({context.Memoization.RuleIds[rule.Name]}, _pos);");
-        writer.WriteBlock("if (_memo!.TryGetValue(_key, out var _hit))", () =>
+        writer.WriteBlock("if (_memo.TryGetValue(_key, out var _hit))", () =>
         {
             writer.WriteLine("_pos = _hit.End;");
             writer.WriteLine($"return ({node}?)_hit.Node;");
@@ -189,7 +209,8 @@ public sealed class ParserEmitter
             writer.Indent();
             if (alternative.Expression is InlineBlockIR block)
             {
-                InlineBlock(block, rule, "saved");
+                writer.WriteLine("var sp = _pos;");
+                InlineBlock(block, rule, "sp");
             }
             else
             {

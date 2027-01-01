@@ -104,6 +104,21 @@ public sealed class StormImportResolver
         return CanonicalizePath(importPath);
     }
 
+    internal static string RelativePath(string root, string path)
+    {
+        var origin = Components(root);
+        var target = Components(path);
+        var common = 0;
+        while(common < origin.Count - 1 && common < target.Count - 1 && StringComparer.OrdinalIgnoreCase.Equals(origin[common], target[common]))
+        {
+            common += 1;
+        }
+        var relative = new List<string>();
+        for(var i = common; i < origin.Count - 1; i += 1) { relative.Add(".."); }
+        for(var i = common; i < target.Count; i += 1) { relative.Add(target[i]); }
+        return StormText.Join("/", relative);
+    }
+
     private static string Normalize(string path)
     {
         var result = "";
@@ -115,10 +130,8 @@ public sealed class StormImportResolver
         return result;
     }
 
-    public static string CanonicalizePath(string path)
+    private static List<string> Components(string normalized)
     {
-        if(path == "") { return path; }
-        var normalized = Normalize(path);
         var parts = new List<string>();
         var start = 0;
         for(var i = 0; i <= normalized.Length; i = i + 1)
@@ -129,6 +142,13 @@ public sealed class StormImportResolver
                 start = i + 1;
             }
         }
+        return parts;
+    }
+
+    public static string CanonicalizePath(string path)
+    {
+        if(path == "") { return path; }
+        var parts = Components(Normalize(path));
         var stack = new List<string>();
         foreach(var part in parts)
         {

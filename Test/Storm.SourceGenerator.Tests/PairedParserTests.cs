@@ -28,9 +28,9 @@ public sealed class PairedParserTests
             dynamic bag = Activator.CreateInstance(assembly.GetType("Storm.Runtime.DiagnosticBag")!)!;
             bag.Add("seed", "prior", 2, 3);
             var stream = lexer.GetMethod("Lex")!.Invoke(null, [source, bag])!;
-            var result = parser.GetMethod("Parse" + parts[0])!.Invoke(null, [stream, bag]);
+            var (result, end, farthest) = GeneratedRule.ParseWithPositions(parser, parts[0], stream, (object)bag);
             var trace = new StringBuilder();
-            _ = trace.Append($"{parser.GetProperty("LastPosition")!.GetValue(null)}/{parser.GetProperty("FarthestPosition")!.GetValue(null)}");
+            _ = trace.Append($"{end}/{farthest}");
             foreach(var entry in bag.Entries)
             {
                 _ = trace.Append($"|{entry.FilePath}:{entry.Line}:{entry.Column} {entry.Message}");
@@ -71,7 +71,8 @@ public sealed class PairedParserTests
         dynamic bag = Activator.CreateInstance(assembly.GetType("Storm.Runtime.DiagnosticBag")!)!;
         var stream = assembly.GetType("Clash.Generated.ClashLexer")!.GetMethod("Lex")!.Invoke(null, [source, bag])!;
         var parser = assembly.GetType("Clash.Generated.ClashParser")!;
-        dynamic node = parser.GetMethod("Parse" + rule)!.Invoke(null, [stream, bag])!;
+        var (result, end, farthest) = GeneratedRule.ParseWithPositions(parser, rule, stream, (object)bag);
+        dynamic node = result!;
         if(rule == "Pick")
         {
             node = node.Tail;
@@ -80,8 +81,8 @@ public sealed class PairedParserTests
         Assert.Equal(first, Text(node.MarksBuilder));
         Assert.Equal(repeated, Text(node.Marks));
         Assert.Equal(0, bag.Count);
-        Assert.Equal(consumed, parser.GetProperty("LastPosition")!.GetValue(null));
-        Assert.Equal(consumed, parser.GetProperty("FarthestPosition")!.GetValue(null));
+        Assert.Equal(consumed, end);
+        Assert.Equal(consumed, farthest);
     }
 
     private static string Text(dynamic captured)

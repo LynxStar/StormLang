@@ -211,6 +211,18 @@ public class SyntacticPredicateTests
     }
 
     [Theory]
+    [InlineData("<a>,", "GuardedItemNode")]
+    [InlineData("<if;,", "GuardedItemNode")]
+    [InlineData("<of;,", "PlainItemNode")]
+    [InlineData("<if;", "PlainItemNode")]
+    public void AChoiceInLookaheadSharesOffsetsAndCanRestrictTheTextOfAToken(string input, string node)
+    {
+        const string grammar = Tokens + "rule Item = &(LT (IDENT GT | \"if\" SEMI) COMMA) LT as Guarded | LT as Plain;";
+
+        Assert.Equal((node, 1), Described(ParseItem(grammar, memoized: false, input)));
+    }
+
+    [Theory]
     [InlineData("a,b<c,d<e;", 9)]
     [InlineData("a,b<c d", 1)]
     public void APredicateInsideAGroupOfLabelledFieldsGuardsEachRound(string input, int consumed)
@@ -359,9 +371,7 @@ public class SyntacticPredicateTests
         var source = Activator.CreateInstance(assembly.GetType("Storm.Runtime.SourceText")!, "test.storm", input)!;
         var bag = Activator.CreateInstance(assembly.GetType("Storm.Runtime.DiagnosticBag")!)!;
         var tokens = assembly.GetType("Test.Generated.TestLexer")!.GetMethod("Lex", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, [source, bag])!;
-        var parser = assembly.GetType("Test.Generated.TestParser")!;
-        var node = parser.GetMethod("ParseItem", BindingFlags.Public | BindingFlags.Static)!.Invoke(null, [tokens, bag]);
-        var position = (int)parser.GetProperty("LastPosition", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+        var (node, position, _) = GeneratedRule.ParseWithPositions(assembly, "Item", tokens, bag);
 
         return (node, position);
     }

@@ -4,12 +4,12 @@ name =LoweredTraits
 modes =default
 x cls =[a-z]
 x oom 0
-t =IDENT 1 0 0 0 =default none =IDENT
+t =IDENT 1 0 0 0 =default none =IDENT =LoweredTraits.storm
 x lit =;
-t =SEMI 2 0 1 0 =default none =SEMI
+t =SEMI 2 0 1 0 =default none =SEMI =LoweredTraits.storm
 x cls =[0-9]
 x oom 3
-t =L_VALUE 4 0 2 0 =default none =L.VALUE
+t =L_VALUE 4 0 2 0 =default none =L.VALUE =library.storm
 r =Prefix 0 =Prefix
 r =Short 0 =Short
 r =Long 0 =Long
@@ -53,5 +53,5 @@ traits 0 1 2
 bind =Short 0
 bind =Long 1 0
 bind =Choice 0
-bind =L_Item2 2
 bind =Alternative.Selected 0
+bind =L_Item2 2

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Storm.SourceGenerator.Resolve;
 
 namespace Storm.SourceGenerator.IR;
 
@@ -74,18 +75,6 @@ public sealed class OneOrMoreIR : ExpressionIR
     public OneOrMoreIR(ExpressionIR inner)
     {
         Inner = inner;
-    }
-}
-
-public sealed class PredicateIR : ExpressionIR
-{
-    public ExpressionIR Inner { get; }
-    public bool IsNegated { get; }
-
-    public PredicateIR(ExpressionIR inner, bool isNegated)
-    {
-        Inner = inner;
-        IsNegated = isNegated;
     }
 }
 
@@ -191,12 +180,31 @@ public sealed class InlineBlockIR : ExpressionIR
     public IReadOnlyList<FieldLabelIR> PrefixLabels { get; }
     public IReadOnlyList<InlineArmIR> Arms { get; }
 
+    internal IReadOnlyDictionary<InlineArmIR, PrefixBinding> Bindings { get; }
+
+    // Direct IR callers supply pre-split tails without a resolved grammar.
     public InlineBlockIR(
         RuleIR prefixRule,
         IReadOnlyList<ExpressionIR> prefixElements,
         IReadOnlyList<FieldLabelIR> prefixLabels,
         IReadOnlyList<InlineArmIR> arms)
+        : this(prefixRule, prefixElements, prefixLabels, arms, arms.ToDictionary(arm => arm, arm =>
+        {
+            var body = arm.TargetRule.Alternatives[0].Expression;
+            var first = body is SequenceIR sequence ? sequence.Elements.FirstOrDefault() : body;
+            return PrefixBinding.For(prefixRule.Name, prefixElements.Count, (first as RuleRefIR)?.Rule.Name);
+        }))
     {
+    }
+
+    internal InlineBlockIR(
+        RuleIR prefixRule,
+        IReadOnlyList<ExpressionIR> prefixElements,
+        IReadOnlyList<FieldLabelIR> prefixLabels,
+        IReadOnlyList<InlineArmIR> arms,
+        IReadOnlyDictionary<InlineArmIR, PrefixBinding> bindings)
+    {
+        Bindings = bindings;
         PrefixRule = prefixRule;
         PrefixElements = prefixElements;
         PrefixLabels = prefixLabels;

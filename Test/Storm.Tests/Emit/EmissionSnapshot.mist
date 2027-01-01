@@ -190,7 +190,9 @@ public sealed class EmissionSnapshot
 
     private TokenIR Token()
     {
-        return new TokenIR(Text(), expressions[Number()], Flag(), Number(), Flag(), Text(), Action(Next()), Text());
+        var token = new TokenIR(Text(), expressions[Number()], Flag(), Number(), Flag(), Text(), Action(Next()), Text());
+        token.DeclarationFile = OptionalText();
+        return token;
     }
 
     private static ModeActionIR Action(string action)

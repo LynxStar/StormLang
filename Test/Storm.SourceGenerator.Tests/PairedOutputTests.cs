@@ -50,9 +50,9 @@ public sealed class PairedOutputTests
         {
             var alternative = Assert.Single(rule.Alternatives);
             rows.Add(rule.Name);
-            foreach(var slot in AstEmitter.NodeSlots(rule, alternative, rule.Name + "Node"))
+            foreach(var slot in AstEmitter.NodeSlots(rule, alternative))
             {
-                var element = slot.TypeName;
+                var element = slot.Type.Render();
                 if(slot.Appends)
                 {
                     Assert.StartsWith("ImmutableArray<", element);
@@ -107,7 +107,7 @@ public sealed class PairedOutputTests
             var source = Activator.CreateInstance(assembly.GetType("Storm.Runtime.SourceText")!, "input", input)!;
             var bag = Activator.CreateInstance(assembly.GetType("Storm.Runtime.DiagnosticBag")!)!;
             var stream = lexer.GetMethod("Lex")!.Invoke(null, [source, bag])!;
-            var node = parser.GetMethod("ParseList")!.Invoke(null, [stream, bag]);
+            var (node, end, farthest) = GeneratedRule.ParseWithPositions(parser, "List", stream, bag);
             var trace = "";
             foreach(var token in ((IEnumerable)stream.GetType().GetProperty("AllTokens")!.GetValue(stream)!).Cast<dynamic>())
             {
@@ -119,7 +119,7 @@ public sealed class PairedOutputTests
                 trace += $"{diagnostic.FilePath}:{diagnostic.Line}:{diagnostic.Column} {diagnostic.Message}|";
             }
 
-            trace += $"{parser.GetProperty("LastPosition")!.GetValue(null)}/{parser.GetProperty("FarthestPosition")!.GetValue(null)}";
+            trace += $"{end}/{farthest}";
             if(node != null)
             {
                 dynamic root = node;

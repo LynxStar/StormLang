@@ -54,6 +54,13 @@ public sealed class StormGrammar
     /// </summary>
     public IReadOnlyList<string> ModeNames { get; }
 
+    internal string RootPath { get; }
+
+    internal IReadOnlyDictionary<StormDeclaration, string> DeclarationPaths { get; }
+
+    internal InlineBlocks InlineBlocks { get; }
+
+    private readonly IReadOnlyDictionary<StormDeclaration, string> enclosingModes;
     private Dictionary<string, StormDeclaration> declarationsByName;
 
     private StormGrammar(
@@ -63,7 +70,10 @@ public sealed class StormGrammar
         IReadOnlyList<StormDiagnostic> diagnostics,
         bool succeeded,
         string? grammarName,
-        IReadOnlyList<string> modeNames)
+        IReadOnlyList<string> modeNames,
+        string rootPath,
+        IReadOnlyDictionary<StormDeclaration, string> declarationPaths,
+        IReadOnlyDictionary<StormDeclaration, string> enclosingModes)
     {
         Declarations = declarations;
         NamespacedDeclarations = namespacedDeclarations;
@@ -72,6 +82,16 @@ public sealed class StormGrammar
         Succeeded = succeeded;
         GrammarName = grammarName;
         ModeNames = modeNames;
+        RootPath = rootPath;
+        DeclarationPaths = declarationPaths;
+        this.enclosingModes = enclosingModes;
+        InlineBlocks = new InlineBlocks(declarations, LookupByName);
+    }
+
+    /// <summary>Returns the effective name of the enclosing mode, or null for a top-level declaration.</summary>
+    internal string? EnclosingModeOf(StormDeclaration declaration)
+    {
+        return enclosingModes.TryGetValue(declaration, out var mode) ? mode : null;
     }
 
     /// <summary>
@@ -172,7 +192,7 @@ public sealed class StormGrammar
         var naming = EffectiveNames.Assign(resolution);
         var unresolved = new List<StormDiagnostic>();
         var rewritten = new Dictionary<StormDeclaration, StormDeclaration>(DeclarationIdentity.Instance);
-        foreach(var (declaration, scope, filePath) in naming.Owners.Where(owner => owner.Declaration is not StormModeDecl))
+        foreach(var (declaration, scope, filePath, _) in naming.Owners.Where(owner => owner.Declaration is not StormModeDecl))
         {
             var rewriter = ReferenceEquals(scope, naming.Root)
                 ? new DeclarationRewriter(scope, naming.ScopeOf, naming.Names, null)
@@ -195,6 +215,16 @@ public sealed class StormGrammar
         var declarations = naming.Owners.Select(owner => rewritten[owner.Declaration]).ToList();
         var declarationsByName = naming.Root.Declarations.ToDictionary(declared => declared.Name, declared => rewritten[declared.Declaration], StringComparer.Ordinal);
         var namespacedDeclarations = naming.Spellings.ToDictionary(spelling => spelling.Key, spelling => rewritten[spelling.Value], StringComparer.Ordinal);
+        var declarationPaths = naming.Owners
+            .ToDictionary(owner => rewritten[owner.Declaration], owner => owner.FilePath, DeclarationIdentity.Instance);
+        var enclosingModes = new Dictionary<StormDeclaration, string>(DeclarationIdentity.Instance);
+        foreach(var (declaration, _, _, mode) in naming.Owners)
+        {
+            if(mode != null && naming.Names.TryGetValue(mode, out var modeName))
+            {
+                enclosingModes.Add(rewritten[declaration], modeName);
+            }
+        }
 
         // Build mode names list: always include "default", plus any StormModeDecl names
         var modeNames = new List<string> { "default" };
@@ -213,6 +243,9 @@ public sealed class StormGrammar
             diagnostics,
             !failed,
             grammarName,
-            modeNames);
+            modeNames,
+            resolution.RootPath,
+            declarationPaths,
+            enclosingModes);
     }
 }

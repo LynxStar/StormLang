@@ -62,7 +62,7 @@ internal sealed class EmissionSnapshot
             };
             id = tokens.Count;
             tokens[token] = id;
-            Line("t", Text(token.Name), pattern, Flag(token.IsHidden), Number(token.DeclarationIndex), Flag(token.IsSynthetic), Text(token.Mode), action, Text(token.DisplayName));
+            Line("t", Text(token.Name), pattern, Flag(token.IsHidden), Number(token.DeclarationIndex), Flag(token.IsSynthetic), Text(token.Mode), action, Text(token.DisplayName), Text(token.DeclarationFile));
         }
 
         return Number(id);
@@ -113,6 +113,17 @@ internal sealed class EmissionSnapshot
         return [Number(labels.Count), .. labels.SelectMany(label => new[] { Text(label.Label), Expression(label.Expression) })];
     }
 
+    private static ExpressionIR Pattern(TokenTestIR test)
+    {
+        return test switch
+        {
+            TokenMatchIR match => new TokenRefIR(match.Token, match.Text),
+            TokenChoiceTestIR choice => new AlternationIR([.. choice.Tests.Select(Pattern)]),
+            TokenSequenceTestIR sequence => new SequenceIR([.. sequence.Tests.Select(Pattern)]),
+            _ => throw new InvalidOperationException(test.GetType().Name),
+        };
+    }
+
     private string Expression(ExpressionIR expression)
     {
         if(!expressions.TryGetValue(expression, out var id))
@@ -124,7 +135,8 @@ internal sealed class EmissionSnapshot
                 OptionalIR optional => ["opt", Expression(optional.Inner)],
                 ZeroOrMoreIR zeroOrMore => ["zom", Expression(zeroOrMore.Inner)],
                 OneOrMoreIR oneOrMore => ["oom", Expression(oneOrMore.Inner)],
-                PredicateIR predicate => ["pred", Flag(predicate.IsNegated), Expression(predicate.Inner)],
+                RulePredicateIR rule => ["pred", Flag(rule.IsNegated), Expression(new RuleRefIR(rule.Rule))],
+                TokenPredicateIR token => ["pred", Flag(token.IsNegated), Expression(Pattern(token.Test))],
                 StringLiteralIR literal => ["lit", Text(literal.Value)],
                 CharClassIR charClass => ["cls", Text(charClass.Text)],
                 RegexLiteralIR regex => ["regex", Text(regex.Pattern)],

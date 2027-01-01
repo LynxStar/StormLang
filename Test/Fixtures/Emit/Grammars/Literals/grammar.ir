@@ -4,13 +4,13 @@ name =Literals
 modes =default
 x cls =[a-z]
 x oom 0
-t =IDENT 1 0 0 0 =default none =IDENT
+t =IDENT 1 0 0 0 =default none =IDENT =Literals.storm
 x regex ="[^"]*"
-t =QUOTED 2 0 1 0 =default none =QUOTED
+t =QUOTED 2 0 1 0 =default none =QUOTED =Literals.storm
 x regex =[^a-z;"\005cn]+
-t =ANY 3 0 2 0 =default none =ANY
+t =ANY 3 0 2 0 =default none =ANY =Literals.storm
 x lit =;
-t =SEMI 4 0 3 0 =default none =SEMI
+t =SEMI 4 0 3 0 =default none =SEMI =Literals.storm
 r =Word 0 =Word
 r =Item 0 =Item
 r =Choice 0 =Choice

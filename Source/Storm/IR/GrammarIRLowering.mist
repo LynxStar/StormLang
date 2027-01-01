@@ -50,6 +50,14 @@ public static class GrammarIRLowering
                 patternsByName[mode + ":" + decl.Name] = decl;
             }
         }
+        var files = new Dictionary<string, string>();
+        foreach(var symbol in grammar.Symbols)
+        {
+            if(symbol.Declaration is StormTokenDecl or StormHiddenTokenDecl)
+            {
+                files[symbol.Declaration.Name] = StormImportResolver.RelativePath(grammar.RootPath, symbol.FilePath);
+            }
+        }
         var tokenIRs = new List<TokenIR>();
         var tokensByName = new Dictionary<string, TokenIR>(StringComparer.Ordinal);
         var tokenIndex = 0;
@@ -64,6 +72,7 @@ public static class GrammarIRLowering
                 var modeAction = PatternLowering.Action(decl, identifiers);
                 var inlinedExpr = PatternLowering.Inline(decl.Body, patternsByName, mode, new HashSet<string>(StringComparer.Ordinal), diagnostics);
                 var tokenIR = new TokenIR(EmittedNames.Of(identifiers, decl.Name), inlinedExpr, isHidden, tokenIndex, false, EmittedNames.Of(identifiers, mode), modeAction, decl.Name);
+                if(files.ContainsKey(decl.Name)) { tokenIR.DeclarationFile = files[decl.Name]; }
                 tokenIRs.Add(tokenIR);
                 tokensByName[decl.Name] = tokenIR;
                 tokenIndex++;

@@ -96,6 +96,8 @@ public sealed class NodesParser
     private void Attach(SyntaxNode node, int start, int end)
     {
         node.Span = Span(start, end);
+        node.LeadingHiddenTokens = ImmutableArray<Token>.Empty;
+        node.TrailingHiddenTokens = ImmutableArray<Token>.Empty;
         var before = all.Length;
         if (start < indices.Count) { before = indices[start]; }
         var first = before;
@@ -1942,6 +1944,8 @@ public sealed class NodesParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             if (_peek == (int)TokenKind.DOT)
             {
                 var _tailOk = true;
@@ -1969,8 +1973,9 @@ public sealed class NodesParser
                     }
                 }
             }
-            else if (_peek == (int)TokenKind.COMMA)
+            if (_peek == (int)TokenKind.COMMA)
             {
+                Restore(_armSaved, _armCount);
                 var _tailOk = true;
                 Token _COMMA = default;
                 Token _STAR = default;
@@ -2222,6 +2227,8 @@ public sealed class NodesParser
         if (_inlineOk)
         {
             var _peek = Peek(0);
+            var _armSaved = _pos;
+            var _armCount = diagnostics.Count;
             if (_peek == (int)TokenKind.IDENT)
             {
                 Token _Name = default;
@@ -2239,6 +2246,8 @@ public sealed class NodesParser
                 if (_inlineOk1)
                 {
                     var _peek1 = Peek(0);
+                    var _armSaved1 = _pos;
+                    var _armCount1 = diagnostics.Count;
                     if (_peek1 == (int)TokenKind.DOT)
                     {
                         var _tailOk1 = true;
@@ -2266,8 +2275,9 @@ public sealed class NodesParser
                             }
                         }
                     }
-                    else if (_peek1 == (int)TokenKind.COMMA)
+                    if (_peek1 == (int)TokenKind.COMMA)
                     {
+                        Restore(_armSaved1, _armCount1);
                         var _tailOk1 = true;
                         Token _COMMA = default;
                         LeafNode? _Body = void;
@@ -2295,8 +2305,9 @@ public sealed class NodesParser
                     }
                 }
             }
-            else if (_peek == (int)TokenKind.STAR)
+            if (_peek == (int)TokenKind.STAR)
             {
+                Restore(_armSaved, _armCount);
                 var _tailOk = true;
                 Token _STAR = default;
                 Token _Name = default;

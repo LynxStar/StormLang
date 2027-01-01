@@ -145,7 +145,7 @@ public class ParserGroupConstructionTests
     public void ParserAdditiveGroup_BuildsGroupStructPerIterationAndNoScalarAssignments()
     {
         var parser = ParserEmitter.Emit(CreateContext(AdditiveGrammar));
-        var method = ExtractBalanced(parser, "private static AdditiveNode? _ParseAdditive");
+        var method = ExtractBalanced(parser, "private AdditiveNode? _ParseAdditive");
 
         Assert.Contains("ImmutableArray.CreateBuilder<AdditiveNodeGroup0>()", method);
         Assert.Contains("new AdditiveNodeGroup0 {", method);
@@ -167,7 +167,7 @@ public class ParserGroupConstructionTests
     public void ParserOptionalGroup_UsesNullableLocalConstructOnMatchAndAssignsGroup()
     {
         var parser = ParserEmitter.Emit(CreateContext(OptionalGroupGrammar));
-        var method = ExtractBalanced(parser, "private static RNode? _ParseR");
+        var method = ExtractBalanced(parser, "private RNode? _ParseR");
 
         // Nullable group local, defaulted to null (absent group stays null).
         Assert.Contains("RNodeGroup0? _group0 = null;", method);
@@ -211,7 +211,7 @@ public class ParserGroupConstructionTests
         var context = CreateContext(BareGroupGrammar, emitObsoleteShims: false);
         var ast = AstEmitter.EmitAstNodes(context);
         var parser = ParserEmitter.Emit(context);
-        var method = ExtractBalanced(parser, "private static RNode? _ParseR");
+        var method = ExtractBalanced(parser, "private RNode? _ParseR");
 
         // A bare no-modifier group is not struct-projected on the AST side ...
         Assert.DoesNotContain("struct RNodeGroup0", ast);

@@ -9,6 +9,11 @@ public static class LexerRenderer
 {
     public static string | EmissionError Render(EmissionContext context)
     {
+        return Render(context, false);
+    }
+
+    public static string | EmissionError Render(EmissionContext context, bool withDeclarations)
+    {
         var planned = LexerPlan.Build(context.Grammar);
         if (planned is EmissionError error)
         {
@@ -29,6 +34,21 @@ public static class LexerRenderer
             w.Open("public static class " + context.GrammarName + "Lexer");
             Tables(w, plan);
             Scan(w, plan);
+            if (withDeclarations)
+            {
+                w.Open("public static bool IsDeclaredIn(TokenKind kind, string? grammarFile)");
+                foreach (var token in plan.Tokens)
+                {
+                    if (token.DeclarationFile is string file)
+                    {
+                        w.Open($"if (kind == TokenKind.{Names.Identifier(token.Name)})");
+                        w.Line($"return System.StringComparer.OrdinalIgnoreCase.Equals(grammarFile, {CSharpText.Quote(file)});");
+                        w.Close();
+                    }
+                }
+                w.Line("return false;");
+                w.Close();
+            }
             w.Close();
             return w.Finish();
         }
@@ -185,7 +205,7 @@ public static class LexerRenderer
         w.Line("var start = pos;");
         w.Line("var from = new LinePosition(line, column);");
         w.Open("while (pos < end)");
-        w.Line("if (input[pos] == '\\n') { line += 1; column = 1; }");
+        w.Line("if (input[pos] == '\\n' || (input[pos] == '\\r' && (pos + 1 == input.Length || input[pos + 1] != '\\n'))) { line += 1; column = 1; }");
         w.Line("else { column += 1; }");
         w.Line("pos += 1;");
         w.Close();

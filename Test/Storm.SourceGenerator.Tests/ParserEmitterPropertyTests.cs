@@ -113,8 +113,8 @@ public class ParserEmitterPropertyTests
         {
             var output = EmitForRule(rule);
 
-            // Extract the internal _ParseTestRule method to avoid counting matches in Init/helpers
-            var methodMarker = "private static TestRuleNode? _ParseTestRule()";
+            // Extract the internal _ParseTestRule method to avoid counting matches in the constructor or helpers
+            var methodMarker = "private TestRuleNode? _ParseTestRule()";
             var methodStart = output.IndexOf(methodMarker);
             Assert.True(methodStart >= 0, "Expected _ParseTestRule method in output");
             var methodBody = output[methodStart..];
@@ -163,7 +163,7 @@ public class ParserEmitterPropertyTests
             var output = EmitForRule(rule);
 
             // Extract the internal _ParseTestRule method body
-            var methodMarker = "private static TestRuleNode? _ParseTestRule()";
+            var methodMarker = "private TestRuleNode? _ParseTestRule()";
             var methodStart = output.IndexOf(methodMarker);
             Assert.True(methodStart >= 0, "Expected _ParseTestRule method in output");
             var methodBody = output[methodStart..];

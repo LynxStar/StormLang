@@ -197,7 +197,7 @@ public class MemoizationEmitterTests
         // The (ruleId, pos) key helper.
         Assert.Contains("MemoKey", source);
 
-        // The Init() allocation of a fresh memo table per Parse() call.
+        // The constructor allocates a fresh memo table for each parse.
         Assert.Contains("_memo = new Dictionary", source);
 
         // The probe/store shape: the wrapper probes MemoKey(ruleId 0, _pos) and
@@ -416,8 +416,8 @@ public class MemoizationEmitterTests
     /// table and returns the SAME node reference with <c>_pos</c> restored to the
     /// same end — without re-running the body.
     ///
-    /// Driven in-process via reflection: <c>Init()</c> allocates the memo table,
-    /// then the private memoized wrapper <c>_ParseSelfRep()</c> is invoked twice
+    /// The constructor allocates the memo table. Reflection invokes the
+    /// private memoized wrapper <c>_ParseSelfRep()</c> twice on the same instance
     /// with <c>_pos</c> reset to the entry position in between (the memo table is
     /// NOT reset, so the second call is a genuine cache hit).
     /// </summary>
@@ -428,25 +428,24 @@ public class MemoizationEmitterTests
         const string grammarName = "Memo";
         var asm = MemoizedParser.Value;
 
-        var parserType = asm.GetType($"{ns}.{grammarName}Parser")!;
-        var initMethod = parserType.GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var parserType = asm.GetType($"{ns}.{grammarName}Parser+State")!;
         var memoizedWrapper = parserType.GetMethod(
-            "_Parse" + MemoizedRuleName, BindingFlags.NonPublic | BindingFlags.Static)!;
-        var posField = parserType.GetField("_pos", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var errorField = parserType.GetField("_hasError", BindingFlags.NonPublic | BindingFlags.Static)!;
+            "_Parse" + MemoizedRuleName, BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var posField = parserType.GetField("_pos", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var errorField = parserType.GetField("_hasError", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
         // Single compile; drive many inputs (no process spawn anywhere).
         return Prop.ForAll(GenNumberList().ToArbitrary(), input =>
         {
             var (tokenStream, diagnostics) = Lex(asm, ns, grammarName, input);
 
-            // Fresh per-parse state: Init allocates a fresh _memo and sets _pos = 0.
-            _ = initMethod.Invoke(null, new[] { tokenStream, diagnostics });
-            var entryPos = (int)posField.GetValue(null)!;
+            // Each input starts with an empty memo table and the cursor at zero.
+            var state = Activator.CreateInstance(parserType, tokenStream, diagnostics)!;
+            var entryPos = (int)posField.GetValue(state)!;
 
             // First invocation at the entry position: cache MISS, runs the body.
-            var first = memoizedWrapper.Invoke(null, null);
-            var endAfterFirst = (int)posField.GetValue(null)!;
+            var first = memoizedWrapper.Invoke(state, null);
+            var endAfterFirst = (int)posField.GetValue(state)!;
 
             Assert.True(first != null,
                 $"Expected a successful parse (non-null node) for input [{input}].");
@@ -456,14 +455,14 @@ public class MemoizationEmitterTests
             // Reset ONLY the cursor to the entry position. Leave _memo populated so
             // the second invocation is a genuine cache hit. _hasError must be false
             // after a successful parse, which is the precondition for the probe.
-            Assert.False((bool)errorField.GetValue(null)!,
+            Assert.False((bool)errorField.GetValue(state)!,
                 $"Expected _hasError to be false after a successful parse for input [{input}].");
-            posField.SetValue(null, entryPos);
+            posField.SetValue(state, entryPos);
 
             // Second invocation at the SAME position: cache HIT, must NOT re-run the
             // body and must return the SAME node reference with _pos restored.
-            var second = memoizedWrapper.Invoke(null, null);
-            var endAfterSecond = (int)posField.GetValue(null)!;
+            var second = memoizedWrapper.Invoke(state, null);
+            var endAfterSecond = (int)posField.GetValue(state)!;
 
             // SR-1 clause 1: reference-identical node ...
             Assert.True(ReferenceEquals(first, second),
@@ -562,7 +561,7 @@ public class MemoizationEmitterTests
     /// re-running the rule body.
     ///
     /// Sequence (driven in-process via reflection):
-    ///   1. <c>Init()</c> allocates a fresh <c>_memo</c> and sets <c>_pos = 0</c>.
+    ///   1. The constructor allocates a fresh <c>_memo</c> and sets <c>_pos = 0</c>.
     ///      Record entryPos, the diagnostic bag Count, and <c>_hasError</c>.
     ///   2. FIRST invocation of <c>_ParseSelfRep()</c> — a cache MISS that runs the
     ///      body. It must fail (null), leave <c>_hasError</c> false (speculative-safe),
@@ -584,30 +583,29 @@ public class MemoizationEmitterTests
         var plan = new MemoizationPlan(new[] { MemoizedRuleName });
         var asm = CompileParser(RecursiveListGrammar, plan, grammarName, ns);
 
-        var parserType = asm.GetType($"{ns}.{grammarName}Parser")!;
-        var initMethod = parserType.GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var parserType = asm.GetType($"{ns}.{grammarName}Parser+State")!;
         var memoizedWrapper = parserType.GetMethod(
-            "_Parse" + MemoizedRuleName, BindingFlags.NonPublic | BindingFlags.Static)!;
-        var posField = parserType.GetField("_pos", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var errorField = parserType.GetField("_hasError", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var memoField = parserType.GetField("_memo", BindingFlags.NonPublic | BindingFlags.Static)!;
+            "_Parse" + MemoizedRuleName, BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var posField = parserType.GetField("_pos", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var errorField = parserType.GetField("_hasError", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var memoField = parserType.GetField("_memo", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
         var (tokenStream, diagnostics) = Lex(asm, ns, grammarName, input);
         var diagCountProp = diagnostics.GetType().GetProperty("Count")!;
 
         // (1) Fresh per-parse state.
-        _ = initMethod.Invoke(null, new[] { tokenStream, diagnostics });
-        var entryPos = (int)posField.GetValue(null)!;
+        var state = Activator.CreateInstance(parserType, tokenStream, diagnostics)!;
+        var entryPos = (int)posField.GetValue(state)!;
         var diagCountAtEntry = (int)diagCountProp.GetValue(diagnostics)!;
-        var hasErrorAtEntry = (bool)errorField.GetValue(null)!;
+        var hasErrorAtEntry = (bool)errorField.GetValue(state)!;
 
         Assert.False(hasErrorAtEntry,
             $"_hasError must be false at entry (precondition for the probe) for input [{input}].");
 
         // (2) First invocation — cache MISS, runs the body, must fail cleanly.
-        var first = memoizedWrapper.Invoke(null, null);
-        var posAfterFirst = (int)posField.GetValue(null)!;
-        var hasErrorAfterFirst = (bool)errorField.GetValue(null)!;
+        var first = memoizedWrapper.Invoke(state, null);
+        var posAfterFirst = (int)posField.GetValue(state)!;
+        var hasErrorAfterFirst = (bool)errorField.GetValue(state)!;
         var diagCountAfterFirst = (int)diagCountProp.GetValue(diagnostics)!;
 
         Assert.True(first == null,
@@ -619,7 +617,7 @@ public class MemoizationEmitterTests
 
         // (3) Proof the failure was cached as (null, entryPos) — this entry is what
         //     turns the second call into a genuine cache HIT (Req 2.6).
-        var memo = (System.Collections.IDictionary)memoField.GetValue(null)!;
+        var memo = (System.Collections.IDictionary)memoField.GetValue(state)!;
         var failureKey = MemoKey(0, entryPos);
         Assert.True(memo.Contains(failureKey),
             $"Expected a cached failure entry for MemoKey(0, {entryPos}) after the first call for input [{input}].");
@@ -634,9 +632,9 @@ public class MemoizationEmitterTests
         // (4) Second invocation at the SAME position — cache HIT. SR-2 properties:
         //     null result, _pos restored to entry, diagnostic bag net-zero,
         //     _hasError unchanged from entry.
-        var second = memoizedWrapper.Invoke(null, null);
-        var posAfterSecond = (int)posField.GetValue(null)!;
-        var hasErrorAfterSecond = (bool)errorField.GetValue(null)!;
+        var second = memoizedWrapper.Invoke(state, null);
+        var posAfterSecond = (int)posField.GetValue(state)!;
+        var hasErrorAfterSecond = (bool)errorField.GetValue(state)!;
         var diagCountAfterSecond = (int)diagCountProp.GetValue(diagnostics)!;
 
         Assert.True(second == null,
@@ -673,27 +671,26 @@ public class MemoizationEmitterTests
         var plan = new MemoizationPlan(new[] { MemoizedRuleName });
         var asm = CompileParser(RecursiveListGrammar, plan, grammarName, ns);
 
-        var parserType = asm.GetType($"{ns}.{grammarName}Parser")!;
-        var initMethod = parserType.GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var parserType = asm.GetType($"{ns}.{grammarName}Parser+State")!;
         var memoizedWrapper = parserType.GetMethod(
-            "_Parse" + MemoizedRuleName, BindingFlags.NonPublic | BindingFlags.Static)!;
-        var posField = parserType.GetField("_pos", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var errorField = parserType.GetField("_hasError", BindingFlags.NonPublic | BindingFlags.Static)!;
-        var memoField = parserType.GetField("_memo", BindingFlags.NonPublic | BindingFlags.Static)!;
+            "_Parse" + MemoizedRuleName, BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var posField = parserType.GetField("_pos", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var errorField = parserType.GetField("_hasError", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var memoField = parserType.GetField("_memo", BindingFlags.NonPublic | BindingFlags.Instance)!;
 
         var (tokenStream, diagnostics) = Lex(asm, ns, grammarName, failingInput);
         var diagCountProp = diagnostics.GetType().GetProperty("Count")!;
 
-        _ = initMethod.Invoke(null, new[] { tokenStream, diagnostics });
-        var entryPos = (int)posField.GetValue(null)!;
+        var state = Activator.CreateInstance(parserType, tokenStream, diagnostics)!;
+        var entryPos = (int)posField.GetValue(state)!;
         var diagCountAtEntry = (int)diagCountProp.GetValue(diagnostics)!;
-        var hasErrorAtEntry = (bool)errorField.GetValue(null)!;
+        var hasErrorAtEntry = (bool)errorField.GetValue(state)!;
 
         // First call caches the failure as (null, entryPos).
-        var first = memoizedWrapper.Invoke(null, null);
+        var first = memoizedWrapper.Invoke(state, null);
         Assert.True(first == null, "Expected SelfRep to fail at the entry position.");
 
-        var memo = (System.Collections.IDictionary)memoField.GetValue(null)!;
+        var memo = (System.Collections.IDictionary)memoField.GetValue(state)!;
         var failureKey = MemoKey(0, entryPos);
         Assert.True(memo.Contains(failureKey), "Expected the failure to be cached after the first call.");
 
@@ -704,13 +701,13 @@ public class MemoizationEmitterTests
         memo[failureKey] = tampered;
 
         // Reset _pos to the entry position so the second call probes the same key.
-        posField.SetValue(null, entryPos);
+        posField.SetValue(state, entryPos);
 
         // Second call — must be served from the (tampered) cache: returns null,
         // restores _pos to the cached sentinel End, and touches nothing else.
-        var second = memoizedWrapper.Invoke(null, null);
-        var posAfterSecond = (int)posField.GetValue(null)!;
-        var hasErrorAfterSecond = (bool)errorField.GetValue(null)!;
+        var second = memoizedWrapper.Invoke(state, null);
+        var posAfterSecond = (int)posField.GetValue(state)!;
+        var hasErrorAfterSecond = (bool)errorField.GetValue(state)!;
         var diagCountAfterSecond = (int)diagCountProp.GetValue(diagnostics)!;
 
         Assert.True(second == null,
